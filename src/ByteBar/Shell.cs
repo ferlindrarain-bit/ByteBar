@@ -1,0 +1,473 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Platform;
+using Avalonia.Threading;
+using ByteBar.Services;
+using ByteBar.Views;
+
+namespace ByteBar;
+
+/// <summary>
+/// Pengatur semua bar dan panel: siapa membuka apa, pratinjau saat kursor diam,
+/// tooltip, sembunyi otomatis, layar penuh, dan banyak monitor.
+/// </summary>
+public sealed class Shell
+{
+    public ISystemSource Src { get; }
+    public TaskModel Model { get; }
+    public List<BarWindow> Bars { get; } = new();
+
+    private readonly Window _probe = new() { Width = 1, Height = 1 };
+    private readonly FlyoutWindow _launcherWin = new(true), _quickWin = new(true), _calWin = new(true), _menuWin = new(true);
+    private readonly FlyoutWindow _previewWin = new(false), _tipWin = new(false);
+    public LauncherView Launcher { get; }
+    public QuickView Quick { get; }
+    public CalendarView Calendar { get; }
+    private PreviewView? _preview;
+    private TaskButton? _previewFor;
+    private readonly DispatcherTimer _previewOpen = new() { Interval = TimeSpan.FromMilliseconds(380) };
+    private readonly DispatcherTimer _previewClose = new() { Interval = TimeSpan.FromMilliseconds(300) };
+    private readonly DispatcherTimer _tipTimer = new() { Interval = TimeSpan.FromMilliseconds(600) };
+    private readonly DispatcherTimer _tipHide = new() { Interval = TimeSpan.FromMilliseconds(1300) };
+    private readonly DispatcherTimer _slow = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly DispatcherTimer _edge = new() { Interval = TimeSpan.FromMilliseconds(70) };
+    private TaskButton? _pendingPreview;
+    private (BarButton btn, BarWindow bar, string text)? _pendingTip;
+    private string _screenSig = "";
+    private readonly Dictionary<BarWindow, DateTime> _leftAt = new();
+
+    public Action? OpenSettings { get; set; }
+    public Action? Quit { get; set; }
+    public FlyoutWindow[] Flyouts => new[] { _launcherWin, _quickWin, _calWin, _menuWin, _previewWin, _tipWin };
+
+    public Shell(ISystemSource src)
+    {
+        Src = src;
+        Model = new TaskModel(src);
+        FlyoutWindow.OwnHandle = h => src.AddOwnWindow(h);
+
+        Launcher = new LauncherView(src) { Close = () => _launcherWin.Dismiss(), OpenSettings = () => OpenSettings?.Invoke() };
+        Launcher.Launched += it =>
+        {
+            // Tombol aplikasi yang disematkan ikut "melompat" saat dibuka dari Start.
+            foreach (var bar in Bars)
+            foreach (var g in Model.Groups.Where(g => g.Pin != null && string.Equals(g.Pin.Path, it.Path, StringComparison.OrdinalIgnoreCase)))
+                bar.View.ButtonFor(g)?.Launched();
+        };
+        _launcherWin.Body = Launcher;
+        Quick = new QuickView(src) { Close = () => _quickWin.Dismiss(), OpenSettings = () => OpenSettings?.Invoke() };
+        _quickWin.Body = Quick;
+        Calendar = new CalendarView();
+        _calWin.Body = Calendar;
+
+        foreach (var f in new[] { _launcherWin, _quickWin, _calWin, _menuWin })
+            f.StartedClosing += () => Dispatcher.UIThread.Post(UpdateOpenMarks);
+
+        _previewWin.PointerEntered += (_, _) => _previewClose.Stop();
+        _previewWin.PointerExited += (_, _) => _previewClose.Start();
+        _previewWin.Shown += () => { if (Settings.Current.LivePreview) _preview?.AttachThumbs(_previewWin.Handle); };
+        _previewWin.StartedClosing += () => { _preview?.DetachThumbs(); _previewFor = null; };
+        _previewOpen.Tick += (_, _) => { _previewOpen.Stop(); if (_pendingPreview != null) ShowPreview(_pendingPreview); };
+        _previewClose.Tick += (_, _) => { _previewClose.Stop(); _previewWin.Dismiss(); };
+        _tipTimer.Tick += (_, _) => { _tipTimer.Stop(); if (_pendingTip is { } t) ShowTip(t.btn, t.bar, t.text); };
+        _tipHide.Tick += (_, _) => { _tipHide.Stop(); _tipWin.Dismiss(); };
+        BarButton.AnyDragStarted += () =>
+        {
+            _previewOpen.Stop();
+            CancelTip();
+            if (_previewWin.IsOpen) _previewWin.HideNow();
+            if (_tipWin.IsOpen) _tipWin.HideNow();
+        };
+
+        src.IconReady += s => Dispatcher.UIThread.Post(() => { foreach (var b in Bars) b.View.IconReady(s); });
+        src.FullscreenChanged += p => Dispatcher.UIThread.Post(() =>
+        {
+            foreach (var b in Bars) b.SetFullscreen(p is { } pt && pt == b.Screen.Bounds.Position);
+        });
+        Settings.Changed += () => Dispatcher.UIThread.Post(() => { CheckScreens(force: true); ApplyAutoHide(); });
+
+        _slow.Tick += (_, _) => { CheckScreens(false); foreach (var b in Bars) b.KeepOnTop(); };
+        _edge.Tick += (_, _) => EdgeTick();
+    }
+
+    public void Start()
+    {
+        CheckScreens(true);
+        foreach (var b in Bars) b.Show();
+        _slow.Start();
+        ApplyAutoHide();
+        _ = LoadApps();
+    }
+
+    private async System.Threading.Tasks.Task LoadApps()
+    {
+        try { Launcher.SetApps(await Src.LoadAppsAsync()); }
+        catch (Exception ex) { CrashLog.Write("Daftar aplikasi", ex); }
+    }
+
+    public async void ReloadApps() => await LoadApps();
+
+    // ---------------- Layar ----------------
+
+    private IReadOnlyList<Screen> WantedScreens()
+    {
+        var all = _probe.Screens.All;
+        if (all.Count == 0) return all;
+        if (Settings.Current.AllMonitors) return all;
+        var p = _probe.Screens.Primary ?? all[0];
+        return new[] { p };
+    }
+
+    private void CheckScreens(bool force)
+    {
+        var want = WantedScreens();
+        var sig = string.Join("|", want.Select(s => $"{s.Bounds}@{s.Scaling}")) + Settings.Current.AllMonitors;
+        if (!force && sig == _screenSig) return;
+        bool changed = sig != _screenSig;
+        _screenSig = sig;
+        if (!changed) return;
+
+        // Pakai lagi bar yang ada sebisa mungkin, tambah atau tutup sisanya.
+        for (int i = 0; i < want.Count; i++)
+        {
+            if (i < Bars.Count) Bars[i].SetScreen(want[i]);
+            else
+            {
+                var bw = new BarWindow(Src, Model, want[i]);
+                Hook(bw);
+                Bars.Add(bw);
+                if (_slow.IsEnabled) bw.Show();
+            }
+        }
+        while (Bars.Count > want.Count)
+        {
+            var last = Bars[^1];
+            Bars.RemoveAt(Bars.Count - 1);
+            last.Close();
+        }
+    }
+
+    public BarWindow? PrimaryBar
+    {
+        get
+        {
+            var p = _probe.Screens.Primary;
+            return Bars.FirstOrDefault(b => p != null && b.Screen.Bounds == p.Bounds) ?? Bars.FirstOrDefault();
+        }
+    }
+
+    /// <summary>Bar di layar tempat kursor berada.</summary>
+    public BarWindow? BarUnderCursor()
+    {
+        var c = Cursor();
+        if (c is { } p)
+        {
+            var b = Bars.FirstOrDefault(x => x.Screen.Bounds.Contains(p));
+            if (b != null) return b;
+        }
+        return PrimaryBar;
+    }
+
+    private static PixelPoint? Cursor()
+    {
+#if WINDOWS
+        if (Native.GetCursorPos(out var pt)) return new PixelPoint(pt.X, pt.Y);
+#endif
+        return null;
+    }
+
+    // ---------------- Kejadian bar ----------------
+
+    private void Hook(BarWindow bw)
+    {
+        var v = bw.View;
+        v.TaskClicked += (btn, m) => OnTaskClick(bw, btn, m);
+        v.TaskHover += (btn, on) => OnTaskHover(bw, btn, on);
+        v.ButtonClicked += (btn, m) => OnButtonClick(bw, btn, m);
+        v.ButtonHover += (btn, on) =>
+        {
+            if (on && btn.Tip != null) ScheduleTip(btn, bw, btn.Tip);
+            else if (!on) CancelTip();
+        };
+        v.VolumeWheel += d =>
+        {
+            if (!Settings.Current.WheelVolume) return;
+            Src.ChangeVolume(d > 0 ? 0.02 : -0.02);
+            var st = Src.Status;
+            ShowTip(v.Status, bw, st.Muted ? "Volume dibisukan" : $"Volume {(int)Math.Round(Src.Status.Volume * 100)}%", true);
+        };
+        v.BackgroundMenu += () => ShowBarMenu(bw, null);
+        bw.PointerEntered += (_, _) => _leftAt.Remove(bw);
+        bw.PointerExited += (_, _) => _leftAt[bw] = DateTime.UtcNow;
+    }
+
+    private void OnTaskClick(BarWindow bw, TaskButton btn, MouseButton m)
+    {
+        CancelTip();
+        _previewOpen.Stop();
+        var g = btn.Group;
+        if (m == MouseButton.Right) { _previewWin.HideNow(); ShowTaskMenu(bw, btn); return; }
+        if (m == MouseButton.Middle)
+        {
+            Model.Launch(g);
+            btn.Launched();
+            return;
+        }
+        var visible = g.Windows.Where(bw.View.VisibleFilter).ToList();
+        if (visible.Count > 1 && !_previewWin.IsOpen)
+        {
+            // Banyak jendela: klik membuka daftar/pratinjau untuk dipilih.
+            ShowPreview(btn);
+            return;
+        }
+        _previewWin.Dismiss();
+        if (visible.Count == 0) btn.Launched();
+        Model.Click(g, bw.View.VisibleFilter);
+    }
+
+    private void OnTaskHover(BarWindow bw, TaskButton btn, bool on)
+    {
+        if (on && BarButton.AnyDragging) return;
+        if (on)
+        {
+            _previewClose.Stop();
+            var visible = btn.Group.Windows.Where(bw.View.VisibleFilter).Count();
+            if (visible == 0)
+            {
+                if (_previewWin.IsOpen) _previewClose.Start();
+                ScheduleTip(btn, bw, btn.Group.Name);
+                return;
+            }
+            CancelTip();
+            _pendingPreview = btn;
+            _previewOpen.Interval = TimeSpan.FromMilliseconds(_previewWin.IsOpen ? 90 : 380);
+            _previewOpen.Stop();
+            _previewOpen.Start();
+        }
+        else
+        {
+            CancelTip();
+            if (_pendingPreview == btn) { _previewOpen.Stop(); _pendingPreview = null; }
+            if (_previewWin.IsOpen) _previewClose.Start();
+        }
+    }
+
+    private void OnButtonClick(BarWindow bw, BarButton btn, MouseButton m)
+    {
+        CancelTip();
+        var v = bw.View;
+        if (m == MouseButton.Right)
+        {
+            ShowBarMenu(bw, btn);
+            return;
+        }
+        if (m != MouseButton.Left) return;
+        if (btn == v.Start) ToggleLauncher(bw);
+        else if (btn == v.Status) Toggle(_quickWin, bw, btn, () => Quick.Refresh());
+        else if (btn == v.Clock) Toggle(_calWin, bw, btn, () => Calendar.Reset());
+        else if (btn == v.Chevron) { CloseAll(); Src.PeekWindowsTaskbar(); }
+    }
+
+    // ---------------- Panel ----------------
+
+    public void ToggleLauncher(BarWindow? bw = null)
+    {
+        bw ??= BarUnderCursor();
+        if (bw == null) return;
+        Toggle(_launcherWin, bw, bw.View.Start, () => Launcher.Reset());
+    }
+
+    /// <summary>Buka Start dengan teks pencarian (untuk pratinjau dan pengujian).</summary>
+    public void OpenLauncherWith(string q)
+    {
+        var bw = PrimaryBar;
+        if (bw == null) return;
+        if (!_launcherWin.IsOpen) Toggle(_launcherWin, bw, bw.View.Start, () => Launcher.Reset());
+        Launcher.SetQuery(q);
+    }
+
+    private PixelPoint Anchor(BarWindow bw, Control c, bool centerOnPill = false)
+    {
+        var v = bw.View;
+        double topY = v.Floating ? BarView.FloatTop : 0;
+        double x = c.Bounds.X + c.Bounds.Width / 2;
+        if (centerOnPill && (v.Floating || Settings.Current.Align == "Tengah"))
+        {
+            var r = v.PillRect;
+            x = v.Floating ? r.X + r.Width / 2 : v.Bounds.Width / 2;
+        }
+        var p = v.PointToScreen(new Point(x, topY));
+        return p;
+    }
+
+    private void Toggle(FlyoutWindow f, BarWindow bw, Control owner, Action prepare)
+    {
+        bool same = f.Owner2 == owner;
+        if (f.IsOpen && same) { f.Dismiss(); return; }
+        // Panel baru saja tertutup karena klik ke tombol yang sama: jangan buka lagi.
+        if (same && (DateTime.UtcNow - f.ClosedAt).TotalMilliseconds < 260) return;
+        CloseAll(except: f);
+        prepare();
+        f.Owner2 = owner;
+        f.ShowAbove(Anchor(bw, owner, f == _launcherWin));
+        UpdateOpenMarks();
+    }
+
+    private void UpdateOpenMarks()
+    {
+        foreach (var b in Bars) b.View.Start.SetOpen(_launcherWin.IsOpen && _launcherWin.Owner2 == b.View.Start);
+    }
+
+    public void CloseAll(FlyoutWindow? except = null)
+    {
+        _previewOpen.Stop();
+        CancelTip();
+        foreach (var f in Flyouts)
+            if (f != except && f.IsOpen) f.Dismiss();
+    }
+
+    public bool AnyPanelOpen => _launcherWin.IsOpen || _quickWin.IsOpen || _calWin.IsOpen || _menuWin.IsOpen;
+
+    private void ShowPreview(TaskButton btn)
+    {
+        if (BarButton.AnyDragging) return;
+        var bw = Bars.FirstOrDefault(b => b.View.ButtonFor(btn.Group) == btn);
+        if (bw == null) return;
+        var g = btn.Group;
+        var wins = g.Windows.Where(bw.View.VisibleFilter).ToList();
+        if (wins.Count == 0) return;
+        if (_previewWin.IsOpen && _previewFor == btn) return;
+        _tipWin.HideNow();
+        _preview?.DetachThumbs();
+        var shown = new AppGroup { Key = g.Key, Name = g.Name, IconSource = g.IconSource, Pin = g.Pin };
+        shown.Windows.AddRange(wins);
+        _preview = new PreviewView(Src, shown, Settings.Current.LivePreview && OperatingSystem.IsWindows(), Src.Foreground)
+        {
+            Close = () => _previewWin.Dismiss(),
+            Picked = w => Src.Activate(w.Handle),
+        };
+        _previewWin.Body = _preview;
+        _previewFor = btn;
+        _previewWin.Owner2 = btn;
+        bool wasOpen = _previewWin.IsOpen;
+        _previewWin.ShowAbove(Anchor(bw, btn), 8);
+        if (wasOpen && Settings.Current.LivePreview)
+            Dispatcher.UIThread.Post(() => _preview?.AttachThumbs(_previewWin.Handle), DispatcherPriority.Background);
+    }
+
+    private void ScheduleTip(BarButton btn, BarWindow bw, string text)
+    {
+        if (AnyPanelOpen) return;
+        _pendingTip = (btn, bw, text);
+        _tipTimer.Stop();
+        if (_tipWin.IsOpen) ShowTip(btn, bw, text);
+        else _tipTimer.Start();
+    }
+
+    private void CancelTip()
+    {
+        _tipTimer.Stop();
+        _pendingTip = null;
+        if (_tipWin.IsOpen && !_tipHide.IsEnabled) _tipWin.Dismiss();
+    }
+
+    private void ShowTip(BarButton btn, BarWindow bw, string text, bool autoHide = false)
+    {
+        if (BarButton.AnyDragging) return;
+        if (_previewWin.IsOpen && !autoHide) return;
+        _tipWin.Body = new TipView(text);
+        _tipWin.Owner2 = btn;
+        _tipWin.ShowAbove(Anchor(bw, btn), 8);
+        _tipHide.Stop();
+        if (autoHide) _tipHide.Start();
+    }
+
+    // ---------------- Menu ----------------
+
+    private void ShowMenu(BarWindow bw, Control anchor, string? title, IEnumerable<MenuView.Item> items)
+    {
+        CloseAll();
+        var m = new MenuView(title, items) { Close = () => _menuWin.Dismiss() };
+        _menuWin.Body = m;
+        _menuWin.Owner2 = anchor;
+        _menuWin.ShowAbove(Anchor(bw, anchor), 8);
+    }
+
+    private void ShowTaskMenu(BarWindow bw, TaskButton btn)
+    {
+        var g = btn.Group;
+        var items = new List<MenuView.Item>
+        {
+            new("open", g.Windows.Count > 0 ? "Buka jendela baru" : "Buka " + g.Name, () => { Model.Launch(g); btn.Launched(); }),
+            g.IsPinned
+                ? new("unpin", "Lepas dari bar", () => Model.Unpin(g))
+                : new("pin", "Sematkan ke bar", () => Model.Pin(g)),
+        };
+        if (g.Windows.Count == 1) { items.Add(MenuView.Sep); items.Add(new("close", "Tutup jendela", () => Src.CloseWindow(g.Windows[0].Handle), true)); }
+        else if (g.Windows.Count > 1) { items.Add(MenuView.Sep); items.Add(new("close", $"Tutup semua jendela ({g.Windows.Count})", () => Model.CloseAll(g), true)); }
+        ShowMenu(bw, btn, g.Name, items);
+    }
+
+    private void ShowBarMenu(BarWindow bw, BarButton? from)
+    {
+        var anchor = (Control?)from ?? bw.View.Start;
+        var items = new List<MenuView.Item>
+        {
+            new("gear", "Pengaturan Byte Bar", () => OpenSettings?.Invoke()),
+            new("window", "Pengelola Tugas", () => Src.Launch("taskmgr.exe")),
+            new("sliders", "Pengaturan taskbar Windows", () => Src.OpenUri("ms-settings:taskbar")),
+            new("chevron-up", "Tampilkan taskbar Windows sebentar", () => Src.PeekWindowsTaskbar()),
+            MenuView.Sep,
+            new("close", "Keluar dari Byte Bar", () => Quit?.Invoke(), true),
+        };
+        ShowMenu(bw, anchor, "Byte Bar", items);
+    }
+
+    // ---------------- Sembunyi otomatis ----------------
+
+    private void ApplyAutoHide()
+    {
+        bool on = Settings.Current.AutoHide;
+        foreach (var b in Bars) b.SetHidden(on && !AnyPanelOpen);
+        if (on && OperatingSystem.IsWindows()) _edge.Start(); else _edge.Stop();
+    }
+
+    private void EdgeTick()
+    {
+        var c = Cursor();
+        if (c is not { } p) return;
+        foreach (var b in Bars)
+        {
+            if (b.FullscreenHere) continue;
+            var sb = b.Screen.Bounds;
+            int barTop = sb.Bottom - (int)Math.Ceiling(b.WindowH * b.Screen.Scaling);
+            bool inX = p.X >= sb.X && p.X < sb.Right;
+            if (b.Hidden)
+            {
+                if (inX && p.Y >= sb.Bottom - 2 && p.Y <= sb.Bottom + 1) b.SetHidden(false);
+            }
+            else
+            {
+                bool near = inX && p.Y >= barTop - 12;
+                bool panelHere = AnyPanelOpen || _previewWin.IsOpen;
+                if (near || panelHere) { _leftAt.Remove(b); continue; }
+                if (!_leftAt.TryGetValue(b, out var t)) { _leftAt[b] = DateTime.UtcNow; continue; }
+                if ((DateTime.UtcNow - t).TotalMilliseconds > 650) { b.SetHidden(true); _leftAt.Remove(b); }
+            }
+        }
+    }
+
+    public void Shutdown()
+    {
+        _slow.Stop();
+        _edge.Stop();
+        foreach (var f in Flyouts) f.Close();
+        foreach (var b in Bars.ToList()) b.Close();
+        Bars.Clear();
+        _probe.Close();
+    }
+}

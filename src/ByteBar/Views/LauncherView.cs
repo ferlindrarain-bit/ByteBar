@@ -1,0 +1,420 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using ByteBar.Services;
+
+namespace ByteBar.Views;
+
+/// <summary>
+/// Panel Start: cari aplikasi, hitung cepat, buka pengaturan Windows, cari di web,
+/// aplikasi yang disematkan, semua aplikasi, folder cepat, dan tombol daya.
+/// </summary>
+public sealed class LauncherView : Grid
+{
+    private readonly ISystemSource _src;
+    private readonly TextBox _box;
+    private readonly StackPanel _body = new() { Spacing = 2 };
+    private readonly ScrollViewer _scroll;
+    private readonly Border _searchBorder;
+    private readonly StackPanel _powerRow;
+    private List<LaunchItem> _apps = new();
+    private readonly List<(Border row, LaunchItem item)> _results = new();
+    private int _sel;
+    private string? _armed;
+
+    public Action? Close { get; set; }
+    public Action? OpenSettings { get; set; }
+
+    public static readonly (string name, string uri, string keys)[] WinSettings =
+    {
+        ("Wi-Fi", "ms-settings:network-wifi", "wifi wi-fi internet jaringan network"),
+        ("Bluetooth dan perangkat", "ms-settings:bluetooth", "bluetooth perangkat device headset mouse"),
+        ("Layar", "ms-settings:display", "layar display monitor resolusi skala hdr"),
+        ("Suara", "ms-settings:sound", "suara sound speaker mikrofon audio"),
+        ("Baterai dan daya", "ms-settings:powersleep", "baterai daya power sleep tidur hemat"),
+        ("Wallpaper dan latar", "ms-settings:personalization-background", "wallpaper latar background personalisasi"),
+        ("Warna dan mode gelap", "ms-settings:colors", "warna mode gelap dark light terang tema"),
+        ("Aplikasi terpasang", "ms-settings:appsfeatures", "aplikasi uninstall hapus program apps"),
+        ("Aplikasi saat mulai", "ms-settings:startupapps", "startup mulai otomatis aplikasi"),
+        ("Windows Update", "ms-settings:windowsupdate", "update pembaruan windows"),
+        ("Jaringan dan internet", "ms-settings:network", "jaringan internet ethernet vpn proxy"),
+        ("Akun", "ms-settings:yourinfo", "akun account profil"),
+        ("Tanggal dan waktu", "ms-settings:dateandtime", "tanggal waktu jam zona time"),
+        ("Penyimpanan", "ms-settings:storagesense", "penyimpanan storage disk ruang"),
+        ("Pengelola Tugas", "taskmgr.exe", "task manager pengelola tugas proses"),
+        ("Panel Kontrol", "control.exe", "control panel kontrol"),
+        ("Pengaturan Windows", "ms-settings:", "pengaturan settings setelan"),
+    };
+
+    public LauncherView(ISystemSource src)
+    {
+        _src = src;
+        Width = 600;
+        Height = 560;
+        Margin = new Thickness(18, 18, 18, 14);
+        RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto");
+
+        _box = new TextBox { Watermark = "Cari aplikasi, hitung, atau cari di web", Classes = { "search" } };
+        _box.PropertyChanged += (_, e) => { if (e.Property == TextBox.TextProperty) Refresh(); };
+        _box.AddHandler(KeyDownEvent, OnBoxKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        var sg = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+        sg.Children.Add(new GlyphIcon("search", 18, Color.Parse("#8C8C87")) { Margin = new Thickness(14, 0, 6, 0) });
+        Grid.SetColumn(_box, 1);
+        sg.Children.Add(_box);
+        _searchBorder = new Border
+        {
+            Background = new SolidColorBrush(Color.Parse("#1C1C1E")), CornerRadius = new CornerRadius(12), Child = sg,
+            BorderThickness = new Thickness(1.5), BorderBrush = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
+            Margin = new Thickness(0, 0, 0, 14),
+        };
+        _box.GotFocus += (_, _) => _searchBorder.BorderBrush = new SolidColorBrush(Tone.WithAlpha(Tone.Accent, 0.9));
+        _box.LostFocus += (_, _) => _searchBorder.BorderBrush = new SolidColorBrush(Colors.Transparent);
+        Children.Add(_searchBorder);
+
+        _scroll = new ScrollViewer { Content = _body, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Padding = new Thickness(0, 0, 6, 0) };
+        Grid.SetRow(_scroll, 1);
+        Children.Add(_scroll);
+
+        // Baris tombol daya (muncul saat tombol daya diklik).
+        _powerRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Right, IsVisible = false, Margin = new Thickness(0, 8, 0, 0) };
+        Grid.SetRow(_powerRow, 2);
+        Children.Add(_powerRow);
+
+        var foot = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(0, 10, 0, 0) };
+        var me = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+        me.Children.Add(Ui.Avatar(src.UserName, 32));
+        me.Children.Add(Ui.Text(src.UserName, 13.5, FontWeight.SemiBold));
+        foot.Children.Add(me);
+        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
+        right.Children.Add(Ui.Flat("folder", "Dokumen", () => Open(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments))));
+        right.Children.Add(Ui.Flat("download", "Unduhan", () => Open(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"))));
+        right.Children.Add(Ui.Flat("image", "Gambar", () => Open(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures))));
+        right.Children.Add(Ui.Flat("gear", "Pengaturan Byte Bar", () => { Close?.Invoke(); OpenSettings?.Invoke(); }));
+        right.Children.Add(Ui.Flat("power", "Daya", TogglePower));
+        Grid.SetColumn(right, 2);
+        foot.Children.Add(right);
+        var footWrap = new StackPanel { Children = { Ui.Line(), foot }, Margin = new Thickness(-4, 10, -4, 0) };
+        Grid.SetRow(footWrap, 3);
+        Children.Add(footWrap);
+
+        Refresh();
+    }
+
+    public void SetApps(List<LaunchItem> apps)
+    {
+        _apps = apps;
+        Refresh();
+    }
+
+    /// <summary>Dipanggil setiap kali panel dibuka.</summary>
+    public void Reset()
+    {
+        _box.Text = "";
+        _powerRow.IsVisible = false;
+        _armed = null;
+        _scroll.Offset = default;
+        Refresh();
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => _box.Focus(), Avalonia.Threading.DispatcherPriority.Input);
+    }
+
+    public void SetQuery(string q) { _box.Text = q; Refresh(); }
+
+    private void Open(string path)
+    {
+        Close?.Invoke();
+        _src.Launch(path);
+    }
+
+    // ---------------- Daftar ----------------
+
+    private void Refresh()
+    {
+        _body.Children.Clear();
+        _results.Clear();
+        var q = (_box.Text ?? "").Trim();
+        if (q.Length == 0) BuildHome();
+        else BuildResults(q);
+        _sel = 0;
+        Highlight();
+    }
+
+    private void BuildHome()
+    {
+        var pins = Settings.Current.Pinned;
+        if (pins.Count > 0)
+        {
+            _body.Children.Add(Ui.Head("Disematkan"));
+            var wrap = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 16) };
+            foreach (var p in pins)
+            {
+                var it = _apps.FirstOrDefault(a => string.Equals(a.Path, p.Path, StringComparison.OrdinalIgnoreCase))
+                    ?? new LaunchItem { Name = p.Name, Path = p.Path, Exe = p.Exe, Aumid = p.Aumid, IconSource = p.Path };
+                wrap.Children.Add(Tile(it));
+            }
+            _body.Children.Add(wrap);
+        }
+        var often = _apps.Where(a => Uses(a) > 0 && !TaskModel.IsPinned(a))
+            .OrderByDescending(Uses).ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase).Take(6).ToList();
+        if (often.Count > 0)
+        {
+            _body.Children.Add(Ui.Head("Sering dipakai"));
+            var wrap = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 16) };
+            foreach (var a in often) wrap.Children.Add(Tile(a));
+            _body.Children.Add(wrap);
+        }
+        _body.Children.Add(Ui.Head(_apps.Count == 0 ? "Memuat aplikasi…" : $"Semua aplikasi ({_apps.Count})"));
+        char last = '\0';
+        foreach (var a in _apps)
+        {
+            char c = a.Name.Length > 0 ? char.ToUpperInvariant(a.Name[0]) : '#';
+            if (!char.IsLetter(c)) c = '#';
+            if (c != last)
+            {
+                last = c;
+                _body.Children.Add(new TextBlock { Text = c.ToString(), FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Tone.Ash), Margin = new Thickness(12, 8, 0, 2) });
+            }
+            _body.Children.Add(Row(a, false));
+        }
+    }
+
+    private static string UseKey(LaunchItem it) => (it.Path ?? "").ToLowerInvariant();
+    public static int Uses(LaunchItem it) => Settings.Current.Launches.TryGetValue(UseKey(it), out var c) ? c : 0;
+
+    private static void Count(LaunchItem it)
+    {
+        var d = Settings.Current.Launches;
+        var k = UseKey(it);
+        if (k.Length == 0) return;
+        d[k] = (d.TryGetValue(k, out var c) ? c : 0) + 1;
+        // Jaga ukurannya tetap kecil: buang yang paling jarang kalau sudah terlalu banyak.
+        if (d.Count > 120)
+            foreach (var old in d.OrderBy(x => x.Value).Take(d.Count - 100).Select(x => x.Key).ToList()) d.Remove(old);
+        Settings.Save(false);
+    }
+
+    public static int Score(string name, string keys, string q)
+    {
+        var n = name.ToLowerInvariant();
+        if (n == q) return 100;
+        if (n.StartsWith(q)) return 85;
+        var words = (n + " " + keys).Split(new[] { ' ', '-', '.', '_', '(', ')' }, StringSplitOptions.RemoveEmptyEntries);
+        if (words.Any(w => w.StartsWith(q))) return 65;
+        var initials = new string(n.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => w[0]).ToArray());
+        if (q.Length >= 2 && initials.StartsWith(q)) return 55;
+        if (n.Contains(q)) return 45;
+        if (keys.Contains(q)) return 35;
+        // Huruf-huruf q muncul berurutan di nama.
+        int i = 0;
+        foreach (var ch in n) if (i < q.Length && ch == q[i]) i++;
+        return i == q.Length && q.Length >= 3 ? 15 : 0;
+    }
+
+    private void BuildResults(string q)
+    {
+        var lq = q.ToLowerInvariant();
+        var items = new List<(int score, LaunchItem item)>();
+        if (Calc.TryEval(q, out var v))
+            items.Add((1000, new LaunchItem { Name = "= " + Calc.Format(v), Kind = "calc", Subtitle = "Tekan Enter untuk menyalin hasilnya", Path = Calc.Format(v) }));
+        foreach (var a in _apps)
+        {
+            int s = Score(a.Name, "", lq);
+            // Aplikasi yang sering dibuka naik sedikit, tapi tidak mengalahkan nama yang persis cocok.
+            if (s > 0) items.Add((s + 10 + Math.Min(Uses(a), 12) * 2, a));
+        }
+        foreach (var (name, uri, keys) in WinSettings)
+        {
+            int s = Score(name, keys, lq);
+            if (s > 0) items.Add((s, new LaunchItem { Name = name, Path = uri, Kind = "setting", Subtitle = "Pengaturan Windows" }));
+        }
+        // Kalau sudah ada yang cocok kuat, buang tebakan yang lemah supaya daftarnya tidak berisik.
+        int best = items.Count == 0 ? 0 : items.Max(x => x.score);
+        if (best >= 55) items.RemoveAll(x => x.score < 30);
+        var top = items.OrderByDescending(x => x.score).ThenBy(x => x.item.Name, StringComparer.OrdinalIgnoreCase).Take(9).Select(x => x.item).ToList();
+        if (top.Count > 0)
+        {
+            _body.Children.Add(Ui.Head(top[0].Kind == "calc" ? "Hasil" : "Paling cocok"));
+            _body.Children.Add(Row(top[0], true));
+            foreach (var grp in top.Skip(1).GroupBy(x => x.Kind == "setting" ? "Pengaturan" : "Aplikasi").OrderBy(g => g.Key == "Aplikasi" ? 0 : 1))
+            {
+                var h = Ui.Head(grp.Key); h.Margin = new Thickness(6, 12, 0, 6);
+                _body.Children.Add(h);
+                foreach (var it in grp) _body.Children.Add(Row(it, true));
+            }
+        }
+        else _body.Children.Add(new TextBlock
+        {
+            Text = $"Tidak ada aplikasi bernama \"{q}\". Coba cari di web.", FontSize = 13, Foreground = new SolidColorBrush(Tone.Ash),
+            Margin = new Thickness(12, 6, 0, 8), TextWrapping = TextWrapping.Wrap,
+        });
+        var web = new LaunchItem { Name = $"Cari \"{q}\" di web", Kind = "web", Path = "https://www.google.com/search?q=" + Uri.EscapeDataString(q), Subtitle = "Buka di browser" };
+        var wh = Ui.Head("Web"); wh.Margin = new Thickness(6, 12, 0, 6);
+        _body.Children.Add(wh);
+        _body.Children.Add(Row(web, true));
+        _body.Children.Add(new TextBlock
+        {
+            Text = "Panah atas dan bawah untuk memilih, Enter untuk membuka, Esc untuk menghapus pencarian.",
+            FontSize = 11.5, Foreground = new SolidColorBrush(Tone.WithAlpha(Tone.Ash, 0.75)), Margin = new Thickness(12, 18, 0, 0), TextWrapping = TextWrapping.Wrap,
+        });
+    }
+
+    private Control Tile(LaunchItem it)
+    {
+        var sp = new StackPanel { Spacing = 7, HorizontalAlignment = HorizontalAlignment.Center };
+        sp.Children.Add(new Image { Source = _src.GetIcon(it.IconSource), Width = 36, Height = 36, HorizontalAlignment = HorizontalAlignment.Center });
+        sp.Children.Add(new TextBlock
+        {
+            Text = it.Name, FontSize = 11.5, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxWidth = 84, HorizontalAlignment = HorizontalAlignment.Center, Foreground = new SolidColorBrush(Color.Parse("#EDEDE8")),
+        });
+        var b = new Border { Classes = { "row" }, Width = 92, Height = 84, Padding = new Thickness(4, 12, 4, 6), Child = sp };
+        Hook(b, it);
+        return b;
+    }
+
+    private Border Row(LaunchItem it, bool selectable)
+    {
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+        Control icon = it.Kind switch
+        {
+            "calc" => Badge("calc"),
+            "setting" => Badge(it.Path.StartsWith("ms-settings") ? "gear" : "window"),
+            "web" => Badge("globe"),
+            _ => new Image { Source = _src.GetIcon(it.IconSource), Width = 28, Height = 28 },
+        };
+        g.Children.Add(icon);
+        var t = new StackPanel { Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+        t.Children.Add(Ui.Text(it.Name, it.Kind == "calc" ? 17 : 13.5, it.Kind == "calc" ? FontWeight.Bold : FontWeight.Medium));
+        if (it.Subtitle != null) t.Children.Add(Ui.Text(it.Subtitle, 11.5, null, Tone.Muted));
+        Grid.SetColumn(t, 1);
+        g.Children.Add(t);
+        if (selectable)
+        {
+            var hint = new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(24, 255, 255, 255)), CornerRadius = new CornerRadius(6), Padding = new Thickness(7, 2),
+                Child = Ui.Text("Enter", 11, FontWeight.Medium, Tone.Muted), VerticalAlignment = VerticalAlignment.Center, Opacity = 0,
+            };
+            Grid.SetColumn(hint, 2);
+            g.Children.Add(hint);
+        }
+        var b = new Border { Classes = { "row" }, Padding = new Thickness(10, 7), Child = g };
+        Hook(b, it);
+        if (selectable)
+        {
+            int idx = _results.Count;
+            _results.Add((b, it));
+            b.PointerEntered += (_, _) => { _sel = idx; Highlight(); };
+        }
+        return b;
+    }
+
+    private static Control Badge(string glyph) => new Border
+    {
+        Width = 28, Height = 28, CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Tone.Graphite),
+        BorderBrush = new SolidColorBrush(Tone.Hair(0.08)), BorderThickness = new Thickness(1),
+        Child = new GlyphIcon(glyph, 16, Tone.Bone),
+    };
+
+    private void Hook(Border b, LaunchItem it)
+    {
+        b.PointerReleased += (_, e) =>
+        {
+            if (e.InitialPressMouseButton == MouseButton.Left) Run(it);
+        };
+        if (it.Kind != "app") return;
+        var menu = new ContextMenu();
+        b.ContextRequested += (_, _) =>
+        {
+            bool pinned = TaskModel.IsPinned(it);
+            var pin = new MenuItem { Header = pinned ? "Lepas dari bar" : "Sematkan ke bar" };
+            pin.Click += (_, _) => { if (pinned) TaskModel.UnpinItem(it); else TaskModel.PinItem(it); Refresh(); };
+            var open = new MenuItem { Header = "Buka" };
+            open.Click += (_, _) => Run(it);
+            menu.ItemsSource = new[] { open, pin };
+        };
+        b.ContextMenu = menu;
+    }
+
+    private void Run(LaunchItem it)
+    {
+        switch (it.Kind)
+        {
+            case "calc":
+                _src.CopyText(it.Path);
+                Close?.Invoke();
+                break;
+            case "setting":
+            case "web":
+                Close?.Invoke();
+                if (it.Path.EndsWith(".exe")) _src.Launch(it.Path); else _src.OpenUri(it.Path);
+                break;
+            default:
+                Close?.Invoke();
+                Count(it);
+                _src.Launch(it.Path);
+                Launched?.Invoke(it);
+                break;
+        }
+    }
+
+    /// <summary>Aplikasi dijalankan dari panel (supaya tombolnya di bar bisa melompat).</summary>
+    public event Action<LaunchItem>? Launched;
+
+    private void Highlight()
+    {
+        for (int i = 0; i < _results.Count; i++)
+        {
+            var (row, _) = _results[i];
+            bool on = i == _sel;
+            row.Classes.Set("sel", on);
+            if (row.Child is Grid g && g.Children.Count > 2) g.Children[2].Opacity = on ? 1 : 0;
+        }
+    }
+
+    private void OnBoxKey(object? sender, KeyEventArgs e)
+    {
+        // Esc pertama menghapus pencarian, Esc kedua baru menutup Start.
+        if (e.Key == Key.Escape && !string.IsNullOrEmpty(_box.Text)) { _box.Text = ""; e.Handled = true; return; }
+        if (_results.Count == 0) return;
+        if (e.Key == Key.Down) { _sel = (_sel + 1) % _results.Count; Highlight(); _results[_sel].row.BringIntoView(); e.Handled = true; }
+        else if (e.Key == Key.Up) { _sel = (_sel - 1 + _results.Count) % _results.Count; Highlight(); _results[_sel].row.BringIntoView(); e.Handled = true; }
+        else if (e.Key == Key.Enter) { Run(_results[_sel].item); e.Handled = true; }
+    }
+
+    // ---------------- Daya ----------------
+
+    private void TogglePower()
+    {
+        _powerRow.IsVisible = !_powerRow.IsVisible;
+        _armed = null;
+        BuildPower();
+    }
+
+    private void BuildPower()
+    {
+        _powerRow.Children.Clear();
+        void Add(string glyph, string label, string key, Action act, bool confirm)
+        {
+            bool armed = _armed == key;
+            var b = Ui.FlatText(glyph, armed ? "Klik lagi untuk " + label.ToLowerInvariant() : label, () =>
+            {
+                if (confirm && _armed != key) { _armed = key; BuildPower(); return; }
+                Close?.Invoke();
+                act();
+            });
+            if (armed) b.Background = new SolidColorBrush(Tone.WithAlpha(Tone.Danger, 0.25));
+            _powerRow.Children.Add(b);
+        }
+        Add("lock", "Kunci", "lock", _src.Lock, false);
+        Add("moon", "Tidur", "sleep", _src.Sleep, false);
+        Add("signout", "Keluar akun", "signout", _src.SignOut, true);
+        Add("restart", "Mulai ulang", "restart", _src.Restart, true);
+        Add("power", "Matikan", "shutdown", _src.Shutdown, true);
+    }
+}

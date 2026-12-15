@@ -1,0 +1,71 @@
+# Byte Bar 1.3.0
+
+Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte ada di atas layar, Byte Bar di bawah, jadi keduanya tidak saling menutupi.
+
+## Yang baru di 1.3.0
+
+- Kontrol musik: lagu yang sedang diputar (Spotify, YouTube di browser, dan aplikasi lain yang memakai kontrol media Windows) muncul di atas Pusat cepat, lengkap dengan sampul, tombol mundur, putar atau jeda, dan maju.
+- Ikon aplikasi yang sedang memutar musik diberi tiga batang kecil yang bergerak, jadi kelihatan dari bar mana yang bersuara.
+- Start lebih pintar: ada baris "Sering dipakai", aplikasi yang sering kamu buka naik ke atas saat mencari, hasil dikelompokkan jadi Aplikasi, Pengaturan, dan Web, dan tebakan yang lemah dibuang.
+- Esc di Start menghapus pencarian dulu, Esc kedua baru menutup Start.
+- Tooltip, teks baterai, dan catatan kalender dirapikan.
+- Lebih stabil: warna aksen langsung ikut berubah saat kamu mengganti warna aksen Windows, dan bar memesan ulang ruangnya serta menyembunyikan taskbar Windows lagi setelah komputer bangun dari tidur.
+
+## Yang baru di 1.2.0
+
+- Tampilan baru: bar hitam pekat dengan garis tepi tipis, seperti pulau di Byte. Tidak ada lagi cahaya dan gradien ungu.
+- Aplikasi yang sedang kamu pakai ditandai pelat gelap berisi namanya. Pelat itu meluncur saat kamu pindah aplikasi. Bisa dimatikan di Pengaturan > Tampilan > Nama aplikasi aktif.
+- Warna aksen sekarang mengikuti warna aksen Windows. Warna lain tetap bisa dipilih di Pengaturan > Tampilan.
+- Tombol Start, ikon aplikasi, panel, dan jendela Pengaturan ikut dirombak supaya serasi.
+- Tetap ada dari 1.1.0: taskbar Windows langsung disembunyikan lagi kalau muncul saat bar diklik.
+
+## Cara menjalankan
+
+1. Ekstrak `ByteBar-windows-x64.zip`, lalu klik dua kali `ByteBar.exe`. Tidak perlu dipasang.
+2. Kalau muncul layar biru "Windows protected your PC", klik **More info** lalu **Run anyway**. Ini muncul karena aplikasinya belum punya tanda tangan digital.
+3. Saat pertama dibuka, jendela Pengaturan ikut muncul. Byte Bar langsung mengambil aplikasi yang kamu sematkan di taskbar Windows.
+
+Butuh Windows 10 versi 1809 ke atas atau Windows 11, 64-bit.
+
+## Fitur
+
+- **Dua gaya bar:** Mengambang (pil di tengah) atau Penuh (selebar layar, bisa efek kaca). Ikon bisa di tengah atau di kiri, ukuran Kecil, Normal, atau Besar. Warna aksen mengikuti Windows atau pilih sendiri dari 5 warna.
+- **Ikon aplikasi yang hidup:** membal saat diklik, titik di bawah ikon menunjukkan jumlah jendela, dan aplikasi yang aktif diberi pelat berisi namanya.
+- **Pratinjau langsung:** diam di atas ikon untuk melihat isi jendela yang terbuka, lalu klik untuk pindah atau klik X untuk menutup.
+- **Seret untuk mengatur urutan** aplikasi yang disematkan. Klik kanan untuk menyematkan, melepas, atau menutup jendela. Klik tengah membuka jendela baru.
+- **Start:** cari aplikasi, hitung langsung (misalnya `12*8+4` lalu Enter untuk menyalin hasilnya), buka halaman Pengaturan Windows, atau cari di web. Ada daftar semua aplikasi, folder cepat, dan tombol Kunci, Tidur, Keluar akun, Mulai ulang, Matikan (yang terakhir minta klik dua kali supaya tidak kepencet).
+- **Ctrl + Alt + Spasi** membuka Start dari mana saja.
+- **Pusat cepat:** kontrol musik yang sedang diputar, Wi-Fi, Bluetooth, mode gelap, hemat daya, tangkap layar, tampilkan desktop, slider volume dan kecerahan, info jaringan dan baterai.
+- **Kalender:** jam dengan detik, kalender bulan dalam bahasa Indonesia, minggu ke berapa, dan hitungan hari menuju tahun baru.
+- **Roda mouse di atas ikon status** untuk mengubah volume.
+- **Sembunyi otomatis**, minggir sendiri saat ada aplikasi layar penuh, dan bisa tampil di semua monitor.
+- **Mulai bersama Windows** bisa dinyalakan di Pengaturan > Perilaku.
+
+## Taskbar Windows
+
+Selama Byte Bar berjalan, taskbar bawaan Windows disembunyikan (bisa dimatikan di Pengaturan > Perilaku). Saat Byte Bar ditutup, atau kalau Byte Bar tiba-tiba mati, taskbar Windows dikembalikan otomatis.
+
+Ikon kecil di pojok kanan taskbar Windows (tray, misalnya Discord atau antivirus) belum bisa dipindah ke Byte Bar. Untuk memunculkan taskbar Windows sebentar, klik kanan di bagian kosong bar > **Tampilkan taskbar Windows sebentar**. Kalau sering perlu, nyalakan Pengaturan > Perilaku > **Tombol ikon tray** supaya ada tombol panah di bar.
+
+**Kalau taskbar Windows tidak muncul lagi:**
+
+- Jalankan `ByteBar.exe` sekali lagi lalu keluar lewat klik kanan di bar > Keluar dari Byte Bar, atau
+- Buka Command Prompt di folder Byte Bar lalu jalankan `ByteBar.exe --restore-taskbar`, atau
+- Buka Settings > Personalization > Taskbar, lalu matikan "Automatically hide the taskbar".
+
+## Menutup dan menghapus
+
+- Keluar: klik kanan di bagian kosong bar > **Keluar dari Byte Bar**.
+- Pengaturan dan catatan error ada di `%APPDATA%\ByteBar`. Hapus folder itu dan `ByteBar.exe` untuk menghapus semuanya. Kalau "Mulai bersama Windows" pernah dinyalakan, matikan dulu di Pengaturan.
+
+## Yang belum diuji di Windows asli
+
+Aplikasi ini dibuat dan diuji di komputer tanpa Windows. Semua panel, klik, hover, seret, dan Esc sudah dicoba dengan data contoh. Bagian yang bicara langsung ke Windows sudah berhasil dikompilasi tapi belum pernah dijalankan di Windows sungguhan:
+
+- menyembunyikan dan mengembalikan taskbar Windows (termasuk perbaikan supaya tidak muncul lagi saat bar diklik), serta ruang layar yang dipesan untuk bar
+- daftar jendela, ikon aplikasi asli, dan pratinjau langsung
+- volume, kecerahan, mode gelap, baterai, dan nama Wi-Fi
+- Ctrl + Alt + Spasi, daftar aplikasi Start (termasuk aplikasi Store), dan Mulai bersama Windows
+- kontrol musik dan sampul lagu, warna aksen yang ikut berubah, dan pemulihan setelah komputer bangun dari tidur
+
+Kalau ada yang aneh, kirim isi `%APPDATA%\ByteBar\log.txt` (kalau ada) supaya bisa dibetulkan.

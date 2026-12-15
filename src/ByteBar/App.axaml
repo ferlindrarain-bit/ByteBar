@@ -1,0 +1,190 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ByteBar.App"
+             RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <Color x:Key="SystemAccentColor">#5AB2FF</Color>
+    <Color x:Key="SystemAccentColorLight1">#7AC1FF</Color>
+    <Color x:Key="SystemAccentColorLight2">#8DC8FF</Color>
+    <Color x:Key="SystemAccentColorDark1">#3F9CF0</Color>
+    <SolidColorBrush x:Key="AccentBrush" Color="#5AB2FF" />
+    <SolidColorBrush x:Key="AccentLightBrush" Color="#8DC8FF" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#7AC1FF" />
+    <SolidColorBrush x:Key="AccentDarkBrush" Color="#3F9CF0" />
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#16222E" />
+    <SolidColorBrush x:Key="AccentSoftHoverBrush" Color="#1D2D3C" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#5AB2FF" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#7AC1FF" />
+    <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#3F9CF0" />
+    <SolidColorBrush x:Key="ToggleSwitchStrokeOff" Color="#5E5E5A" />
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOff" Color="#C8C8C2" />
+    <SolidColorBrush x:Key="SliderTrackValueFill" Color="#5AB2FF" />
+    <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#7AC1FF" />
+    <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#3F9CF0" />
+    <SolidColorBrush x:Key="SliderThumbBackground" Color="#8DC8FF" />
+    <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#B0D9FF" />
+    <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#7AC1FF" />
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme />
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="#EDEDE8" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="#8C8C87" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.head">
+      <Setter Property="Foreground" Value="#8C8C87" />
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <!-- Baris yang bisa diklik di dalam panel -->
+    <Style Selector="Border.row">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.12" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Border.row:pointerover">
+      <Setter Property="Background" Value="#16FFFFFF" />
+    </Style>
+    <Style Selector="Border.row.sel">
+      <Setter Property="Background" Value="#22FFFFFF" />
+    </Style>
+
+    <!-- Tombol datar -->
+    <Style Selector="Button.flat">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#EDEDE8" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Padding" Value="8" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.flat /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.12" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.flat:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#1CFFFFFF" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.flat:pressed">
+      <Setter Property="RenderTransform" Value="scale(0.92)" />
+    </Style>
+    <Style Selector="Button.flat:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#28FFFFFF" />
+    </Style>
+
+    <!-- Tombol putar di kartu musik -->
+    <Style Selector="Button.media /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#EDEDE8" />
+      <Setter Property="CornerRadius" Value="18" />
+    </Style>
+    <Style Selector="Button.media:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.media:pressed">
+      <Setter Property="RenderTransform" Value="scale(0.92)" />
+    </Style>
+    <Style Selector="Button.flat:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Opacity" Value="0.35" />
+    </Style>
+
+    <!-- Ubin di pusat cepat -->
+    <Style Selector="Button.tile">
+      <Setter Property="Background" Value="#1C1C1E" />
+      <Setter Property="Foreground" Value="#EDEDE8" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="13" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.tile /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.15" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.tile:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#262628" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.tile:pressed">
+      <Setter Property="RenderTransform" Value="scale(0.94)" />
+    </Style>
+    <Style Selector="Button.tile.on /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.tile.on:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentSoftHoverBrush}" />
+    </Style>
+
+    <!-- Kotak cari -->
+    <Style Selector="TextBox.search">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Padding" Value="4,8" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBox.search:pointerover /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="TextBox.search:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="TextBox.search /template/ TextBlock#PART_Watermark">
+      <Setter Property="Foreground" Value="#77776F" />
+    </Style>
+    <Style Selector="TextBox.search:focus /template/ TextBlock#PART_Watermark">
+      <Setter Property="Foreground" Value="#77776F" />
+    </Style>
+
+    <Style Selector="Slider">
+      <Setter Property="MinHeight" Value="28" />
+    </Style>
+    <Style Selector="ScrollViewer">
+      <Setter Property="AllowAutoHide" Value="True" />
+    </Style>
+    <!-- Tooltip bawaan (dipakai di jendela pengaturan dan panel) -->
+    <Style Selector="ToolTip">
+      <Setter Property="Background" Value="#F7000000" />
+      <Setter Property="BorderBrush" Value="#24FFFFFF" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Padding" Value="10,6" />
+      <Setter Property="Foreground" Value="#EDEDE8" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Medium" />
+    </Style>
+  </Application.Styles>
+</Application>

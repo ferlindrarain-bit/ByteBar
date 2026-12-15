@@ -1,0 +1,262 @@
+using System;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+
+namespace ByteBar.Views;
+
+/// <summary>
+/// Jendela panel yang muncul di atas bar (Start, pusat cepat, kalender, pratinjau, menu).
+/// Muncul dengan naik dan membesar sedikit memakai pegas, hilang dengan cepat.
+/// </summary>
+public class FlyoutWindow : Window
+{
+    public const double Shadow = 22;
+    public Border Card { get; }
+    private readonly Border _outer;
+    private readonly Spring _t = new(0) { Epsilon = 0.002 };
+    private bool _loop, _closing;
+    private TimeSpan _last;
+    private PixelPoint _anchor;
+    private double _gap;
+    public bool Activating { get; }
+    public bool IsOpen { get; private set; }
+    /// <summary>Isi sudah selesai muncul (dipakai pratinjau untuk menampilkan isi jendela).</summary>
+    public event Action? Shown;
+    public event Action? Dismissed;
+    /// <summary>Tombol bar yang membuka panel ini (untuk buka/tutup dengan klik yang sama).</summary>
+    public object? Owner2 { get; set; }
+
+    public FlyoutWindow(bool activating)
+    {
+        Activating = activating;
+        SystemDecorations = SystemDecorations.None;
+        Background = Brushes.Transparent;
+        TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };
+        Topmost = true;
+        ShowInTaskbar = false;
+        CanResize = false;
+        ShowActivated = activating;
+        SizeToContent = SizeToContent.WidthAndHeight;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Title = "Byte Bar";
+
+        Card = CreateCard();
+        Card.Focusable = true;
+        _outer = new Border { Padding = new Thickness(Shadow), Child = Card, Background = Brushes.Transparent };
+        Content = _outer;
+        Deactivated += (_, _) => { if (Activating && IsOpen) Dismiss(); };
+        Opened += (_, _) => NativeStyle();
+    }
+
+    /// <summary>Kartu gelap dengan bayangan, juga dipakai untuk gambar pratinjau.</summary>
+    public static Border CreateCard()
+    {
+        return new Border
+        {
+            CornerRadius = new CornerRadius(18),
+            // Hitam pekat seperti bar, dengan garis rambut yang sama.
+            Background = new SolidColorBrush(Color.FromArgb(0xF8, 0, 0, 0)),
+            BorderBrush = new SolidColorBrush(Tone.Hair(0.13)),
+            BorderThickness = new Thickness(1),
+            BoxShadow = new BoxShadows(new BoxShadow { OffsetY = 10, Blur = 30, Spread = -6, Color = Color.FromArgb(150, 0, 0, 0) }),
+            RenderTransformOrigin = new RelativePoint(0.5, 1, RelativeUnit.Relative),
+            Opacity = 0,
+        };
+    }
+
+    public Control? Body { get => Card.Child as Control; set => Card.Child = value; }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Key == Key.Escape) { Dismiss(); e.Handled = true; }
+    }
+
+    /// <summary>Tampilkan dengan sisi bawah kartu di atas titik anchor (piksel layar, tengah atas tombol).</summary>
+    public void ShowAbove(PixelPoint anchor, double gapDip = 10)
+    {
+        _anchor = anchor;
+        _gap = gapDip;
+        _closing = false;
+        if (!IsVisible)
+        {
+            Position = new PixelPoint(-32000, -32000);
+            Show();
+            Dispatcher.UIThread.Post(() => { Place(); Begin(); }, DispatcherPriority.Loaded);
+        }
+        else
+        {
+            Place();
+            Begin();
+            Dispatcher.UIThread.Post(Place, DispatcherPriority.Loaded);
+        }
+        IsOpen = true;
+        if (Activating)
+        {
+            Activate();
+            // Supaya Esc tetap sampai walau panel tidak punya kotak ketik.
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (IsOpen && FocusManager?.GetFocusedElement() == null) Card.Focus();
+            }, DispatcherPriority.Input);
+        }
+    }
+
+    /// <summary>Hitung ulang posisi (misal setelah isinya berubah ukuran).</summary>
+    public void Place()
+    {
+        var screen = Screens.ScreenFromPoint(_anchor) ?? Screens.Primary;
+        if (screen == null) return;
+        double sc = screen.Scaling;
+        var size = ClientSize;
+        if (size.Width < 2) { UpdateLayout(); size = ClientSize; }
+        int w = (int)Math.Ceiling(size.Width * sc), h = (int)Math.Ceiling(size.Height * sc);
+        int sh = (int)(Shadow * sc);
+        var b = screen.Bounds;
+        int x = _anchor.X - w / 2;
+        int minX = b.X + (int)(6 * sc) - sh, maxX = b.Right - (int)(6 * sc) + sh - w;
+        x = Math.Clamp(x, minX, Math.Max(minX, maxX));
+        int y = _anchor.Y - (int)(_gap * sc) - h + sh;
+        y = Math.Max(b.Y - sh + (int)(6 * sc), y);
+        Position = new PixelPoint(x, y);
+    }
+
+    private void Begin()
+    {
+        _t.Set(1, 0.34 * Settings.Current.MotionScale, 0.78);
+        Loop();
+    }
+
+    public void Dismiss()
+    {
+        if (!IsOpen) return;
+        IsOpen = false;
+        _closing = true;
+        _t.Set(0, 0.2 * Settings.Current.MotionScale, 1);
+        OnClosingAnim();
+        Loop();
+    }
+
+    /// <summary>Mulai menutup (dipakai pratinjau untuk melepas isi jendela langsung).</summary>
+    public event Action? StartedClosing;
+    /// <summary>Kapan terakhir kali mulai menutup (supaya klik tombol yang sama tidak langsung membuka lagi).</summary>
+    public DateTime ClosedAt { get; private set; }
+
+    protected virtual void OnClosingAnim()
+    {
+        ClosedAt = DateTime.UtcNow;
+        StartedClosing?.Invoke();
+    }
+
+    /// <summary>Tutup langsung tanpa gerak.</summary>
+    public void HideNow()
+    {
+        IsOpen = false;
+        _closing = false;
+        _t.Snap(0);
+        Apply();
+        OnClosingAnim();
+        Hide();
+        Dismissed?.Invoke();
+    }
+
+    private void Loop()
+    {
+        if (!AnimControl.AnimationsEnabled)
+        {
+            for (int i = 0; i < 2000 && _t.Step(1 / 60.0); i++) { }
+            Apply();
+            Finish();
+            return;
+        }
+        if (_loop) return;
+        _loop = true;
+        _last = TimeSpan.Zero;
+        RequestAnimationFrame(Frame);
+    }
+
+    private void Frame(TimeSpan t)
+    {
+        double dt = _last == TimeSpan.Zero ? 1 / 60.0 : Math.Clamp((t - _last).TotalSeconds, 0.001, 0.05);
+        _last = t;
+        bool more = _t.Step(dt);
+        Apply();
+        if (more) RequestAnimationFrame(Frame);
+        else { _loop = false; Finish(); }
+    }
+
+    private void Finish()
+    {
+        if (_closing && _t.Value <= 0.001)
+        {
+            _closing = false;
+            Hide();
+            Dismissed?.Invoke();
+        }
+        else if (!_closing) Shown?.Invoke();
+    }
+
+    private void Apply()
+    {
+        double v = _t.Value;
+        Card.Opacity = Math.Clamp(v * 1.4, 0, 1);
+        double s = 0.94 + 0.06 * v;
+        var m = Matrix.CreateScale(s, s) * Matrix.CreateTranslation(0, (1 - v) * 14);
+        Card.RenderTransform = new MatrixTransform(m);
+    }
+
+    public double Progress => _t.Value;
+
+    public IntPtr Handle => TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+
+#if WINDOWS
+    private bool _hooked;
+
+    /// <summary>Area bayangan di luar kartu tembus klik, supaya bar di bawahnya tetap bisa diklik.</summary>
+    private IntPtr HitTest(IntPtr hwnd, uint msg, IntPtr w, IntPtr l, ref bool handled)
+    {
+        if (msg != 0x0084) return IntPtr.Zero; // WM_NCHITTEST
+        try
+        {
+            long lp = l.ToInt64();
+            var pt = new PixelPoint((short)(lp & 0xFFFF), (short)((lp >> 16) & 0xFFFF));
+            var tl = Card.TranslatePoint(new Point(0, 0), this);
+            if (tl == null) return IntPtr.Zero;
+            var a = this.PointToScreen(tl.Value);
+            var b = this.PointToScreen(tl.Value + new Point(Card.Bounds.Width, Card.Bounds.Height));
+            if (pt.X < a.X || pt.X >= b.X || pt.Y < a.Y || pt.Y >= b.Y)
+            {
+                handled = true;
+                return new IntPtr(-1); // HTTRANSPARENT
+            }
+        }
+        catch { }
+        return IntPtr.Zero;
+    }
+#endif
+
+    private void NativeStyle()
+    {
+#if WINDOWS
+        var h = Handle;
+        if (h == IntPtr.Zero) return;
+        long ex = Services.Native.GetWindowLongPtr(h, Services.Native.GWL_EXSTYLE).ToInt64();
+        ex |= Services.Native.WS_EX_TOOLWINDOW;
+        if (!Activating) ex |= Services.Native.WS_EX_NOACTIVATE;
+        ex &= ~Services.Native.WS_EX_APPWINDOW;
+        Services.Native.SetWindowLongPtr(h, Services.Native.GWL_EXSTYLE, new IntPtr(ex));
+        if (!_hooked)
+        {
+            _hooked = true;
+            Win32Properties.AddWndProcHookCallback(this, HitTest);
+        }
+#endif
+        OwnHandle?.Invoke(Handle);
+    }
+
+    /// <summary>Dipanggil dengan handle jendela ini supaya tidak dianggap aplikasi.</summary>
+    public static Action<IntPtr>? OwnHandle { get; set; }
+}

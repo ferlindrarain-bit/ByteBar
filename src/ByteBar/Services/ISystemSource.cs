@@ -1,0 +1,66 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Media.Imaging;
+
+namespace ByteBar.Services;
+
+/// <summary>Semua yang dibaca dan diubah dari sistem. Di Windows: WindowsSource, di tempat lain: DemoSource.</summary>
+public interface ISystemSource : IDisposable
+{
+    event Action<IReadOnlyList<WinInfo>>? WindowsChanged;
+    event Action<IntPtr>? ForegroundChanged;
+    event Action<SysStatus>? StatusChanged;
+    /// <summary>Layar (titik kiri atas, piksel) yang sedang dipakai aplikasi layar penuh, atau null.</summary>
+    event Action<PixelPoint?>? FullscreenChanged;
+
+    IReadOnlyList<WinInfo> Windows { get; }
+    IntPtr Foreground { get; }
+    SysStatus Status { get; }
+    /// <summary>Kecerahan layar 0-100, atau null kalau tidak bisa diatur (misal monitor luar).</summary>
+    int? Brightness { get; }
+    bool DarkMode { get; }
+    string UserName { get; }
+
+    void Start();
+    /// <summary>Jendela milik Byte Bar sendiri yang tidak boleh dianggap aplikasi.</summary>
+    void AddOwnWindow(IntPtr h);
+
+    void Activate(IntPtr h);
+    void Minimize(IntPtr h);
+    void CloseWindow(IntPtr h);
+    void Launch(string path);
+    void OpenUri(string uri);
+
+    void SetVolume(double v);
+    void ChangeVolume(double delta);
+    void ToggleMute();
+    void SetBrightness(int value);
+    void SetDarkMode(bool dark);
+
+    void ShowDesktop();
+    void Lock();
+    void Sleep();
+    void Restart();
+    void Shutdown();
+    void SignOut();
+
+    /// <summary>Munculkan taskbar Windows sebentar (untuk ikon tray aplikasi lain).</summary>
+    void PeekWindowsTaskbar();
+
+    Task<List<LaunchItem>> LoadAppsAsync();
+    /// <summary>Ikon aplikasi (48 piksel), dari cache. Null kalau belum siap; IconReady dipanggil saat siap.</summary>
+    Bitmap? GetIcon(string source);
+    event Action<string>? IconReady;
+    Task<string?> WifiNameAsync();
+
+    IThumb? CreateThumbnail(IntPtr destWindow, IntPtr source);
+
+    /// <summary>Media yang sedang diputar, atau null kalau tidak ada.</summary>
+    MediaInfo? Media { get; }
+    /// <summary>Media berubah. Bisa dipanggil dari utas mana saja.</summary>
+    event Action<MediaInfo?>? MediaChanged;
+    void SendMedia(MediaCmd cmd);
+    void CopyText(string text);
+}

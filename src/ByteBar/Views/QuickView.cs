@@ -1,0 +1,258 @@
+using System;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Media;
+using ByteBar.Services;
+
+namespace ByteBar.Views;
+
+/// <summary>Pusat cepat: jaringan, mode gelap, tangkap layar, volume, kecerahan, baterai.</summary>
+public sealed class QuickView : StackPanel
+{
+    private readonly ISystemSource _src;
+    private readonly Slider _vol = new() { Minimum = 0, Maximum = 100 };
+    private readonly Slider _bright = new() { Minimum = 0, Maximum = 100 };
+    private readonly TextBlock _volText = Ui.Text("", 12, FontWeight.Medium, Tone.Muted);
+    private readonly TextBlock _brightText = Ui.Text("", 12, FontWeight.Medium, Tone.Muted);
+    private readonly GlyphButtonLite _volIcon;
+    private readonly Grid _brightRow;
+    private readonly TextBlock _netLine = Ui.Text("", 12.5, FontWeight.Medium);
+    private readonly TextBlock _battLine = Ui.Text("", 12.5, FontWeight.Medium);
+    private readonly Button _darkTile;
+    private readonly Button _wifiTile;
+    private bool _updating;
+    private readonly MediaCard _media;
+
+    public Action? Close { get; set; }
+    public Action? OpenSettings { get; set; }
+
+    public QuickView(ISystemSource src)
+    {
+        _src = src;
+        Width = 360;
+        Margin = new Thickness(16, 16, 16, 12);
+        Spacing = 14;
+
+        _media = new MediaCard(src);
+        Children.Add(_media);
+
+        var tiles = new UniformGrid { Columns = 3, Rows = 2 };
+        _wifiTile = Tile("wifi", "Wi-Fi", "Buka daftar jaringan", () => Go("ms-availablenetworks:"));
+        tiles.Children.Add(_wifiTile);
+        tiles.Children.Add(Tile("bluetooth", "Bluetooth", "Buka pengaturan Bluetooth", () => Go("ms-settings:bluetooth")));
+        _darkTile = Tile("moon", "Mode gelap", "Ganti tema Windows", () => { _src.SetDarkMode(!_src.DarkMode); Refresh(); });
+        tiles.Children.Add(_darkTile);
+        tiles.Children.Add(Tile("leaf", "Hemat daya", "Buka pengaturan baterai", () => Go("ms-settings:batterysaver")));
+        tiles.Children.Add(Tile("snip", "Tangkap layar", "Pilih bagian layar untuk disalin", () => Go("ms-screenclip:")));
+        tiles.Children.Add(Tile("desktop", "Desktop", "Sembunyikan semua jendela", () => { Close?.Invoke(); _src.ShowDesktop(); }));
+        Children.Add(tiles);
+
+        // Volume
+        _volIcon = new GlyphButtonLite(() => { _src.ToggleMute(); Refresh(); }) { Tip = "Bisukan / bunyikan" };
+        Children.Add(SliderRow(_volIcon, _vol, _volText));
+        _vol.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != RangeBase.ValueProperty || _updating) return;
+            _src.SetVolume(_vol.Value / 100.0);
+            _volText.Text = $"{(int)Math.Round(_vol.Value)}%";
+        };
+
+        // Kecerahan
+        _brightRow = SliderRow(new GlyphIcon("sun", 20, Color.Parse("#DCDCD6")) { Margin = new Thickness(6, 0) }, _bright, _brightText);
+        Children.Add(_brightRow);
+        _bright.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != RangeBase.ValueProperty || _updating) return;
+            _src.SetBrightness((int)Math.Round(_bright.Value));
+            _brightText.Text = $"{(int)Math.Round(_bright.Value)}%";
+        };
+
+        var info = new StackPanel { Spacing = 6, Margin = new Thickness(4, 0) };
+        info.Children.Add(_netLine);
+        info.Children.Add(_battLine);
+        Children.Add(info);
+
+        Children.Add(Ui.Line());
+        var foot = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
+        foot.Children.Add(Ui.Text("Pusat cepat", 12, FontWeight.Medium, Tone.Muted));
+        var a = Ui.Flat("sliders", "Pengaturan Windows", () => Go("ms-settings:"), 17);
+        var b = Ui.Flat("gear", "Pengaturan Byte Bar", () => { Close?.Invoke(); OpenSettings?.Invoke(); }, 17);
+        Grid.SetColumn(a, 1); Grid.SetColumn(b, 2);
+        foot.Children.Add(a); foot.Children.Add(b);
+        Children.Add(foot);
+
+        _src.StatusChanged += _ => Avalonia.Threading.Dispatcher.UIThread.Post(Refresh);
+        Refresh();
+    }
+
+    private void Go(string uri)
+    {
+        Close?.Invoke();
+        _src.OpenUri(uri);
+    }
+
+    private static Button Tile(string glyph, string label, string tip, Action click)
+    {
+        var sp = new StackPanel { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Left };
+        sp.Children.Add(new GlyphIcon(glyph, 20, Color.Parse("#EDEDE8")));
+        sp.Children.Add(Ui.Text(label, 12, FontWeight.Medium));
+        var b = new Button { Content = sp, Height = 72, Margin = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(12, 10) };
+        b.Classes.Add("tile");
+        ToolTip.SetTip(b, tip);
+        b.Click += (_, _) => click();
+        return b;
+    }
+
+    private static Grid SliderRow(Control icon, Slider s, TextBlock val)
+    {
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,44") };
+        g.Children.Add(icon);
+        s.Margin = new Thickness(8, 0);
+        s.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(s, 1);
+        g.Children.Add(s);
+        val.HorizontalAlignment = HorizontalAlignment.Right;
+        Grid.SetColumn(val, 2);
+        g.Children.Add(val);
+        return g;
+    }
+
+    public void Refresh()
+    {
+        _updating = true;
+        var st = _src.Status;
+        _vol.Value = Math.Round(st.Volume * 100);
+        _volText.Text = st.Muted ? "Bisu" : $"{(int)_vol.Value}%";
+        _volIcon.Level = st.Volume; _volIcon.Muted = st.Muted;
+        var br = _src.Brightness;
+        _brightRow.IsVisible = br != null;
+        if (br is { } bv) { _bright.Value = bv; _brightText.Text = $"{bv}%"; }
+        _darkTile.Classes.Set("on", _src.DarkMode);
+        _wifiTile.Classes.Set("on", st.Net == NetKind.Wifi);
+        _netLine.Text = st.Net switch
+        {
+            NetKind.None => "Tidak tersambung ke jaringan",
+            NetKind.Ethernet => st.Internet ? "Tersambung lewat kabel" : "Kabel tersambung, tanpa internet",
+            _ => st.Internet ? "Tersambung ke Wi-Fi" : "Wi-Fi tersambung, tanpa internet",
+        };
+        if (st.Net == NetKind.Wifi) _ = FillWifi(st.Internet);
+        _battLine.IsVisible = st.HasBattery;
+        if (st.HasBattery)
+        {
+            var left = st.BatteryMinutes > 0 && !st.Charging ? $", sisa sekitar {st.BatteryMinutes / 60} jam {st.BatteryMinutes % 60} menit" : "";
+            _battLine.Text = $"Baterai {st.Battery}%{(st.Charging ? ", sedang diisi" : "")}{left}";
+        }
+        _updating = false;
+    }
+
+    private async System.Threading.Tasks.Task FillWifi(bool internet)
+    {
+        var name = await _src.WifiNameAsync();
+        if (!string.IsNullOrEmpty(name))
+            _netLine.Text = internet ? $"Tersambung ke {name}" : $"{name} tersambung, tanpa internet";
+    }
+}
+
+/// <summary>Tombol ikon volume kecil (pakai gambar volume dengan gelombang).</summary>
+public sealed class GlyphButtonLite : Button
+{
+    private readonly VolumeGlyph _g = new();
+    public string Tip { set => ToolTip.SetTip(this, value); }
+    public double Level { set => _g.Level = value; }
+    public bool Muted { set => _g.Muted = value; }
+
+    public GlyphButtonLite(Action click)
+    {
+        Content = _g;
+        Classes.Add("flat");
+        Click += (_, _) => click();
+    }
+
+    private sealed class VolumeGlyph : Control
+    {
+        private double _level = 0.5; private bool _muted;
+        public double Level { get => _level; set { _level = value; InvalidateVisual(); } }
+        public bool Muted { get => _muted; set { _muted = value; InvalidateVisual(); } }
+        public VolumeGlyph() { Width = 20; Height = 20; }
+        public override void Render(DrawingContext ctx) => Glyphs.Volume(ctx, new Rect(Bounds.Size), Color.Parse("#DCDCD6"), _level, _muted);
+    }
+}
+
+/// <summary>Kartu lagu yang sedang diputar: sampul, judul, penyanyi, dan tombol mundur, putar/jeda, maju.</summary>
+public sealed class MediaCard : Border
+{
+    private readonly ISystemSource _src;
+    private readonly Border _art = new() { Width = 52, Height = 52, CornerRadius = new CornerRadius(10), ClipToBounds = true, Background = new SolidColorBrush(Tone.Graphite) };
+    private readonly TextBlock _title = new() { FontSize = 13.5, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Tone.Bone), TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 };
+    private readonly TextBlock _artist = new() { FontSize = 12, Foreground = new SolidColorBrush(Tone.Ash), TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 };
+    private readonly Button _prev, _play, _next;
+    private readonly GlyphIcon _playIcon = new("play", 18, Tone.Ink);
+
+    public MediaCard(ISystemSource src)
+    {
+        _src = src;
+        CornerRadius = new CornerRadius(14);
+        Background = new SolidColorBrush(Tone.Graphite);
+        BorderBrush = new SolidColorBrush(Tone.Hair(0.07));
+        BorderThickness = new Thickness(1);
+        Padding = new Thickness(8, 8, 10, 8);
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+        g.Children.Add(_art);
+        var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 8, 0) };
+        text.Children.Add(_title);
+        text.Children.Add(_artist);
+        Grid.SetColumn(text, 1);
+        g.Children.Add(text);
+        var ctl = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        _prev = Ui.Flat("prev", "Sebelumnya", () => _src.SendMedia(MediaCmd.Prev), 15);
+        _next = Ui.Flat("next", "Berikutnya", () => _src.SendMedia(MediaCmd.Next), 15);
+        _play = new Button
+        {
+            Content = _playIcon, Width = 36, Height = 36, CornerRadius = new CornerRadius(18), Padding = new Thickness(0),
+            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
+            Background = new SolidColorBrush(Tone.Bone), BorderThickness = new Thickness(0), Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
+        };
+        _play.Classes.Add("media");
+        ToolTip.SetTip(_play, "Putar / jeda");
+        _play.Click += (_, _) => _src.SendMedia(MediaCmd.PlayPause);
+        ctl.Children.Add(_prev); ctl.Children.Add(_play); ctl.Children.Add(_next);
+        Grid.SetColumn(ctl, 2);
+        g.Children.Add(ctl);
+        Child = g;
+        _src.MediaChanged += m => Avalonia.Threading.Dispatcher.UIThread.Post(() => Show(m));
+        Show(_src.Media);
+    }
+
+    private void Show(MediaInfo? m)
+    {
+        IsVisible = m != null;
+        if (m == null) return;
+        _title.Text = m.Title;
+        var app = AppLabel(m.SourceId);
+        _artist.Text = m.Artist.Length > 0 ? (app.Length > 0 ? m.Artist + ", di " + app : m.Artist) : app;
+        _playIcon.Glyph = m.Playing ? "pause" : "play";
+        _prev.IsEnabled = m.CanPrev; _next.IsEnabled = m.CanNext;
+        _art.Child = m.Art != null
+            ? new Image { Source = m.Art, Stretch = Stretch.UniformToFill, Width = 52, Height = 52 }
+            : new GlyphIcon("music", 22, Tone.Ash) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    }
+
+    /// <summary>Nama aplikasi yang enak dibaca dari ID aplikasi media, misalnya "Spotify.exe" jadi "Spotify".</summary>
+    public static string AppLabel(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return "";
+        var s = id;
+        int bang = s.LastIndexOf('!');
+        if (bang >= 0) s = s[(bang + 1)..];
+        if (s.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) s = s[..^4];
+        var l = s.ToLowerInvariant();
+        if (l.Contains("chrome")) return "Chrome";
+        if (l.Contains("msedge") || l == "edge") return "Edge";
+        if (l.Contains("firefox") || l == "308046b0af4a39cb") return "Firefox";
+        if (l.Contains("spotify")) return "Spotify";
+        if (s.Length > 20 || !char.IsLetter(s[0])) return "";
+        return char.ToUpperInvariant(s[0]) + s[1..];
+    }
+}

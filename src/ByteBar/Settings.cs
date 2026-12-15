@@ -1,0 +1,104 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+
+namespace ByteBar;
+
+/// <summary>Aplikasi yang disematkan di bar.</summary>
+public sealed class PinnedApp
+{
+    public string Name { get; set; } = "";
+    /// <summary>Yang dijalankan: file .lnk, .exe, atau shell:AppsFolder\ID.</summary>
+    public string Path { get; set; } = "";
+    /// <summary>File .exe tujuan (untuk mencocokkan jendela yang sedang terbuka).</summary>
+    public string Exe { get; set; } = "";
+    /// <summary>ID aplikasi Windows (untuk aplikasi dari Microsoft Store).</summary>
+    public string Aumid { get; set; } = "";
+}
+
+/// <summary>Pengaturan yang disimpan di %APPDATA%\ByteBar\settings.json.</summary>
+public sealed class Settings
+{
+    /// <summary>"Mengambang" (pil di tengah) atau "Penuh" (selebar layar).</summary>
+    public string Style { get; set; } = "Mengambang";
+    /// <summary>Letak ikon: "Tengah" atau "Kiri" (hanya untuk gaya Penuh).</summary>
+    public string Align { get; set; } = "Tengah";
+    /// <summary>Ukuran ikon: "Kecil", "Normal" atau "Besar".</summary>
+    public string IconSize { get; set; } = "Normal";
+    /// <summary>Warna aksen: Violet, Biru, Mint, Jingga, Merah muda.</summary>
+    public string Accent { get; set; } = Tone.FollowWindows;
+    /// <summary>Gaya gerak: "Lembut", "Normal" atau "Cepat".</summary>
+    public string Motion { get; set; } = "Lembut";
+    public bool AutoHide { get; set; }
+    public bool AllMonitors { get; set; } = true;
+    public bool OnlyThisMonitor { get; set; }
+    public bool HideWindowsTaskbar { get; set; } = true;
+    public bool LivePreview { get; set; } = true;
+    /// <summary>Tombol panah untuk memunculkan taskbar Windows sebentar (ikon tray).</summary>
+    public bool TrayButton { get; set; }
+    public bool ActiveLabel { get; set; } = true;
+    public bool ShowSeconds { get; set; }
+    public bool ShowDate { get; set; } = true;
+    public bool WheelVolume { get; set; } = true;
+    public bool Glass { get; set; } = true;
+    public bool FirstRunDone { get; set; }
+    public bool PinsImported { get; set; }
+    public List<PinnedApp> Pinned { get; set; } = new();
+    /// <summary>Berapa kali tiap aplikasi dibuka dari Start (kunci: path huruf kecil), untuk "Sering dipakai".</summary>
+    public Dictionary<string, int> Launches { get; set; } = new();
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public double IconPx => IconSize switch { "Kecil" => 24, "Besar" => 32, _ => 28 };
+    /// <summary>Tinggi bar (tanpa jarak luar).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public double BarHeight => IconSize switch { "Kecil" => 44, "Besar" => 58, _ => 50 };
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Floating => Style != "Penuh";
+    /// <summary>Pengali lama gerak pegas.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public double MotionScale => Motion switch { "Cepat" => 0.72, "Normal" => 0.86, _ => 1.0 };
+
+    public static Settings Current { get; private set; } = new();
+    public static event Action? Changed;
+    /// <summary>Minta semua tampilan menggambar ulang tanpa menyimpan apa pun (misalnya warna aksen Windows berubah).</summary>
+    public static void Notify() => Changed?.Invoke();
+
+    public static string Folder =>
+        System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "ByteBar");
+    private static string FilePath => System.IO.Path.Combine(Folder, "settings.json");
+
+    public static void Reset()
+    {
+        var pins = Current.Pinned;
+        Current = new Settings { Pinned = pins, Launches = Current.Launches, PinsImported = true, FirstRunDone = true };
+    }
+
+    public static void Load()
+    {
+        try
+        {
+            if (File.Exists(FilePath))
+                Current = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
+            Current.Pinned ??= new();
+            Current.Launches ??= new();
+        }
+        catch { Current = new Settings(); }
+    }
+
+    public static void Save() => Save(true);
+
+    /// <summary>Simpan ke disk. notify = false untuk data kecil (misalnya hitungan aplikasi) yang tidak perlu menggambar ulang bar.</summary>
+    public static void Save(bool notify)
+    {
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            var tmp = FilePath + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(Current, new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(tmp, FilePath, true);
+        }
+        catch { }
+        if (notify) Changed?.Invoke();
+    }
+}

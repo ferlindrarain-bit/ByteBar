@@ -1,0 +1,144 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ByteBar.SettingsWindow"
+        Title="Pengaturan Byte Bar"
+        Width="820" Height="600" MinWidth="680" MinHeight="460"
+        Background="#000000"
+        WindowStartupLocation="CenterScreen"
+        Icon="avares://ByteBar/Assets/icon.ico"
+        RequestedThemeVariant="Dark">
+  <Window.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="#EDEDE8" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="#8C8C87" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.h1">
+      <Setter Property="FontSize" Value="24" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="#8C8C87" />
+      <Setter Property="Margin" Value="4,18,0,8" />
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="#121213" />
+      <Setter Property="BorderBrush" Value="#1FEDEDE8" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="18,14" />
+    </Style>
+
+    <!-- Tombol menu di sisi kiri -->
+    <Style Selector="RadioButton.nav">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#C8C8C2" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="bd" Background="{TemplateBinding Background}" CornerRadius="9" Padding="12,9">
+            <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="RadioButton.nav:pointerover">
+      <Setter Property="Background" Value="#161617" />
+    </Style>
+    <Style Selector="RadioButton.nav:checked">
+      <Setter Property="Background" Value="#1C1C1E" />
+      <Setter Property="Foreground" Value="#EDEDE8" />
+    </Style>
+    <Style Selector="RadioButton.nav Path">
+      <Setter Property="Fill" Value="#8C8C87" />
+    </Style>
+    <Style Selector="RadioButton.nav:checked Path">
+      <Setter Property="Fill" Value="#EDEDE8" />
+    </Style>
+
+    <!-- Pilihan berderet (misalnya Kecil / Normal / Besar) -->
+    <Style Selector="RadioButton.seg">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#A8A8A2" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" CornerRadius="7" Padding="14,6" MinWidth="70">
+            <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                              HorizontalAlignment="Center" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="RadioButton.seg:pointerover">
+      <Setter Property="Background" Value="#232325" />
+    </Style>
+    <Style Selector="RadioButton.seg:checked">
+      <Setter Property="Background" Value="#EDEDE8" />
+      <Setter Property="Foreground" Value="#000000" />
+    </Style>
+
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="#EDEDE8" />
+      <Setter Property="Foreground" Value="#000000" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="20,10" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#FFFFFF" />
+      <Setter Property="Foreground" Value="#000000" />
+    </Style>
+    <Style Selector="Button.primary:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="#D6D6D0" />
+    </Style>
+    <Style Selector="Button.ghost">
+      <Setter Property="Background" Value="#1C1C1E" />
+      <Setter Property="Foreground" Value="#EDEDE8" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="16,9" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.ghost:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#2A2A2C" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="ToggleSwitch">
+      <Setter Property="OnContent" Value="" />
+      <Setter Property="OffContent" Value="" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+  </Window.Styles>
+
+  <Grid ColumnDefinitions="216,*">
+    <!-- Sisi kiri: logo dan menu -->
+    <Border Background="#000000" BorderBrush="#1AEDEDE8" BorderThickness="0,0,1,0">
+      <DockPanel Margin="14,0,14,16">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="11" Margin="6,22,0,22">
+          <Image Source="avares://ByteBar/Assets/icon.png" Width="38" Height="38" />
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="Byte Bar" FontSize="19" FontWeight="Bold" />
+            <TextBlock x:Name="SideVersion" Text="Versi 1.1" Classes="muted" FontSize="11.5" />
+          </StackPanel>
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Bottom" Classes="muted" FontSize="11.5" Margin="6,0,0,0"
+                   Text="Ctrl + Alt + Spasi membuka Start" />
+        <StackPanel x:Name="Nav" Spacing="3" />
+      </DockPanel>
+    </Border>
+
+    <!-- Isi halaman -->
+    <ScrollViewer Grid.Column="1" x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel x:Name="Page" Margin="34,26,34,30" MaxWidth="620" HorizontalAlignment="Stretch" />
+    </ScrollViewer>
+  </Grid>
+</Window>
