@@ -175,3 +175,51 @@ public class GlyphButton : BarButton
         Glyphs.Draw(ctx, Glyph, new Rect((r.Width - g) / 2, (r.Height - g) / 2, g, g), Color);
     }
 }
+
+/// <summary>Ikon tray aplikasi lain (Discord, antivirus, OneDrive) di bar.</summary>
+public sealed class TrayButton : BarButton
+{
+    public TrayIcon Item { get; private set; }
+    public double IconPx { get; set; } = 18;
+    private DateTime _lastLeft;
+
+    public TrayButton(TrayIcon t)
+    {
+        Item = t;
+        Corner = 8;
+        Tip = t.Title;
+    }
+
+    public void Update(TrayIcon t)
+    {
+        Item = t;
+        Tip = t.Title;
+        InvalidateVisual();
+    }
+
+    /// <summary>Klik kiri kedua yang cepat dianggap klik ganda, sama seperti di taskbar Windows.</summary>
+    public TrayMouse Kind(MouseButton m)
+    {
+        if (m == MouseButton.Right) return TrayMouse.Right;
+        if (m == MouseButton.Middle) return TrayMouse.Middle;
+        var now = DateTime.UtcNow;
+        bool dbl = (now - _lastLeft).TotalMilliseconds < 450;
+        _lastLeft = dbl ? DateTime.MinValue : now;
+        return dbl ? TrayMouse.Double : TrayMouse.Left;
+    }
+
+    protected override void DrawBackground(DrawingContext ctx, Rect r) =>
+        DrawHover(ctx, new Rect((r.Width - (IconPx + 12)) / 2, (r.Height - (IconPx + 12)) / 2, IconPx + 12, IconPx + 12));
+
+    protected override void RenderContent(DrawingContext ctx, Rect r)
+    {
+        var px = IconPx;
+        var ir = new Rect(Math.Round((r.Width - px) / 2), Math.Round((r.Height - px) / 2), px, px);
+        if (Item.Icon is { } bmp)
+        {
+            using (ctx.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality }))
+                ctx.DrawImage(bmp, ir);
+        }
+        else Glyphs.Draw(ctx, "apps", ir, Tone.Ash);
+    }
+}

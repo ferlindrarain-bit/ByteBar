@@ -38,7 +38,8 @@ public partial class App : Application
             Source = src;
             FirstRunPins(src);
             src.Start();
-            Shell = new Shell(src) { OpenSettings = () => OpenSettings(), Quit = Quit };
+            SettingsWindow.Source = src;
+            Shell = new Shell(src) { OpenSettings = () => OpenSettings(), OpenSettingsAt = p => OpenSettings(p), Quit = Quit };
             Shell.Start();
 #if WINDOWS
             TaskbarHider.Apply(Settings.Current.HideWindowsTaskbar);

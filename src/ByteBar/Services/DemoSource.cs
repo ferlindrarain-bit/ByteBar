@@ -107,6 +107,36 @@ public sealed class DemoSource : ISystemSource
         return new PinnedApp { Name = name, Path = path, Exe = ext == ".exe" ? path : "" };
     }
 
+    // Ikon tray contoh: obrolan, game, penyimpanan awan, dan antivirus.
+    private List<TrayIcon>? _tray;
+    public IReadOnlyList<TrayIcon> Tray => _tray ??= new List<TrayIcon>
+    {
+        new() { Key = "demo:discord", Exe = "C:\\Apps\\discord.exe", Tip = "Discord", Icon = IconTile.Make("Discord", 32) },
+        new() { Key = "demo:onedrive", Exe = "C:\\Apps\\OneDrive.exe", Tip = "OneDrive\nSemua berkas sudah tersinkron", Icon = GlyphBitmap("cloud", "#EDEDE8") },
+        new() { Key = "demo:defender", Exe = "C:\\Windows\\SecurityHealthSystray.exe", Tip = "Keamanan Windows\nTidak perlu tindakan", Icon = GlyphBitmap("shield", "#7DDC9A") },
+        new() { Key = "demo:steam", Exe = "C:\\Apps\\steam.exe", Tip = "Steam", Icon = IconTile.Make("Steam", 32) },
+        new() { Key = "demo:whatsapp", Exe = "C:\\Apps\\WhatsApp.exe", Tip = "WhatsApp", Icon = GlyphBitmap("chat", "#5BD48A") },
+    };
+    public event Action? TrayChanged;
+    public bool TrayAvailable => true;
+    /// <summary>Untuk uji: klik tray terakhir yang diteruskan.</summary>
+    public (string key, TrayMouse kind)? LastTray { get; private set; }
+    public void TrayInput(TrayIcon icon, TrayMouse kind, PixelPoint at)
+    {
+        LastTray = (icon.Key, kind);
+        Console.WriteLine($"tray {icon.Key} {kind} {at.X},{at.Y}");
+    }
+    public bool? TrayPromoted(TrayIcon icon) => icon.Key is "demo:discord" or "demo:onedrive";
+    public void RaiseTray() => TrayChanged?.Invoke();
+
+    private static Bitmap GlyphBitmap(string glyph, string color)
+    {
+        var rtb = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(32, 32), new Vector(96, 96));
+        using (var ctx = rtb.CreateDrawingContext())
+            Glyphs.Draw(ctx, glyph, new Rect(2, 2, 28, 28), Avalonia.Media.Color.Parse(color), 2.2);
+        return rtb;
+    }
+
     public void Launch(string path)
     {
         var name = path.StartsWith("demo:") ? path[5..] : System.IO.Path.GetFileNameWithoutExtension(path);

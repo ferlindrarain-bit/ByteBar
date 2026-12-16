@@ -167,6 +167,24 @@ internal static class Native
         return sb.ToString();
     }
 
+    /// <summary>
+    /// Taskbar Windows yang asli. Byte Bar punya jendela tray bernama kelas sama, jadi jendela
+    /// milik proses ini dilewati.
+    /// </summary>
+    public static IntPtr ExplorerTray()
+    {
+        uint me = (uint)Environment.ProcessId;
+        IntPtr prev = IntPtr.Zero;
+        for (int i = 0; i < 8; i++)
+        {
+            prev = FindWindowEx(IntPtr.Zero, prev, "Shell_TrayWnd", null);
+            if (prev == IntPtr.Zero) return IntPtr.Zero;
+            GetWindowThreadProcessId(prev, out uint pid);
+            if (pid != me) return prev;
+        }
+        return IntPtr.Zero;
+    }
+
     public static string ProcessPath(uint pid)
     {
         var p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);

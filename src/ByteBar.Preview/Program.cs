@@ -144,6 +144,14 @@ Scene("11-seret-file", after: (s, b) =>
     for (int i = 0; i < 40; i++) Pump(1);
 });
 
+// Ikon tray aplikasi lain di bar, dan panel ikon yang tersembunyi.
+Scene("12-ikon-tray", flyout: (s, b) =>
+{
+    var v = new TrayView(); v.SetIcons(b.TrayOverflow);
+    return (v, bb => bb.Chevron);
+});
+
+SettingsWindow.Source = new DemoSource();
 foreach (var page in new[] { "home", "look", "behavior", "about" })
 {
     var def = new Settings { Pinned = Settings.Current.Pinned, FirstRunDone = true };

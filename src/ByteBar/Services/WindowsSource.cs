@@ -60,6 +60,62 @@ public sealed class WindowsSource : ISystemSource
         new Thread(BrightnessLoop) { IsBackground = true, Name = "ByteBar.Brightness" }.Start();
         _media.Changed += m => MediaChanged?.Invoke(m);
         _media.Start();
+        Post(() =>
+        {
+            _tray.Changed += () => TrayChanged?.Invoke();
+            ApplyTraySetting();
+            Settings.Changed += ApplyTraySetting;
+        });
+    }
+
+    // ---------------- Tray ----------------
+    private readonly TrayService _tray = new();
+    public IReadOnlyList<TrayIcon> Tray => _tray.Icons;
+    public event Action? TrayChanged;
+    public bool TrayAvailable => _tray.Running;
+    public void TrayInput(TrayIcon icon, TrayMouse kind, PixelPoint at) => _tray.Input(icon, kind, at);
+
+    private void ApplyTraySetting()
+    {
+        bool want = Settings.Current.TrayIcons;
+        if (want == _tray.Running) return;
+        if (want) _tray.Start(); else _tray.Stop();
+        TrayChanged?.Invoke();
+    }
+
+    /// <summary>Letak bar utama, dipakai jendela tray supaya aplikasi lain tahu letak taskbar.</summary>
+    public void SetTrayRect(PixelRect r) => _tray.SetRect(r);
+
+    private Dictionary<string, bool>? _promoted;
+    private DateTime _promotedAt;
+
+    /// <summary>Windows 11 mencatat ikon mana yang ditaruh di taskbar (IsPromoted) per aplikasi.</summary>
+    public bool? TrayPromoted(TrayIcon icon)
+    {
+        if (_promoted == null || DateTime.UtcNow - _promotedAt > TimeSpan.FromSeconds(20))
+        {
+            _promotedAt = DateTime.UtcNow;
+            var map = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                using var root = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Control Panel\NotifyIconSettings");
+                if (root != null)
+                    foreach (var n in root.GetSubKeyNames())
+                    {
+                        using var k = root.OpenSubKey(n);
+                        if (k?.GetValue("ExecutablePath") is not string path) continue;
+                        var file = path.Replace('/', '\\');
+                        file = file[(file.LastIndexOf('\\') + 1)..].ToLowerInvariant();
+                        bool on = k.GetValue("IsPromoted") is int v && v != 0;
+                        map[file] = map.TryGetValue(file, out var prev) ? prev || on : on;
+                    }
+                _promoted = root == null ? null : map;
+            }
+            catch { _promoted = null; }
+            if (_promoted == null) return null;
+        }
+        // Di Windows 11, ikon baru masuk daftar tersembunyi dulu, sama seperti di taskbar Windows.
+        return _promoted.TryGetValue(icon.ExeName, out var p) && p;
     }
 
     private static void Post(Action a) => Dispatcher.UIThread.Post(a);
@@ -525,7 +581,7 @@ public sealed class WindowsSource : ISystemSource
         if (TaskbarHider.Hidden) TaskbarHider.Peek();
         else
         {
-            var tray = Native.FindWindow("Shell_TrayWnd", null);
+            var tray = Native.ExplorerTray();
             if (tray != IntPtr.Zero) Native.SetForegroundWindow(tray);
         }
     }
@@ -606,6 +662,7 @@ public sealed class WindowsSource : ISystemSource
 
     public void Dispose()
     {
+        try { _tray.Dispose(); } catch { }
         try { _media.Dispose(); } catch { }
         _cts.Cancel();
         _brightSignal.Set();

@@ -51,3 +51,43 @@ public interface IThumb : IDisposable
     PixelSize SourceSize { get; }
     void Update(PixelRect dest, byte opacity, bool visible);
 }
+
+/// <summary>Satu ikon di area notifikasi (tray) Windows, misalnya Discord, antivirus, atau OneDrive.</summary>
+public sealed class TrayIcon
+{
+    /// <summary>Kunci tetap: GUID ikon kalau ada, kalau tidak gabungan jendela pemilik dan ID-nya.</summary>
+    public string Key { get; init; } = "";
+    public IntPtr Hwnd { get; set; }
+    public uint Id { get; set; }
+    public Guid Guid { get; set; }
+    public uint Callback { get; set; }
+    public uint Version { get; set; }
+    public uint Pid { get; set; }
+    public string Exe { get; set; } = "";
+    public string Tip { get; set; } = "";
+    public Bitmap? Icon { get; set; }
+    public bool Hidden { get; set; }
+    /// <summary>Nama berkas aplikasinya (huruf kecil), dipakai untuk mengingat pilihan tampil di bar.</summary>
+    public string ExeName
+    {
+        get
+        {
+            var n = Exe.Replace('/', '\\');
+            int i = n.LastIndexOf('\\');
+            return (i >= 0 ? n[(i + 1)..] : n).ToLowerInvariant();
+        }
+    }
+    /// <summary>Nama untuk ditampilkan: baris pertama teks petunjuknya, atau nama aplikasinya.</summary>
+    public string Title
+    {
+        get
+        {
+            var t = Tip.Split('\n')[0].Trim();
+            if (t.Length > 0) return t;
+            var n = ExeName;
+            return n.EndsWith(".exe") ? n[..^4] : n;
+        }
+    }
+}
+
+public enum TrayMouse { Left, Double, Right, Middle, Hover }

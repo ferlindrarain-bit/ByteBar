@@ -16,7 +16,10 @@ namespace ByteBar;
 /// </summary>
 public partial class SettingsWindow : Window
 {
-    public const string Version = "1.4.0";
+    public const string Version = "1.5.0";
+
+    /// <summary>Sumber sistem, untuk daftar ikon tray di halaman Tampilan.</summary>
+    public static ByteBar.Services.ISystemSource? Source { get; set; }
 
     /// <summary>Buka panel Start dari halaman sambutan.</summary>
     public Action? OnTryStart { get; set; }
@@ -161,6 +164,8 @@ public partial class SettingsWindow : Window
             ToggleRow("Efek kaca", "Latar bar gaya Penuh jadi bening dan sedikit buram.",
                 () => Settings.Current.Glass, v => Settings.Current.Glass = v)));
 
+        BuildTrayList(p);
+
         p.Children.Add(Section("Warna aksen"));
         var sw = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         foreach (var (name, hex) in Tone.Accents)
@@ -188,6 +193,44 @@ public partial class SettingsWindow : Window
             ToggleRow("Tampilkan detik", "Jam di bar ikut menunjukkan detik.", () => Settings.Current.ShowSeconds, v => Settings.Current.ShowSeconds = v)));
     }
 
+    private void BuildTrayList(StackPanel p)
+    {
+        var src = Source;
+        if (src == null || !src.TrayAvailable || !Settings.Current.TrayIcons) return;
+        p.Children.Add(Section("Ikon tray"));
+        var icons = new List<TrayIcon>();
+        var seen = new HashSet<string>();
+        foreach (var t in src.Tray)
+            if (seen.Add(t.ExeName)) icons.Add(t);
+        if (icons.Count == 0)
+        {
+            p.Children.Add(Card(Row("Belum ada ikon", "Ikon dari aplikasi seperti Discord atau OneDrive muncul di sini setelah aplikasinya berjalan.", new Border())));
+            return;
+        }
+        var rows = new List<Control>();
+        foreach (var t in icons)
+        {
+            var key = t.ExeName;
+            var img = new Image { Width = 20, Height = 20, Source = t.Icon, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+            RenderOptions.SetBitmapInterpolationMode(img, Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality);
+            var ts = new ToggleSwitch { IsChecked = BarView.ShownOnBar(src, t), OnContent = "Di bar", OffContent = "Tersembunyi" };
+            ts.IsCheckedChanged += (_, _) =>
+            {
+                Settings.Current.TrayShow[key] = ts.IsChecked == true;
+                Save();
+            };
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+            g.Children.Add(img);
+            var name = new TextBlock { Text = t.Title, FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            Grid.SetColumn(name, 1); g.Children.Add(name);
+            ts.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(ts, 2); g.Children.Add(ts);
+            rows.Add(g);
+        }
+        p.Children.Add(Card(rows.ToArray()));
+        p.Children.Add(new TextBlock { Text = "Ikon yang tersembunyi tetap bisa dibuka dari tombol panah di samping jam.", Classes = { "muted" }, Margin = new Thickness(4, 8, 0, 0), TextWrapping = TextWrapping.Wrap });
+    }
+
     private void BuildBehavior(StackPanel p)
     {
         Header(p, "Perilaku", "Cara Byte Bar bekerja bersama Windows.");
@@ -201,7 +244,9 @@ public partial class SettingsWindow : Window
                 () => Settings.Current.OnlyThisMonitor, v => Settings.Current.OnlyThisMonitor = v),
             ToggleRow("Sembunyikan taskbar Windows", "Taskbar bawaan kembali otomatis saat Byte Bar ditutup.",
                 () => Settings.Current.HideWindowsTaskbar, v => Settings.Current.HideWindowsTaskbar = v),
-            ToggleRow("Tombol ikon tray", "Tombol panah di bar untuk memunculkan taskbar Windows sebentar, misalnya untuk ikon Discord atau antivirus.",
+            ToggleRow("Ikon tray aplikasi lain", "Ikon Discord, OneDrive, antivirus, dan lainnya tampil langsung di Byte Bar, dekat jam.",
+                () => Settings.Current.TrayIcons, v => Settings.Current.TrayIcons = v),
+            ToggleRow("Panah taskbar Windows", "Kalau ikon tray dimatikan, tombol panah di samping jam memunculkan taskbar Windows sebentar.",
                 () => Settings.Current.TrayButton, v => Settings.Current.TrayButton = v)));
 
         p.Children.Add(Section("Aplikasi"));

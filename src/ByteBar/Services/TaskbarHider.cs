@@ -40,7 +40,7 @@ public static class TaskbarHider
     private static void InstallHook()
     {
         if (_hookShow != IntPtr.Zero) return;
-        var tray = Native.FindWindow("Shell_TrayWnd", null);
+        var tray = Native.ExplorerTray();
         if (tray == IntPtr.Zero) return;
         _hookTray = tray;
         _traysAt = DateTime.MinValue;
@@ -84,7 +84,7 @@ public static class TaskbarHider
 
     private static IEnumerable<IntPtr> TrayWindows()
     {
-        var main = Native.FindWindow("Shell_TrayWnd", null);
+        var main = Native.ExplorerTray();
         if (main != IntPtr.Zero) yield return main;
         IntPtr prev = IntPtr.Zero;
         for (int i = 0; i < 16; i++)
@@ -98,7 +98,7 @@ public static class TaskbarHider
     private static Native.APPBARDATA Abd() => new()
     {
         cbSize = System.Runtime.InteropServices.Marshal.SizeOf<Native.APPBARDATA>(),
-        hWnd = Native.FindWindow("Shell_TrayWnd", null),
+        hWnd = Native.ExplorerTray(),
     };
 
     private static int GetState()
@@ -163,7 +163,7 @@ public static class TaskbarHider
             _peeking = false;
         }
         // Explorer bisa dimulai ulang; pasang lagi kaitnya ke proses yang baru.
-        var tray = Native.FindWindow("Shell_TrayWnd", null);
+        var tray = Native.ExplorerTray();
         if (tray != IntPtr.Zero && tray != _hookTray) { RemoveHook(); InstallHook(); }
         HideWindows();
     }
@@ -171,7 +171,7 @@ public static class TaskbarHider
     /// <summary>Munculkan taskbar Windows sebentar, misalnya untuk membuka ikon tray aplikasi lain.</summary>
     public static void Peek()
     {
-        var tray = Native.FindWindow("Shell_TrayWnd", null);
+        var tray = Native.ExplorerTray();
         if (tray == IntPtr.Zero) return;
         _peeking = true;
         _peekUntil = DateTime.UtcNow.AddSeconds(4);

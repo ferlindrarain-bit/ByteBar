@@ -1,6 +1,13 @@
-# Byte Bar 1.4.0
+# Byte Bar 1.5.0
 
 Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte ada di atas layar, Byte Bar di bawah, jadi keduanya tidak saling menutupi.
+
+## Yang baru di 1.5.0
+
+- Ikon tray aplikasi lain sekarang ada di Byte Bar, di samping jam: Discord, OneDrive, antivirus, Steam, dan lainnya. Klik, klik ganda, dan klik kanan bekerja seperti di taskbar Windows, jadi menu aplikasinya tetap bisa dibuka.
+- Ikon yang di Windows kamu taruh di luar panel tersembunyi langsung tampil di bar. Sisanya ada di tombol panah di samping jam, lengkap dengan namanya.
+- Atur sendiri ikon mana yang tampil di bar lewat Pengaturan > Tampilan > Ikon tray, atau klik **Atur ikon** di panel panah.
+- Fitur ini bisa dimatikan di Pengaturan > Perilaku > **Ikon tray aplikasi lain**. Ikon tetap juga terdaftar di taskbar Windows, jadi tidak ada yang hilang saat Byte Bar ditutup.
 
 ## Yang baru di 1.4.0
 
@@ -54,7 +61,7 @@ Butuh Windows 10 versi 1809 ke atas atau Windows 11, 64-bit.
 
 Selama Byte Bar berjalan, taskbar bawaan Windows disembunyikan (bisa dimatikan di Pengaturan > Perilaku). Saat Byte Bar ditutup, atau kalau Byte Bar tiba-tiba mati, taskbar Windows dikembalikan otomatis.
 
-Ikon kecil di pojok kanan taskbar Windows (tray, misalnya Discord atau antivirus) belum bisa dipindah ke Byte Bar. Untuk memunculkan taskbar Windows sebentar, klik kanan di bagian kosong bar > **Tampilkan taskbar Windows sebentar**. Kalau sering perlu, nyalakan Pengaturan > Perilaku > **Tombol ikon tray** supaya ada tombol panah di bar.
+Ikon kecil di pojok kanan taskbar Windows (tray, misalnya Discord atau antivirus) tampil di Byte Bar. Kalau suatu saat ada yang belum muncul, klik **Taskbar Windows** di panel panah, atau klik kanan di bagian kosong bar > **Tampilkan taskbar Windows sebentar**.
 
 **Kalau taskbar Windows tidak muncul lagi:**
 
@@ -76,6 +83,7 @@ Aplikasi ini dibuat dan diuji di komputer tanpa Windows. Semua panel, klik, hove
 - volume, kecerahan, mode gelap, baterai, dan nama Wi-Fi
 - Ctrl + Alt + Spasi, daftar aplikasi Start (termasuk aplikasi Store), dan Mulai bersama Windows
 - kontrol musik dan sampul lagu, warna aksen yang ikut berubah, dan pemulihan setelah komputer bangun dari tidur
+- ikon tray aplikasi lain di bar: membaca ikon, gambar, dan teks dari aplikasi, meneruskan klik ke aplikasinya, dan mengikuti pilihan ikon tersembunyi di Windows 11
 - pratinjau yang bertahan (posisi kursor dibaca langsung dari Windows), seret file dari Explorer ke ikon dan ke bar, membuka file di aplikasi Store, garis kuning untuk aplikasi yang minta perhatian, dan Shift + klik
 
 Kalau ada yang aneh, kirim isi `%APPDATA%\ByteBar\log.txt` (kalau ada) supaya bisa dibetulkan.

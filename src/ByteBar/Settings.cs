@@ -37,6 +37,10 @@ public sealed class Settings
     public bool LivePreview { get; set; } = true;
     /// <summary>Tombol panah untuk memunculkan taskbar Windows sebentar (ikon tray).</summary>
     public bool TrayButton { get; set; }
+    /// <summary>Tampilkan ikon tray aplikasi lain di Byte Bar.</summary>
+    public bool TrayIcons { get; set; } = true;
+    /// <summary>Pilihan per aplikasi (nama berkas .exe): true = ikonnya di bar, false = di daftar panah.</summary>
+    public Dictionary<string, bool> TrayShow { get; set; } = new();
     public bool ActiveLabel { get; set; } = true;
     public bool ShowSeconds { get; set; }
     public bool ShowDate { get; set; } = true;

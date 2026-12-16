@@ -22,7 +22,8 @@ public sealed class Shell
     public List<BarWindow> Bars { get; } = new();
 
     private readonly Window _probe = new() { Width = 1, Height = 1 };
-    private readonly FlyoutWindow _launcherWin = new(true), _quickWin = new(true), _calWin = new(true), _menuWin = new(true);
+    private readonly FlyoutWindow _launcherWin = new(true), _quickWin = new(true), _calWin = new(true), _menuWin = new(true), _trayWin = new(true);
+    private readonly TrayView _trayView = new();
     private readonly FlyoutWindow _previewWin = new(false), _tipWin = new(false);
     public LauncherView Launcher { get; }
     public QuickView Quick { get; }
@@ -45,8 +46,10 @@ public sealed class Shell
     private readonly Dictionary<BarWindow, DateTime> _leftAt = new();
 
     public Action? OpenSettings { get; set; }
+    /// <summary>Buka Pengaturan di halaman tertentu.</summary>
+    public Action<string>? OpenSettingsAt { get; set; }
     public Action? Quit { get; set; }
-    public FlyoutWindow[] Flyouts => new[] { _launcherWin, _quickWin, _calWin, _menuWin, _previewWin, _tipWin };
+    public FlyoutWindow[] Flyouts => new[] { _launcherWin, _quickWin, _calWin, _menuWin, _trayWin, _previewWin, _tipWin };
 
     public Shell(ISystemSource src)
     {
@@ -68,7 +71,20 @@ public sealed class Shell
         Calendar = new CalendarView();
         _calWin.Body = Calendar;
 
-        foreach (var f in new[] { _launcherWin, _quickWin, _calWin, _menuWin })
+        _trayWin.Body = _trayView;
+        _trayView.Input += (t, k, at) => { _trayWin.Dismiss(); Src.TrayInput(t, k, at); };
+        _trayView.ManageClicked += () => { _trayWin.Dismiss(); OpenSettingsAt?.Invoke("look"); };
+        _trayView.WindowsTaskbarClicked += () => { _trayWin.Dismiss(); Src.PeekWindowsTaskbar(); };
+        src.TrayChanged += () =>
+        {
+            // Panel ikon tersembunyi ikut diperbarui kalau sedang terbuka, atau ditutup kalau isinya habis.
+            if (!_trayWin.IsOpen) return;
+            var bw = Bars.FirstOrDefault(b => b.View.Chevron == _trayWin.Owner2);
+            if (bw == null || !bw.View.Chevron.IsVisible) { _trayWin.Dismiss(); return; }
+            _trayView.SetIcons(bw.View.TrayOverflow);
+        };
+
+        foreach (var f in new[] { _launcherWin, _quickWin, _calWin, _menuWin, _trayWin })
             f.StartedClosing += () => Dispatcher.UIThread.Post(UpdateOpenMarks);
 
         _previewWin.PointerEntered += (_, _) => _previewClose.Stop();
@@ -207,6 +223,13 @@ public sealed class Shell
         v.TaskClicked += (btn, m) => OnTaskClick(bw, btn, m);
         v.TaskHover += (btn, on) => OnTaskHover(bw, btn, on);
         v.ButtonClicked += (btn, m) => OnButtonClick(bw, btn, m);
+        v.TrayClicked += (btn, m) =>
+        {
+            CloseAll();
+            var c = btn.PointToScreen(new Point(btn.Bounds.Width / 2, btn.Bounds.Height / 2));
+            Src.TrayInput(btn.Item, btn.Kind(m), c);
+        };
+        v.Settled += () => TrayRect(bw);
         v.ButtonHover += (btn, on) =>
         {
             if (on && btn.Tip != null) ScheduleTip(btn, bw, btn.Tip);
@@ -299,7 +322,11 @@ public sealed class Shell
         if (btn == v.Start) ToggleLauncher(bw);
         else if (btn == v.Status) Toggle(_quickWin, bw, btn, () => Quick.Refresh());
         else if (btn == v.Clock) Toggle(_calWin, bw, btn, () => Calendar.Reset());
-        else if (btn == v.Chevron) { CloseAll(); Src.PeekWindowsTaskbar(); }
+        else if (btn == v.Chevron)
+        {
+            if (Settings.Current.TrayIcons && Src.TrayAvailable) Toggle(_trayWin, bw, btn, () => _trayView.SetIcons(v.TrayOverflow));
+            else { CloseAll(); Src.PeekWindowsTaskbar(); }
+        }
     }
 
     // ---------------- Panel ----------------
@@ -360,7 +387,19 @@ public sealed class Shell
             if (f != except && f.IsOpen) f.Dismiss();
     }
 
-    public bool AnyPanelOpen => _launcherWin.IsOpen || _quickWin.IsOpen || _calWin.IsOpen || _menuWin.IsOpen;
+    public bool AnyPanelOpen => _launcherWin.IsOpen || _quickWin.IsOpen || _calWin.IsOpen || _menuWin.IsOpen || _trayWin.IsOpen;
+
+    /// <summary>Beri tahu jendela tray letak bar utama, untuk aplikasi yang menanyakan letak taskbar.</summary>
+    private void TrayRect(BarWindow bw)
+    {
+#if WINDOWS
+        if (bw != PrimaryBar || Src is not Services.WindowsSource ws) return;
+        var r = bw.View.PillRect;
+        var a = bw.View.PointToScreen(r.TopLeft);
+        var b = bw.View.PointToScreen(r.BottomRight);
+        ws.SetTrayRect(new PixelRect(a, b));
+#endif
+    }
 
     private void ShowPreview(TaskButton btn)
     {

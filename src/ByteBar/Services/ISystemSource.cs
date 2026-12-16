@@ -68,6 +68,17 @@ public interface ISystemSource : IDisposable
     void OpenWith(string app, IReadOnlyList<string> files);
     /// <summary>Buat entri sematan dari file .exe atau pintasan .lnk yang diseret ke bar. Null kalau bukan aplikasi.</summary>
     PinnedApp? PinFromFile(string path);
+
+    /// <summary>Ikon area notifikasi yang terlihat Byte Bar. Kosong kalau tray belum tersedia.</summary>
+    IReadOnlyList<TrayIcon> Tray { get; }
+    /// <summary>Daftar ikon tray berubah. Dipanggil di utas UI.</summary>
+    event Action? TrayChanged;
+    /// <summary>Byte Bar sedang menerima ikon tray (kalau tidak, tombol panah memunculkan taskbar Windows).</summary>
+    bool TrayAvailable { get; }
+    /// <summary>Teruskan klik atau hover ke aplikasi pemilik ikon. at = titik tengah ikon di layar (piksel).</summary>
+    void TrayInput(TrayIcon icon, TrayMouse kind, PixelPoint at);
+    /// <summary>Windows sendiri menaruh ikon ini di taskbar (bukan di daftar tersembunyi). Null kalau tidak tahu.</summary>
+    bool? TrayPromoted(TrayIcon icon);
 }
 
 /// <summary>Kejadian dari shell Windows yang diterima jendela bar.</summary>

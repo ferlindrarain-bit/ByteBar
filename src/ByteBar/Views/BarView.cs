@@ -44,6 +44,7 @@ public sealed class BarView : Panel
     public event Action<BarButton, MouseButton>? ButtonClicked;
     public event Action<BarButton, bool>? ButtonHover;
     public event Action<double>? VolumeWheel;
+    public event Action<TrayButton, MouseButton>? TrayClicked;
     /// <summary>Kotak pil yang terlihat berubah (untuk area klik jendela).</summary>
     public event Action? PillChanged;
 
@@ -70,6 +71,7 @@ public sealed class BarView : Panel
         Status.SetStatus(src.Status);
         src.StatusChanged += OnStatus;
         src.MediaChanged += OnMedia;
+        src.TrayChanged += SyncTray;
         _eqTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(80), DispatcherPriority.Render, (_, _) =>
         {
             foreach (var t in _tasks.Values) if (t.Playing) t.InvalidateVisual();
@@ -88,7 +90,50 @@ public sealed class BarView : Panel
         ShellEvents.Flash += OnFlash;
         ApplyStyle();
         Sync();
+        SyncTray();
     }
+
+    // ---------- Ikon tray ----------
+    private readonly Dictionary<string, TrayButton> _trayBtns = new();
+    private List<TrayButton> _trayOrder = new();
+    /// <summary>Ikon tray yang tidak ditaruh di bar (tampil di panel tombol panah).</summary>
+    public List<TrayIcon> TrayOverflow { get; private set; } = new();
+
+    /// <summary>Apakah ikon ini ditaruh langsung di bar: pilihan pengguna dulu, lalu pilihan Windows 11.</summary>
+    public static bool ShownOnBar(ISystemSource src, TrayIcon t) =>
+        Settings.Current.TrayShow.TryGetValue(t.ExeName, out var v) ? v : src.TrayPromoted(t) ?? true;
+
+    private void SyncTray()
+    {
+        var all = Settings.Current.TrayIcons && _src.TrayAvailable ? _src.Tray.Where(t => !t.Hidden).ToList() : new List<TrayIcon>();
+        var inline = all.Where(t => ShownOnBar(_src, t)).ToList();
+        TrayOverflow = all.Except(inline).ToList();
+        var keep = new HashSet<string>(inline.Select(t => t.Key));
+        foreach (var (k, b) in _trayBtns.ToList())
+        {
+            if (keep.Contains(k)) continue;
+            _trayBtns.Remove(k);
+            Children.Remove(b);
+            _x.Remove(b);
+        }
+        _trayOrder = new List<TrayButton>();
+        foreach (var t in inline)
+        {
+            if (!_trayBtns.TryGetValue(t.Key, out var b))
+            {
+                b = new TrayButton(t);
+                b.Clicked += (s, m) => TrayClicked?.Invoke((TrayButton)s, m);
+                b.HoverChanged += (s, h) => ButtonHover?.Invoke(s, h);
+                _trayBtns[t.Key] = b;
+                Children.Add(b);
+            }
+            else b.Update(t);
+            _trayOrder.Add(b);
+        }
+        ApplyStyle();
+    }
+
+    private double TrayW => Math.Round(BarH * 0.6);
 
     // ---------- Seret file dari Explorer atau desktop ----------
     private TaskButton? _fileOver;
@@ -223,13 +268,14 @@ public sealed class BarView : Panel
         foreach (var w in g.Windows) if (Same(w.Aumid) || Exe(w.ExePath)) return true;
         return false;
     }
-    private void OnSettings() { ApplyStyle(); Sync(); }
+    private void OnSettings() { Sync(); SyncTray(); }
 
     public void Detach()
     {
         _model.Changed -= Sync;
         _src.StatusChanged -= OnStatus;
         _src.MediaChanged -= OnMedia;
+        _src.TrayChanged -= SyncTray;
         _eqTimer.Stop();
         ShellEvents.Flash -= OnFlash;
         Settings.Changed -= OnSettings;
@@ -249,9 +295,14 @@ public sealed class BarView : Panel
         _sep1.Background = Brushes.Transparent;
         _sep2.Background = Brushes.Transparent;
         _sliver.IsVisible = !fl;
-        Chevron.IsVisible = set.TrayButton && (set.HideWindowsTaskbar || !OperatingSystem.IsWindows());
+        // Dengan ikon tray di bar, panah membuka ikon tersembunyi. Tanpanya, panah memunculkan taskbar Windows.
+        Chevron.IsVisible = set.TrayIcons && _src.TrayAvailable
+            ? TrayOverflow.Count > 0
+            : set.TrayButton && (set.HideWindowsTaskbar || !OperatingSystem.IsWindows());
+        Chevron.Tip = set.TrayIcons && _src.TrayAvailable ? "Ikon tersembunyi" : "Ikon tray Windows";
         Start.IconPx = set.IconPx - 2;
         foreach (var t in _tasks.Values) { t.IconPx = set.IconPx; t.SlotW = TaskW; }
+        foreach (var t in _trayBtns.Values) t.IconPx = Math.Clamp(Math.Round(set.IconPx * 0.64), 16, 22);
         InvalidateMeasure();
     }
 
@@ -394,11 +445,13 @@ public sealed class BarView : Panel
         double leftW = startW + (order.Count > 0 ? SepM + tasksW : 0);
         var right = new List<Control>();
         if (Chevron.IsVisible) right.Add(Chevron);
+        right.AddRange(_trayOrder);
         right.Add(Status);
         right.Add(Clock);
         double chevW = 30;
         double rightW = 0;
-        foreach (var c in right) rightW += (c == Chevron ? chevW : c.DesiredSize.Width) + Gap;
+        double RW(Control c) => c == Chevron ? chevW : c is TrayButton ? TrayW : c.DesiredSize.Width;
+        foreach (var c in right) rightW += RW(c) + Gap;
 
         double x;
         double pillL, pillR;
@@ -446,7 +499,7 @@ public sealed class BarView : Panel
         }
         foreach (var c in right)
         {
-            double w = c == Chevron ? chevW : c.DesiredSize.Width;
+            double w = RW(c);
             _plan.Add((c, x, w));
             x += w + Gap;
         }
@@ -520,7 +573,7 @@ public sealed class BarView : Panel
         _backdrop.PlateA = Math.Clamp(_plA.Value, 0, 1);
         double dl = double.MaxValue;
         foreach (var (c, x, w) in _plan)
-            if (c == Chevron || c == Status || c == Clock) dl = Math.Min(dl, _x.TryGetValue(c, out var sp2) ? sp2.Value : x);
+            if (c == Chevron || c == Status || c == Clock || c is TrayButton) dl = Math.Min(dl, _x.TryGetValue(c, out var sp2) ? sp2.Value : x);
         _backdrop.DividerX = Floating && dl < double.MaxValue && _tasks.Count > 0 ? dl - SepM - _pillL.Value : double.NaN;
         _backdrop.InvalidateVisual();
 
