@@ -16,6 +16,9 @@ internal sealed class AppBar
     private readonly BarWindow _w;
     private readonly uint _msg = Native.RegisterWindowMessage("ByteBar.AppBar");
     private static readonly uint TaskbarCreated = Native.RegisterWindowMessage("TaskbarCreated");
+    private static readonly uint ShellHook = Native.RegisterWindowMessage("SHELLHOOK");
+    private const int HSHELL_FLASH = 0x8006;
+    private bool _hooked;
     private bool _registered;
     private PixelRect _lastScreen;
     private int _lastHeight;
@@ -52,8 +55,21 @@ internal sealed class AppBar
         _accentTimer.Start();
     }
 
+    /// <summary>Minta Windows mengirim kejadian shell (misalnya jendela yang berkedip minta perhatian) ke bar ini.</summary>
+    public void HookShell()
+    {
+        if (_hooked || _w.Handle == IntPtr.Zero) return;
+        try { _hooked = Native.RegisterShellHookWindow(_w.Handle); }
+        catch (Exception ex) { CrashLog.Write("Shell hook", ex); }
+    }
+
     private IntPtr WndProc(IntPtr hwnd, uint msg, IntPtr w, IntPtr l, ref bool handled)
     {
+        if (msg == ShellHook && msg != 0)
+        {
+            if ((w.ToInt64() & 0xFFFF) == HSHELL_FLASH) { var h = l; Dispatcher.UIThread.Post(() => ShellEvents.RaiseFlash(h)); }
+            return IntPtr.Zero;
+        }
         if (msg == WM_DWMCOLORIZATIONCOLORCHANGED || msg == WM_SETTINGCHANGE)
             Dispatcher.UIThread.Post(AccentMaybeChanged);
         else if (msg == WM_POWERBROADCAST && (w.ToInt64() == PBT_APMRESUMEAUTOMATIC || w.ToInt64() == PBT_APMRESUMESUSPEND))

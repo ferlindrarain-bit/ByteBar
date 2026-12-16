@@ -63,4 +63,17 @@ public interface ISystemSource : IDisposable
     event Action<MediaInfo?>? MediaChanged;
     void SendMedia(MediaCmd cmd);
     void CopyText(string text);
+
+    /// <summary>Buka file-file dengan aplikasi tertentu (path .exe, pintasan .lnk, atau shell:AppsFolder\ID).</summary>
+    void OpenWith(string app, IReadOnlyList<string> files);
+    /// <summary>Buat entri sematan dari file .exe atau pintasan .lnk yang diseret ke bar. Null kalau bukan aplikasi.</summary>
+    PinnedApp? PinFromFile(string path);
+}
+
+/// <summary>Kejadian dari shell Windows yang diterima jendela bar.</summary>
+public static class ShellEvents
+{
+    /// <summary>Jendela minta perhatian (berkedip di taskbar Windows). Dipanggil di utas UI.</summary>
+    public static event Action<IntPtr>? Flash;
+    public static void RaiseFlash(IntPtr h) => Flash?.Invoke(h);
 }

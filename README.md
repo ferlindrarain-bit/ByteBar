@@ -9,7 +9,9 @@ Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte a
 - Bar hitam pekat bergaya Mengambang atau Penuh, dengan pelat nama aplikasi aktif yang meluncur saat pindah aplikasi.
 - Start dengan pencarian, kalkulator, halaman Pengaturan Windows, baris "Sering dipakai", dan pintasan Ctrl + Alt + Spasi.
 - Pusat cepat: kontrol musik yang sedang diputar, Wi-Fi, Bluetooth, mode gelap, volume, kecerahan, baterai.
-- Pratinjau jendela saat hover, seret untuk mengatur urutan, kalender bahasa Indonesia.
+- Pratinjau jendela yang tetap terbuka selama kursor di ikon atau pratinjau, seret untuk mengatur urutan, kalender bahasa Indonesia.
+- Seret file ke ikon untuk membukanya dengan aplikasi itu, dan seret `.exe` atau pintasan ke bar untuk menyematkannya.
+- Garis kuning di bawah ikon aplikasi yang minta perhatian.
 - Taskbar Windows disembunyikan selama Byte Bar berjalan dan dikembalikan saat Byte Bar ditutup atau mati.
 
 Petunjuk lengkap ada di [docs/PETUNJUK.md](docs/PETUNJUK.md).
@@ -27,4 +29,4 @@ Hasilnya `publish/ByteBar.exe`. Target `net8.0` memakai data contoh dan bisa dij
 
 ## Status
 
-Versi 1.3.0. Bagian yang bicara langsung ke Windows (menyembunyikan taskbar, daftar jendela, ikon asli, volume, kontrol musik) sudah dikompilasi tapi belum diuji di Windows asli.
+Versi 1.4.0. Bagian yang bicara langsung ke Windows (menyembunyikan taskbar, daftar jendela, ikon asli, volume, kontrol musik, seret file dari Explorer) sudah dikompilasi tapi belum diuji di Windows asli.

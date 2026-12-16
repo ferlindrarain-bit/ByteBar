@@ -111,6 +111,36 @@ public sealed class TaskModel
         else _src.Launch(w.ExePath);
     }
 
+    /// <summary>Buka file-file yang diseret ke ikon dengan aplikasi grup ini.</summary>
+    public void OpenWith(AppGroup g, IReadOnlyList<string> files)
+    {
+        var w = g.Windows.FirstOrDefault();
+        string app = "";
+        if (g.Pin is { } pin)
+            app = pin.Aumid is { Length: > 0 } pa ? "shell:AppsFolder\\" + pa : pin.Exe is { Length: > 0 } pe ? pe : pin.Path;
+        else if (w != null)
+            app = w.Aumid is { Length: > 0 } a ? "shell:AppsFolder\\" + a : w.ExePath;
+        if (app.Length == 0) return;
+        _src.OpenWith(app, files);
+    }
+
+    /// <summary>Sematkan .exe atau .lnk yang dijatuhkan di bar, di posisi tertentu. True kalau ada yang baru.</summary>
+    public bool PinFiles(IReadOnlyList<string> files, int index)
+    {
+        bool any = false;
+        var l = Settings.Current.Pinned;
+        foreach (var f in files)
+        {
+            if (_src.PinFromFile(f) is not { } p) continue;
+            if (l.Any(x => string.Equals(x.Path, p.Path, StringComparison.OrdinalIgnoreCase)
+                || (p.Exe.Length > 0 && ExeEquals(x.Exe, p.Exe)))) continue;
+            l.Insert(Math.Clamp(index++, 0, l.Count), p);
+            any = true;
+        }
+        if (any) Settings.Save();
+        return any;
+    }
+
     public void Pin(AppGroup g)
     {
         if (g.Pin != null) return;

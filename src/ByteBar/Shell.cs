@@ -36,6 +36,10 @@ public sealed class Shell
     private readonly DispatcherTimer _slow = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly DispatcherTimer _edge = new() { Interval = TimeSpan.FromMilliseconds(70) };
     private TaskButton? _pendingPreview;
+    // Menjaga pratinjau tetap terbuka selama kursor ada di ikonnya, di kartunya, atau di jalur di antara keduanya,
+    // seperti taskbar Windows. Dibaca dari posisi kursor langsung, jadi tidak bergantung pada kejadian masuk/keluar.
+    private readonly DispatcherTimer _previewKeep = new() { Interval = TimeSpan.FromMilliseconds(70) };
+    private DateTime? _outsideSince;
     private (BarButton btn, BarWindow bar, string text)? _pendingTip;
     private string _screenSig = "";
     private readonly Dictionary<BarWindow, DateTime> _leftAt = new();
@@ -68,9 +72,11 @@ public sealed class Shell
             f.StartedClosing += () => Dispatcher.UIThread.Post(UpdateOpenMarks);
 
         _previewWin.PointerEntered += (_, _) => _previewClose.Stop();
-        _previewWin.PointerExited += (_, _) => _previewClose.Start();
+        _previewWin.PointerExited += (_, _) => { if (Cursor() == null) _previewClose.Start(); };
+        _previewKeep.Tick += (_, _) => KeepPreview();
+        _previewWin.Dismissed += () => _previewKeep.Stop();
         _previewWin.Shown += () => { if (Settings.Current.LivePreview) _preview?.AttachThumbs(_previewWin.Handle); };
-        _previewWin.StartedClosing += () => { _preview?.DetachThumbs(); _previewFor = null; };
+        _previewWin.StartedClosing += () => { _preview?.DetachThumbs(); _previewFor = null; _previewKeep.Stop(); };
         _previewOpen.Tick += (_, _) => { _previewOpen.Stop(); if (_pendingPreview != null) ShowPreview(_pendingPreview); };
         _previewClose.Tick += (_, _) => { _previewClose.Stop(); _previewWin.Dismiss(); };
         _tipTimer.Tick += (_, _) => { _tipTimer.Stop(); if (_pendingTip is { } t) ShowTip(t.btn, t.bar, t.text); };
@@ -176,6 +182,19 @@ public sealed class Shell
     {
 #if WINDOWS
         if (Native.GetCursorPos(out var pt)) return new PixelPoint(pt.X, pt.Y);
+#else
+        // Hanya untuk uji di Linux: posisi kursor global lewat xdotool.
+        if (Environment.GetEnvironmentVariable("BYTEBAR_TEST_CURSOR") == "xdotool")
+        {
+            try
+            {
+                using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("xdotool", "getmouselocation --shell") { RedirectStandardOutput = true });
+                var o = p!.StandardOutput.ReadToEnd();
+                int Get(string k) => int.Parse(o.Split('\n').First(l => l.StartsWith(k + "="))[(k.Length + 1)..]);
+                return new PixelPoint(Get("X"), Get("Y"));
+            }
+            catch { }
+        }
 #endif
         return null;
     }
@@ -211,8 +230,10 @@ public sealed class Shell
         _previewOpen.Stop();
         var g = btn.Group;
         if (m == MouseButton.Right) { _previewWin.HideNow(); ShowTaskMenu(bw, btn); return; }
-        if (m == MouseButton.Middle)
+        // Seperti Windows: klik tengah atau Shift + klik membuka jendela baru.
+        if (m == MouseButton.Middle || (m == MouseButton.Left && ShiftDown()))
         {
+            _previewWin.Dismiss();
             Model.Launch(g);
             btn.Launched();
             return;
@@ -229,6 +250,15 @@ public sealed class Shell
         Model.Click(g, bw.View.VisibleFilter);
     }
 
+    private static bool ShiftDown()
+    {
+#if WINDOWS
+        return (Services.Native.GetKeyState(0x10) & 0x8000) != 0;
+#else
+        return false;
+#endif
+    }
+
     private void OnTaskHover(BarWindow bw, TaskButton btn, bool on)
     {
         if (on && BarButton.AnyDragging) return;
@@ -238,7 +268,7 @@ public sealed class Shell
             var visible = btn.Group.Windows.Where(bw.View.VisibleFilter).Count();
             if (visible == 0)
             {
-                if (_previewWin.IsOpen) _previewClose.Start();
+                if (_previewWin.IsOpen && Cursor() == null) _previewClose.Start();
                 ScheduleTip(btn, bw, btn.Group.Name);
                 return;
             }
@@ -252,7 +282,7 @@ public sealed class Shell
         {
             CancelTip();
             if (_pendingPreview == btn) { _previewOpen.Stop(); _pendingPreview = null; }
-            if (_previewWin.IsOpen) _previewClose.Start();
+            if (_previewWin.IsOpen && Cursor() == null) _previewClose.Start();
         }
     }
 
@@ -355,9 +385,38 @@ public sealed class Shell
         _previewWin.Owner2 = btn;
         bool wasOpen = _previewWin.IsOpen;
         _previewWin.ShowAbove(Anchor(bw, btn), 8);
+        _outsideSince = null;
+        _previewClose.Stop();
+        _previewKeep.Start();
         if (wasOpen && Settings.Current.LivePreview)
             Dispatcher.UIThread.Post(() => _preview?.AttachThumbs(_previewWin.Handle), DispatcherPriority.Background);
     }
+
+    private void KeepPreview()
+    {
+        if (!_previewWin.IsOpen) { _previewKeep.Stop(); return; }
+        if (Cursor() is not { } c || _previewFor is not { } btn) return;
+        var bw = Bars.FirstOrDefault(b => b.View.ButtonFor(btn.Group) == btn);
+        var card = _previewWin.CardScreenRect();
+        bool inside = false;
+        if (bw != null && card is { } cr)
+        {
+            var tl = btn.PointToScreen(new Point(0, 0));
+            var br = btn.PointToScreen(new Point(btn.Bounds.Width, btn.Bounds.Height));
+            int pad = (int)(8 * bw.Screen.Scaling);
+            var icon = Grow(new PixelRect(tl, br), pad);
+            // Jalur dari ikon ke kartu: selebar ikon, dari bawah kartu sampai bawah ikon.
+            var bridge = new PixelRect(icon.X, cr.Bottom - pad, icon.Width, Math.Max(1, icon.Bottom - cr.Bottom + pad));
+            inside = Contains(icon, c) || Contains(Grow(cr, pad), c) || Contains(bridge, c);
+        }
+        if (inside) { _outsideSince = null; _previewClose.Stop(); return; }
+        _outsideSince ??= DateTime.UtcNow;
+        // Ada jeda sebelum menutup, supaya geseran kursor yang sedikit meleset tidak langsung menutupnya.
+        if ((DateTime.UtcNow - _outsideSince.Value).TotalMilliseconds > 420) _previewWin.Dismiss();
+    }
+
+    private static PixelRect Grow(PixelRect r, int d) => new(r.X - d, r.Y - d, r.Width + 2 * d, r.Height + 2 * d);
+    private static bool Contains(PixelRect r, PixelPoint p) => p.X >= r.X && p.X < r.Right && p.Y >= r.Y && p.Y < r.Bottom;
 
     private void ScheduleTip(BarButton btn, BarWindow bw, string text)
     {

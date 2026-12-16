@@ -132,6 +132,18 @@ Scene("10-menu", flyout: (s, b) =>
     return (v, bb => (Control?)bb.ButtonFor(g) ?? bb);
 });
 
+// File diseret ke ikon (kotak aksen), dan aplikasi lain yang minta perhatian (kapsul kuning).
+Scene("11-seret-file", after: (s, b) =>
+{
+    var model = new TaskModel(s);
+    var withWin = model.Groups.Where(x => x.Windows.Count > 0).ToList();
+    var target = withWin.FirstOrDefault(x => x.Windows.All(w => w.Handle != s.Foreground)) ?? withWin.First();
+    b.ButtonFor(target)!.DropTarget = true;
+    var other = withWin.LastOrDefault(x => x != target && x.Windows.All(w => w.Handle != s.Foreground));
+    if (other != null) ByteBar.Services.ShellEvents.RaiseFlash(other.Windows[0].Handle);
+    for (int i = 0; i < 40; i++) Pump(1);
+});
+
 foreach (var page in new[] { "home", "look", "behavior", "about" })
 {
     var def = new Settings { Pinned = Settings.Current.Pinned, FirstRunDone = true };

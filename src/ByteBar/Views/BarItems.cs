@@ -31,6 +31,25 @@ public sealed class TaskButton : BarButton
     /// <summary>Aplikasi ini sedang memutar musik atau video (tampil sebagai tiga batang kecil yang bergerak).</summary>
     public bool Playing { get; set; }
 
+    private readonly Spring _drop = new(0) { Epsilon = 0.003 };
+    private bool _dropOn;
+    /// <summary>Ada file yang sedang diseret di atas ikon ini.</summary>
+    public bool DropTarget
+    {
+        get => _dropOn;
+        set { if (_dropOn == value) return; _dropOn = value; _drop.Set(value ? 1 : 0, T(0.28), 0.7); Kick(); }
+    }
+
+    private bool _attention;
+    /// <summary>Jendela aplikasi ini minta perhatian (berkedip di taskbar Windows).</summary>
+    public bool Attention
+    {
+        get => _attention;
+        set { if (_attention == value) return; _attention = value; if (value) _attSince = DateTime.UtcNow; Kick(); InvalidateVisual(); }
+    }
+    private DateTime _attSince;
+    public static readonly Color AttentionColor = Color.Parse("#F5C84B");
+
     public TaskButton(AppGroup g)
     {
         Group = g;
@@ -59,6 +78,14 @@ public sealed class TaskButton : BarButton
         Kick();
     }
 
+    /// <summary>Lompatan kecil saja, tanpa titik berdenyut (aplikasinya sudah terbuka).</summary>
+    public void Bump()
+    {
+        _bounce.Velocity = -55;
+        _bounce.Set(0, T(0.42), 0.32);
+        Kick();
+    }
+
     public void Leave()
     {
         if (Leaving) return;
@@ -75,7 +102,10 @@ public sealed class TaskButton : BarButton
         m |= _ind.Step(dt);
         m |= _indA.Step(dt);
         m |= _bounce.Step(dt);
+        m |= _drop.Step(dt);
         if (_launchUntil > DateTime.UtcNow) m = true;
+        // Denyut perhatian berjalan beberapa detik, setelah itu kapsulnya diam menyala.
+        if (_attention && (DateTime.UtcNow - _attSince).TotalSeconds < 6) m = true;
         if (Leaving && Appear.AtRest) { Gone?.Invoke(this); return false; }
         return m;
     }
@@ -106,6 +136,15 @@ public sealed class TaskButton : BarButton
     protected override void DrawBackground(DrawingContext ctx, Rect r)
     {
         // Sorotan saat hover hanya untuk slot ikon, supaya tidak bertumpuk dengan pelat aplikasi aktif.
+        double dp = Math.Clamp(_drop.Value, 0, 1.1);
+        if (dp > 0.01)
+        {
+            // Tempat jatuh file: kotak terang dengan garis aksen, terbaca jelas di atas pelat aktif.
+            var rr = new Rect(0, 0, SlotW, r.Height).Deflate(new Thickness(1, 4));
+            ctx.DrawRectangle(new SolidColorBrush(Tone.WithAlpha(Tone.Accent, 0.16 * dp)),
+                new Pen(new SolidColorBrush(Tone.WithAlpha(Tone.Accent, 0.9 * dp)), 1.5), rr, Corner, Corner);
+            return;
+        }
         if (_active) return;
         DrawHover(ctx, new Rect(0, 0, SlotW, r.Height).Deflate(new Thickness(1, 6)));
     }
@@ -116,7 +155,7 @@ public sealed class TaskButton : BarButton
         if (ap <= 0.01) return;
         double hov = Math.Clamp(HoverS.Value, 0, 1.2);
         double s = (0.6 + 0.4 * ap) * (1 - 0.06 * Math.Max(0, PressS.Value));
-        double lift = -1.5 * hov + _bounce.Value * 0.05;
+        double lift = -1.5 * hov + _bounce.Value * 0.05 - 2 * Math.Clamp(_drop.Value, 0, 1);
         double ip = IconPx;
         var center = new Point(SlotW / 2, r.Height / 2 - 1 + lift);
         using (ctx.PushOpacity(Math.Clamp(ap, 0, 1)))
@@ -148,7 +187,15 @@ public sealed class TaskButton : BarButton
                 ctx.DrawEllipse(new SolidColorBrush(Tone.Bone, pulse), null, new Point(SlotW / 2, y), 1.8, 1.8);
             }
             double al = Math.Clamp(_indA.Value, 0, 1);
-            if (Playing)
+            if (_attention)
+            {
+                // Kapsul kuning lebar di bawah ikon. Berdenyut sebentar, lalu tetap menyala sampai dibuka.
+                double age = (DateTime.UtcNow - _attSince).TotalSeconds;
+                double pulse = age < 6 ? 0.55 + 0.45 * (0.5 + 0.5 * Math.Cos(age * Math.PI * 2 / 1.1)) : 1;
+                var brush = new SolidColorBrush(AttentionColor, pulse);
+                ctx.DrawRectangle(brush, null, new RoundedRect(new Rect(SlotW / 2 - 9, r.Height - 7, 18, 3), 1.5));
+            }
+            else if (Playing)
             {
                 // Tiga batang equalizer kecil, tingginya naik turun dengan irama berbeda.
                 double t = DateTime.UtcNow.TimeOfDay.TotalSeconds;

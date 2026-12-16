@@ -91,6 +91,22 @@ public sealed class DemoSource : ISystemSource
         Changed();
     }
 
+    public void OpenWith(string app, IReadOnlyList<string> files)
+    {
+        LastOpenWith = (app, files);
+        Launch(app);
+    }
+    /// <summary>Untuk uji: aplikasi dan file terakhir yang dibuka lewat seret.</summary>
+    public (string app, IReadOnlyList<string> files)? LastOpenWith { get; private set; }
+
+    public PinnedApp? PinFromFile(string path)
+    {
+        var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
+        if (ext is not (".exe" or ".lnk")) return null;
+        var name = System.IO.Path.GetFileNameWithoutExtension(path);
+        return new PinnedApp { Name = name, Path = path, Exe = ext == ".exe" ? path : "" };
+    }
+
     public void Launch(string path)
     {
         var name = path.StartsWith("demo:") ? path[5..] : System.IO.Path.GetFileNameWithoutExtension(path);

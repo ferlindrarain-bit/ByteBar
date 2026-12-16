@@ -210,6 +210,17 @@ public class FlyoutWindow : Window
 
     public double Progress => _t.Value;
 
+    /// <summary>Kotak kartu di layar (piksel), atau null kalau belum tampil.</summary>
+    public PixelRect? CardScreenRect()
+    {
+        if (!IsVisible) return null;
+        var tl = Card.TranslatePoint(new Point(0, 0), this);
+        if (tl == null) return null;
+        var a = this.PointToScreen(tl.Value);
+        var b = this.PointToScreen(tl.Value + new Point(Card.Bounds.Width, Card.Bounds.Height));
+        return new PixelRect(a, b);
+    }
+
     public IntPtr Handle => TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
 
 #if WINDOWS

@@ -1,6 +1,14 @@
-# Byte Bar 1.3.0
+# Byte Bar 1.4.0
 
 Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte ada di atas layar, Byte Bar di bawah, jadi keduanya tidak saling menutupi.
+
+## Yang baru di 1.4.0
+
+- Pratinjau jendela tidak cepat hilang lagi. Selama kursor ada di ikon, di pratinjau, atau di jalan di antara keduanya, pratinjau tetap terbuka, sama seperti di Windows. Pratinjau baru tertutup kira-kira setengah detik setelah kursor benar-benar pergi.
+- Seret file ke ikon aplikasi di bar. Lepas di atas ikon untuk membuka file itu dengan aplikasinya, misalnya foto ke Photoshop atau dokumen ke Word. Kalau aplikasinya sudah terbuka, tahan file di atas ikon sebentar dan jendelanya maju, jadi kamu bisa melepas file langsung ke dalam jendela itu.
+- Seret file `.exe` atau pintasan ke bagian kosong bar untuk menyematkannya di tempat kamu melepas.
+- Aplikasi yang minta perhatian (misalnya pesan baru yang membuat ikon berkedip di taskbar Windows) diberi garis kuning di bawah ikonnya sampai kamu membukanya.
+- Shift + klik ikon membuka jendela baru, sama seperti klik tengah.
 
 ## Yang baru di 1.3.0
 
@@ -31,8 +39,9 @@ Butuh Windows 10 versi 1809 ke atas atau Windows 11, 64-bit.
 
 - **Dua gaya bar:** Mengambang (pil di tengah) atau Penuh (selebar layar, bisa efek kaca). Ikon bisa di tengah atau di kiri, ukuran Kecil, Normal, atau Besar. Warna aksen mengikuti Windows atau pilih sendiri dari 5 warna.
 - **Ikon aplikasi yang hidup:** membal saat diklik, titik di bawah ikon menunjukkan jumlah jendela, dan aplikasi yang aktif diberi pelat berisi namanya.
-- **Pratinjau langsung:** diam di atas ikon untuk melihat isi jendela yang terbuka, lalu klik untuk pindah atau klik X untuk menutup.
-- **Seret untuk mengatur urutan** aplikasi yang disematkan. Klik kanan untuk menyematkan, melepas, atau menutup jendela. Klik tengah membuka jendela baru.
+- **Pratinjau langsung:** diam di atas ikon untuk melihat isi jendela yang terbuka, lalu klik untuk pindah atau klik X untuk menutup. Pratinjau tetap terbuka selama kursor masih di ikon atau di pratinjau.
+- **Seret file ke ikon** untuk membukanya dengan aplikasi itu, atau seret `.exe` dan pintasan ke bar untuk menyematkannya.
+- **Seret untuk mengatur urutan** aplikasi yang disematkan. Klik kanan untuk menyematkan, melepas, atau menutup jendela. Klik tengah atau Shift + klik membuka jendela baru.
 - **Start:** cari aplikasi, hitung langsung (misalnya `12*8+4` lalu Enter untuk menyalin hasilnya), buka halaman Pengaturan Windows, atau cari di web. Ada daftar semua aplikasi, folder cepat, dan tombol Kunci, Tidur, Keluar akun, Mulai ulang, Matikan (yang terakhir minta klik dua kali supaya tidak kepencet).
 - **Ctrl + Alt + Spasi** membuka Start dari mana saja.
 - **Pusat cepat:** kontrol musik yang sedang diputar, Wi-Fi, Bluetooth, mode gelap, hemat daya, tangkap layar, tampilkan desktop, slider volume dan kecerahan, info jaringan dan baterai.
@@ -67,5 +76,6 @@ Aplikasi ini dibuat dan diuji di komputer tanpa Windows. Semua panel, klik, hove
 - volume, kecerahan, mode gelap, baterai, dan nama Wi-Fi
 - Ctrl + Alt + Spasi, daftar aplikasi Start (termasuk aplikasi Store), dan Mulai bersama Windows
 - kontrol musik dan sampul lagu, warna aksen yang ikut berubah, dan pemulihan setelah komputer bangun dari tidur
+- pratinjau yang bertahan (posisi kursor dibaca langsung dari Windows), seret file dari Explorer ke ikon dan ke bar, membuka file di aplikasi Store, garis kuning untuk aplikasi yang minta perhatian, dan Shift + klik
 
 Kalau ada yang aneh, kirim isi `%APPDATA%\ByteBar\log.txt` (kalau ada) supaya bisa dibetulkan.

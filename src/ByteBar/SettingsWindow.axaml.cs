@@ -16,7 +16,7 @@ namespace ByteBar;
 /// </summary>
 public partial class SettingsWindow : Window
 {
-    public const string Version = "1.3.0";
+    public const string Version = "1.4.0";
 
     /// <summary>Buka panel Start dari halaman sambutan.</summary>
     public Action? OnTryStart { get; set; }
@@ -235,7 +235,9 @@ public partial class SettingsWindow : Window
         p.Children.Add(Section("Pintasan"));
         p.Children.Add(Card(
             Row("Buka Start", "Bisa dipakai dari aplikasi apa pun.", Key("Ctrl + Alt + Spasi")),
-            Row("Buka jendela baru", "Klik tengah pada ikon aplikasi.", Key("Klik tengah")),
+            Row("Buka jendela baru", "Klik tengah, atau tahan Shift lalu klik ikon aplikasi.", Key("Shift + klik")),
+            Row("Buka file di aplikasi", "Seret file ke ikon aplikasi lalu lepas. Tahan sebentar untuk memunculkan jendelanya.", Key("Seret")),
+            Row("Sematkan aplikasi", "Seret file .exe atau pintasan ke bagian kosong bar.", Key("Seret")),
             Row("Ubah volume", "Putar roda mouse di atas ikon status.", Key("Roda mouse")),
             Row("Pilih hasil pencarian", "Di Start, pindah dengan panah lalu tekan Enter.", Key("↑ ↓ Enter"))));
 

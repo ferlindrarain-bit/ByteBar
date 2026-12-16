@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using ByteBar.Services;
 
@@ -79,8 +80,101 @@ public sealed class BarView : Panel
         {
             if (!e.Handled && e.InitialPressMouseButton == MouseButton.Right) { BackgroundMenu?.Invoke(); e.Handled = true; }
         };
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragEnterEvent, OnFileDrag);
+        AddHandler(DragDrop.DragOverEvent, OnFileDrag);
+        AddHandler(DragDrop.DragLeaveEvent, (_, _) => EndFileDrag());
+        AddHandler(DragDrop.DropEvent, OnFileDrop);
+        ShellEvents.Flash += OnFlash;
         ApplyStyle();
         Sync();
+    }
+
+    // ---------- Seret file dari Explorer atau desktop ----------
+    private TaskButton? _fileOver;
+    private DateTime _fileOverSince;
+    private bool _fileRaised;
+
+    private static List<string> DraggedFiles(DragEventArgs e)
+    {
+        var list = new List<string>();
+        foreach (var it in e.Data.GetFiles() ?? Array.Empty<IStorageItem>())
+            if (it.TryGetLocalPath() is { Length: > 0 } p) list.Add(p);
+        return list;
+    }
+
+    private TaskButton? TaskAt(Point p) =>
+        _tasks.Values.FirstOrDefault(t => !t.Leaving && t.Bounds.Contains(p));
+
+    private static bool IsApp(string f) =>
+        f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase);
+
+    private void OnFileDrag(object? sender, DragEventArgs e)
+    {
+        if (!e.Data.Contains(DataFormats.Files)) { e.DragEffects = DragDropEffects.None; return; }
+        var t = TaskAt(e.GetPosition(this));
+        if (t != _fileOver)
+        {
+            if (_fileOver != null) _fileOver.DropTarget = false;
+            _fileOver = t;
+            _fileOverSince = DateTime.UtcNow;
+            _fileRaised = false;
+            if (t != null) t.DropTarget = true;
+        }
+        if (t != null)
+        {
+            e.DragEffects = DragDropEffects.Copy;
+            // Seperti Windows: tahan file di atas ikon sebentar, jendelanya maju supaya file bisa dijatuhkan ke dalamnya.
+            if (!_fileRaised && (DateTime.UtcNow - _fileOverSince).TotalMilliseconds > 650)
+            {
+                _fileRaised = true;
+                var w = t.Group.Windows.Where(VisibleHere).FirstOrDefault();
+                if (w != null) _src.Activate(w.Handle);
+            }
+        }
+        else
+        {
+            // Di bagian kosong: hanya aplikasi dan pintasan yang bisa disematkan.
+            e.DragEffects = DraggedFiles(e).Any(IsApp) ? DragDropEffects.Link : DragDropEffects.None;
+        }
+        e.Handled = true;
+    }
+
+    private void EndFileDrag()
+    {
+        if (_fileOver != null) _fileOver.DropTarget = false;
+        _fileOver = null;
+        _fileRaised = false;
+    }
+
+    private void OnFileDrop(object? sender, DragEventArgs e)
+    {
+        var files = DraggedFiles(e);
+        var pos = e.GetPosition(this);
+        EndFileDrag();
+        e.Handled = true;
+        if (files.Count == 0) return;
+        if (TaskAt(pos) is { } t)
+        {
+            _model.OpenWith(t.Group, files);
+            if (t.Group.Windows.Any(VisibleHere)) t.Bump(); else t.Launched();
+            return;
+        }
+        // Hitung tempat sisip dari posisi jatuh, di antara aplikasi yang disematkan.
+        int idx = 0;
+        foreach (var k in _order)
+        {
+            if (!_tasks.TryGetValue(k, out var b) || !b.Group.IsPinned) continue;
+            if (pos.X > b.Bounds.X + b.Bounds.Width / 2) idx = Settings.Current.Pinned.IndexOf(b.Group.Pin!) + 1;
+        }
+        _model.PinFiles(files.Where(IsApp).ToList(), idx);
+    }
+
+    /// <summary>Jendela minta perhatian: tandai ikonnya sampai jendela itu dibuka.</summary>
+    private void OnFlash(IntPtr h)
+    {
+        foreach (var b in _tasks.Values)
+            if (b.Group.Windows.Any(w => w.Handle == h) && h != _model.Foreground) b.Attention = true;
     }
 
     /// <summary>Klik kanan di bagian kosong bar.</summary>
@@ -137,6 +231,7 @@ public sealed class BarView : Panel
         _src.StatusChanged -= OnStatus;
         _src.MediaChanged -= OnMedia;
         _eqTimer.Stop();
+        ShellEvents.Flash -= OnFlash;
         Settings.Changed -= OnSettings;
     }
 
@@ -192,7 +287,9 @@ public sealed class BarView : Panel
             b.CanDrag = g.IsPinned;
             b.Tip = g.Name;
             var vis = g.Windows.Where(VisibleHere).ToList();
-            b.SetState(vis.Count, vis.Any(w => w.Handle == fg && !w.Minimized));
+            bool act = vis.Any(w => w.Handle == fg && !w.Minimized);
+            b.SetState(vis.Count, act);
+            if (act || vis.Count == 0) b.Attention = false;
         }
         _order = groups.Select(g => g.Key).ToList();
         _mediaNow ??= _src.Media;

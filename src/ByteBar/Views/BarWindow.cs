@@ -141,6 +141,7 @@ public sealed class BarWindow : Window
         ex &= ~Native.WS_EX_APPWINDOW;
         Native.SetWindowLongPtr(h, Native.GWL_EXSTYLE, new IntPtr(ex));
         _appBar = new AppBar(this);
+        _appBar.HookShell();
         SyncAppBar();
         UpdateRegion();
 #endif

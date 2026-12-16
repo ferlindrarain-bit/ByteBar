@@ -325,3 +325,4 @@ internal sealed class DwmThumb : IThumb
     }
 }
 #endif
+

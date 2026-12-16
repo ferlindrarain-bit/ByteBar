@@ -246,6 +246,56 @@ public sealed class WindowsSource : ISystemSource
 
     public void OpenUri(string uri) => Launch(uri);
 
+    public void OpenWith(string app, IReadOnlyList<string> files)
+    {
+        if (files.Count == 0) { Launch(app); return; }
+        try
+        {
+            if (app.StartsWith("shell:AppsFolder\\", StringComparison.OrdinalIgnoreCase))
+            {
+                // Aplikasi Store: minta Windows membuka file-filenya lewat aplikasi itu.
+                var aumid = app["shell:AppsFolder\\".Length..];
+                foreach (var f in files) StoreActivation.ActivateForFile(aumid, f);
+                return;
+            }
+            string exe = app, baseArgs = "";
+            if (app.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
+            {
+                var (t, a) = Lnk.Resolve(app);
+                if (t.Length == 0) { Launch(app); return; }
+                exe = t; baseArgs = a;
+            }
+            var args = string.Join(" ", files.Select(f => "\"" + f.Replace("\"", "") + "\""));
+            if (baseArgs.Length > 0) args = baseArgs + " " + args;
+            Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(exe) ?? "" });
+        }
+        catch (Exception ex) { CrashLog.Write("Membuka file dengan " + app, ex); }
+    }
+
+    public PinnedApp? PinFromFile(string path)
+    {
+        try
+        {
+            var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
+            var name = System.IO.Path.GetFileNameWithoutExtension(path);
+            if (ext == ".exe")
+            {
+                try { var d = FileVersionInfo.GetVersionInfo(path).FileDescription; if (!string.IsNullOrWhiteSpace(d)) name = d.Trim(); } catch { }
+                return new PinnedApp { Name = name, Path = path, Exe = path };
+            }
+            if (ext == ".lnk")
+            {
+                var exe = Lnk.ExeOf(path);
+                var (t, _) = Lnk.Resolve(path);
+                // Pintasan ke folder atau dokumen juga boleh disematkan, cukup dibuka apa adanya.
+                if (t.Length == 0 && exe.Length == 0) return null;
+                return new PinnedApp { Name = name, Path = path, Exe = exe };
+            }
+        }
+        catch (Exception ex) { CrashLog.Write("Menyematkan " + path, ex); }
+        return null;
+    }
+
     // ---------------- Volume, baterai, jaringan ----------------
 
     private void PollLoop()
