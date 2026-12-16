@@ -1,5 +1,6 @@
+*.user
+.avalonia-build-tasks/
+.vs/
 bin/
 obj/
-*.user
-.vs/
 publish/
