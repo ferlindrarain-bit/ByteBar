@@ -59,7 +59,7 @@ Butuh .NET 8 SDK.
 
 ```
 cd src/ByteBar
-dotnet publish -c Release -f net8.0-windows10.0.19041.0 -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
+dotnet publish -c Release -f net8.0-windows10.0.19041.0 -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
 ```
 
 Hasilnya `publish/ByteBar.exe`. Target `net8.0` memakai data contoh dan bisa dijalankan di luar Windows untuk mencoba tampilan. `src/ByteBar.Preview` membuat gambar pratinjau tanpa layar.
