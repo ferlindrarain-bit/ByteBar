@@ -1,24 +1,50 @@
 # Byte Bar
 
-Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte ada di atas layar, Byte Bar di bawah, jadi keduanya tidak saling menutupi.
+**Taskbar baru untuk Windows 10 dan 11.** Hitam, tenang, dan langsung jalan tanpa instal.
 
-![Pratinjau Byte Bar](docs/pratinjau.png)
+**[Unduh Byte Bar untuk Windows](https://github.com/ferlindrarain-bit/ByteBar/releases/latest)** (gratis, 64-bit, sekitar 46 MB)
 
-## Isinya
+![Byte Bar di desktop](docs/gambar/hero.png)
 
-- Bar hitam pekat bergaya Mengambang atau Penuh, dengan pelat nama aplikasi aktif yang meluncur saat pindah aplikasi.
-- Start dengan pencarian, kalkulator, halaman Pengaturan Windows, baris "Sering dipakai", dan pintasan Ctrl + Alt + Spasi.
-- Pusat cepat: kontrol musik yang sedang diputar, Wi-Fi, Bluetooth, mode gelap, volume, kecerahan, baterai.
-- Pratinjau jendela yang tetap terbuka selama kursor di ikon atau pratinjau, seret untuk mengatur urutan, kalender bahasa Indonesia.
-- Seret file ke ikon untuk membukanya dengan aplikasi itu, dan seret `.exe` atau pintasan ke bar untuk menyematkannya.
-- Ikon tray aplikasi lain (Discord, OneDrive, antivirus) langsung di bar, dengan panel panah untuk ikon yang tersembunyi.
-- Garis kuning di bawah ikon aplikasi yang minta perhatian.
-- Lagu di bar: sampul, judul, dan equalizer lagu yang sedang diputar. Arahkan kursor dan judulnya berganti jadi tombol putar, tanpa membuat bar bergeser.
-- Saku: seret file ke bar untuk menitipkannya, lalu seret keluar di tempat lain. Cocok untuk memindahkan file antar jendela tanpa menata ulang layar.
-- Fokus: hitung mundur 15, 25, atau 50 menit langsung di jam bar, dengan tanda dari aplikasi lain ditahan sampai selesai.
-- Taskbar Windows disembunyikan selama Byte Bar berjalan dan dikembalikan saat Byte Bar ditutup atau mati.
+## Kenapa Byte Bar
 
-Petunjuk lengkap ada di [docs/PETUNJUK.md](docs/PETUNJUK.md).
+- **Lagu di bar.** Sampul, judul, dan equalizer lagu yang sedang diputar ada langsung di bar. Arahkan kursor, judulnya berganti jadi tombol putar dan ganti lagu.
+- **Saku untuk file.** Seret file ke bar untuk menitipkannya, pindah ke jendela lain, lalu seret keluar ke folder, browser, atau chat. Tidak perlu lagi menata dua jendela berdampingan.
+- **Fokus di jam.** Klik kanan jam, pilih 25 menit. Jam berubah jadi hitung mundur, dan aplikasi yang minta perhatian baru ditandai setelah waktunya habis.
+- **Aplikasi aktif ditandai namanya**, pratinjau jendela yang tetap terbuka selama kursor di atasnya, dan ikon tray (Discord, OneDrive, antivirus) langsung di bar.
+- **Start yang cepat.** Ctrl + Alt + Spasi dari mana saja, ketik nama aplikasi, atau hitung langsung seperti `15% * 200`.
+- **Aman dicoba.** Taskbar Windows hanya disembunyikan selama Byte Bar berjalan, dan kembali sendiri saat Byte Bar ditutup atau mati.
+
+![Lagu di bar](docs/gambar/lagu.png)
+
+| Saku | Fokus |
+| --- | --- |
+| ![Saku](docs/gambar/saku.png) | ![Fokus](docs/gambar/fokus.png) |
+| **Pratinjau jendela** | **Pusat cepat** |
+| ![Pratinjau jendela](docs/gambar/pratinjau-jendela.png) | ![Pusat cepat](docs/gambar/pusat-cepat.png) |
+
+## Cara memakai
+
+1. Unduh `ByteBar-windows-x64.zip` dari [halaman rilis](https://github.com/ferlindrarain-bit/ByteBar/releases/latest), lalu ekstrak.
+2. Jalankan `ByteBar.exe`. Tidak perlu instal dan tidak perlu .NET.
+3. Kalau muncul layar biru **Windows protected your PC**, klik **More info** lalu **Run anyway**. Peringatan ini muncul untuk aplikasi baru yang belum punya sertifikat berbayar. Kode lengkapnya ada di repo ini kalau kamu mau memeriksanya.
+
+Untuk keluar, klik kanan bagian kosong bar lalu pilih **Keluar dari Byte Bar**. Petunjuk lengkap ada di [docs/PETUNJUK.md](docs/PETUNJUK.md).
+
+## In English
+
+Byte Bar is a free replacement taskbar for Windows 10 and 11 (64-bit). It runs as a single portable `.exe` with no installer and no .NET needed, and it gives the Windows taskbar back when it closes.
+
+- **Now playing in the bar:** cover, title and a live equalizer. Hover and the title turns into play, pause and skip buttons.
+- **Shelf for files:** drop files on the bar, switch windows, then drag them out wherever you need them.
+- **Focus timer in the clock:** right-click the clock for a 15, 25 or 50 minute countdown. Attention alerts from other apps wait until it ends.
+- Active app labels, window previews, tray icons in the bar, and a fast Start with a built-in calculator.
+
+[Download the latest release](https://github.com/ferlindrarain-bit/ByteBar/releases/latest). If SmartScreen warns you, choose **More info** and **Run anyway**. The interface is in Indonesian for now.
+
+## Masukan
+
+Ada yang aneh atau ide fitur? Buka [Issue baru](https://github.com/ferlindrarain-bit/ByteBar/issues/new). Lampirkan isi `%APPDATA%\ByteBar\log.txt` kalau ada.
 
 ## Membangun dari kode
 
@@ -30,7 +56,3 @@ dotnet publish -c Release -f net8.0-windows10.0.19041.0 -r win-x64 --self-contai
 ```
 
 Hasilnya `publish/ByteBar.exe`. Target `net8.0` memakai data contoh dan bisa dijalankan di luar Windows untuk mencoba tampilan. `src/ByteBar.Preview` membuat gambar pratinjau tanpa layar.
-
-## Status
-
-Versi 1.7.0. Bagian yang bicara langsung ke Windows (menyembunyikan taskbar, daftar jendela, ikon asli, volume, kontrol musik, seret file dari Explorer, ikon tray, Saku, lagu di bar) sudah dikompilasi tapi belum diuji di Windows asli.
