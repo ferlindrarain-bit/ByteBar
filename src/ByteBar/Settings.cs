@@ -45,6 +45,8 @@ public sealed class Settings
     public List<string> Shelf { get; set; } = new();
     /// <summary>Saku muncul saat file diseret ke bar.</summary>
     public bool ShelfOn { get; set; } = true;
+    /// <summary>Lagu yang sedang diputar tampil langsung di bar.</summary>
+    public bool MediaPill { get; set; } = true;
     public bool ActiveLabel { get; set; } = true;
     public bool ShowSeconds { get; set; }
     public bool ShowDate { get; set; } = true;

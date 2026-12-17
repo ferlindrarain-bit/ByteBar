@@ -68,7 +68,9 @@ public sealed class PreviewView : StackPanel
             Background = new SolidColorBrush(Color.Parse("#0A0A0A")), ClipToBounds = true,
         };
         // Penanda saat isi jendela tidak bisa ditampilkan (atau sedang dimuat).
-        area.Child = new Image { Source = _src.GetIcon(w.IconSource), Width = 40, Height = 40, Opacity = w.Minimized ? 0.5 : 0.85, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        area.Child = _src.Snapshot(w) is { } shot
+            ? new Image { Source = shot, Stretch = Stretch.UniformToFill, Opacity = w.Minimized ? 0.5 : 0.85 }
+            : new Image { Source = _src.GetIcon(w.IconSource), Width = 40, Height = 40, Opacity = w.Minimized ? 0.5 : 0.85, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         _areas.Add((w, area));
         var sp = new StackPanel { Children = { Header(w, ThumbW - 60), area } };
         var b = new Border { Classes = { "row" }, Padding = new Thickness(8, 4, 8, 8), Child = sp, CornerRadius = new CornerRadius(12) };

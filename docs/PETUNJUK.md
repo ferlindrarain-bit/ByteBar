@@ -1,6 +1,11 @@
-# Byte Bar 1.6.0
+# Byte Bar 1.7.0
 
 Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte ada di atas layar, Byte Bar di bawah, jadi keduanya tidak saling menutupi.
+
+## Yang baru di 1.7.0
+
+- **Lagu di bar:** lagu yang sedang diputar (Spotify, YouTube di browser, dan aplikasi musik lain) tampil langsung di bar dengan sampul, judul, dan equalizer yang bergerak. Arahkan kursor ke situ, dan judulnya berganti jadi tombol sebelumnya, putar/jeda, dan berikutnya di tempat yang sama, jadi bar tidak ikut bergeser. Saat lagu berganti, judul lama naik dan judul baru masuk dari bawah. Klik sampulnya untuk membuka Pusat cepat. Bisa dimatikan di Pengaturan > Perilaku > **Lagu di bar**, atau klik kanan lagu > Jangan tampilkan lagu di bar.
+- Pengaturan > Tentang menjelaskan cara memakai lagu di bar.
 
 ## Yang baru di 1.6.0
 
@@ -65,6 +70,7 @@ Butuh Windows 10 versi 1809 ke atas atau Windows 11, 64-bit.
 - **Ctrl + Alt + Spasi** membuka Start dari mana saja.
 - **Pusat cepat:** kontrol musik yang sedang diputar, Wi-Fi, Bluetooth, mode gelap, hemat daya, tangkap layar, tampilkan desktop, slider volume dan kecerahan, info jaringan dan baterai.
 - **Kalender:** jam dengan detik, kalender bulan dalam bahasa Indonesia, minggu ke berapa, dan hitungan hari menuju tahun baru.
+- **Lagu di bar:** sampul, judul, dan equalizer lagu yang sedang diputar. Arahkan kursor untuk jeda atau ganti lagu.
 - **Saku:** seret file ke bar untuk menitipkannya, lalu seret keluar ke folder, browser, atau chat.
 - **Fokus:** hitung mundur 15, 25, atau 50 menit langsung di jam bar, dan tanda dari aplikasi lain ditahan sampai selesai.
 - **Roda mouse di atas ikon status** untuk mengubah volume.
@@ -100,6 +106,7 @@ Aplikasi ini dibuat dan diuji di komputer tanpa Windows. Semua panel, klik, hove
 - ikon tray aplikasi lain di bar: membaca ikon, gambar, dan teks dari aplikasi, meneruskan klik ke aplikasinya, dan mengikuti pilihan ikon tersembunyi di Windows 11
 - Saku: menitipkan file yang diseret dari Explorer atau browser, menyeret file keluar ke Explorer dan aplikasi lain, dan ikon jenis file yang asli
 - bunyi saat Fokus selesai
+- lagu di bar: judul, sampul, dan tombol putar untuk aplikasi musik dan browser sungguhan
 - pratinjau yang bertahan (posisi kursor dibaca langsung dari Windows), seret file dari Explorer ke ikon dan ke bar, membuka file di aplikasi Store, garis kuning untuk aplikasi yang minta perhatian, dan Shift + klik
 
 Kalau ada yang aneh, kirim isi `%APPDATA%\ByteBar\log.txt` (kalau ada) supaya bisa dibetulkan.

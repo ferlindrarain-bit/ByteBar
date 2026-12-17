@@ -56,6 +56,8 @@ public interface ISystemSource : IDisposable
     Task<string?> WifiNameAsync();
 
     IThumb? CreateThumbnail(IntPtr destWindow, IntPtr source);
+    /// <summary>Gambar diam isi jendela, dipakai kalau pratinjau langsung tidak tersedia.</summary>
+    Bitmap? Snapshot(WinInfo w) => null;
 
     /// <summary>Media yang sedang diputar, atau null kalau tidak ada.</summary>
     MediaInfo? Media { get; }

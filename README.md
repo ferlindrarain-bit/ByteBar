@@ -13,6 +13,7 @@ Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte a
 - Seret file ke ikon untuk membukanya dengan aplikasi itu, dan seret `.exe` atau pintasan ke bar untuk menyematkannya.
 - Ikon tray aplikasi lain (Discord, OneDrive, antivirus) langsung di bar, dengan panel panah untuk ikon yang tersembunyi.
 - Garis kuning di bawah ikon aplikasi yang minta perhatian.
+- Lagu di bar: sampul, judul, dan equalizer lagu yang sedang diputar. Arahkan kursor dan judulnya berganti jadi tombol putar, tanpa membuat bar bergeser.
 - Saku: seret file ke bar untuk menitipkannya, lalu seret keluar di tempat lain. Cocok untuk memindahkan file antar jendela tanpa menata ulang layar.
 - Fokus: hitung mundur 15, 25, atau 50 menit langsung di jam bar, dengan tanda dari aplikasi lain ditahan sampai selesai.
 - Taskbar Windows disembunyikan selama Byte Bar berjalan dan dikembalikan saat Byte Bar ditutup atau mati.
@@ -32,4 +33,4 @@ Hasilnya `publish/ByteBar.exe`. Target `net8.0` memakai data contoh dan bisa dij
 
 ## Status
 
-Versi 1.6.0. Bagian yang bicara langsung ke Windows (menyembunyikan taskbar, daftar jendela, ikon asli, volume, kontrol musik, seret file dari Explorer, ikon tray, Saku) sudah dikompilasi tapi belum diuji di Windows asli.
+Versi 1.7.0. Bagian yang bicara langsung ke Windows (menyembunyikan taskbar, daftar jendela, ikon asli, volume, kontrol musik, seret file dari Explorer, ikon tray, Saku, lagu di bar) sudah dikompilasi tapi belum diuji di Windows asli.

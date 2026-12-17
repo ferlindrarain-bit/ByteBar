@@ -186,6 +186,14 @@ FocusTimer.Simulate(25, 9.4);
 Scene("15-fokus", flyout: (s, b) => { var v = new CalendarView(); v.Reset(); v.BuildFocus(); return (v, bb => bb.Clock); });
 FocusTimer.Stop();
 Scene("16-fokus-mulai", flyout: (s, b) => { var v = new CalendarView(); v.Reset(); v.BuildFocus(); return (v, bb => bb.Clock); });
+// Lagu di bar saat kursor di atasnya: judul berganti jadi tombol putar.
+Scene("17-lagu", after: (s, b) =>
+{
+    var f = typeof(NowPlayingButton).GetField("_ctl", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+    ((Spring)f.GetValue(b.NowPlaying)!).Snap(1);
+    b.NowPlaying.InvalidateVisual();
+    for (int i = 0; i < 10; i++) Pump(1);
+});
 
 SettingsWindow.Source = new DemoSource();
 foreach (var page in new[] { "home", "look", "behavior", "about" })

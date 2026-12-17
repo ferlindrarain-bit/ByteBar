@@ -34,6 +34,8 @@ public sealed class BarView : Panel
     public ClockButton Clock { get; } = new();
     /// <summary>Saku: tempat menitipkan file sebentar.</summary>
     public ShelfButton Shelf { get; } = new();
+    /// <summary>Lagu yang sedang diputar, dengan tombol putar saat disentuh.</summary>
+    public NowPlayingButton NowPlaying { get; } = new();
     private readonly DesktopSliver _sliver = new();
     private readonly Dictionary<string, TaskButton> _tasks = new();
     private readonly List<TaskButton> _leaving = new();
@@ -68,6 +70,18 @@ public sealed class BarView : Panel
             b.Clicked += (s, m) => ButtonClicked?.Invoke(s, m);
             b.HoverChanged += (s, h) => ButtonHover?.Invoke(s, h);
         }
+        Children.Add(NowPlaying);
+        NowPlaying.HoverChanged += (s, h) => ButtonHover?.Invoke(s, h);
+        NowPlaying.Clicked += (s, m) =>
+        {
+            // Tombol putar dijalankan di tempat. Sampulnya membuka Pusat cepat dengan kontrol lengkap.
+            if (m == MouseButton.Left && NowPlaying.PressedCommand is { } cmd)
+            {
+                NowPlaying.Tap(cmd);
+                _src.SendMedia(cmd);
+            }
+            else ButtonClicked?.Invoke(s, m);
+        };
         Status.Wheel += (_, d) => VolumeWheel?.Invoke(d);
         _sliver.Clicked += (_, m) => { if (m == MouseButton.Left) _src.ShowDesktop(); };
         Status.SetStatus(src.Status);
@@ -333,7 +347,22 @@ public sealed class BarView : Panel
 
     private readonly DispatcherTimer _eqTimer;
     private MediaInfo? _mediaNow;
-    private void OnMedia(MediaInfo? m) => Dispatcher.UIThread.Post(() => { _mediaNow = m; MarkPlaying(); });
+    private void OnMedia(MediaInfo? m) => Dispatcher.UIThread.Post(() =>
+    {
+        _mediaNow = m;
+        MarkPlaying();
+        NowPlaying.Set(m);
+        bool show = MediaShown;
+        if (show != NowPlaying.IsVisible)
+        {
+            NowPlaying.IsVisible = show;
+            if (!show) { _w.Remove(NowPlaying); _x.Remove(NowPlaying); }
+            InvalidateMeasure();
+            InvalidateArrange();
+        }
+    });
+
+    private bool MediaShown => Settings.Current.MediaPill && _mediaNow != null && !string.IsNullOrWhiteSpace(_mediaNow.Title);
 
     /// <summary>Cocokkan sumber media dengan tombol aplikasinya, lalu nyalakan equalizer kecil di sana.</summary>
     private void MarkPlaying()
@@ -410,6 +439,8 @@ public sealed class BarView : Panel
             ? TrayOverflow.Count > 0
             : set.TrayButton && (set.HideWindowsTaskbar || !OperatingSystem.IsWindows());
         Shelf.IsVisible = ShelfShown;
+        NowPlaying.BarH = BarH;
+        NowPlaying.IsVisible = MediaShown;
         Shelf.Count = ShelfStore.Items.Count;
         Chevron.Tip = set.TrayIcons && _src.TrayAvailable ? "Ikon tersembunyi" : "Ikon tray Windows";
         Start.IconPx = set.IconPx - 2;
@@ -457,6 +488,8 @@ public sealed class BarView : Panel
         _order = groups.Select(g => g.Key).ToList();
         _mediaNow ??= _src.Media;
         MarkPlaying();
+        if (NowPlaying.Media == null && _mediaNow != null) NowPlaying.Set(_mediaNow);
+        NowPlaying.IsVisible = MediaShown;
         InvalidateMeasure();
         InvalidateArrange();
     }
@@ -557,6 +590,7 @@ public sealed class BarView : Panel
         double tasksW = order.Sum(WidthOf) + Math.Max(0, order.Count - 1) * Gap;
         double leftW = startW + (order.Count > 0 ? SepM + tasksW : 0);
         var right = new List<Control>();
+        if (NowPlaying.IsVisible) right.Add(NowPlaying);
         if (Shelf.IsVisible) right.Add(Shelf);
         if (Chevron.IsVisible) right.Add(Chevron);
         right.AddRange(_trayOrder);
@@ -564,7 +598,7 @@ public sealed class BarView : Panel
         right.Add(Clock);
         double chevW = 30;
         double rightW = 0;
-        double RW(Control c) => c == Chevron ? chevW : c == Shelf ? ShelfW : c is TrayButton ? TrayW : c.DesiredSize.Width;
+        double RW(Control c) => c == Chevron ? chevW : c == Shelf ? ShelfW : c == NowPlaying ? NowPlaying.FullW : c is TrayButton ? TrayW : c.DesiredSize.Width;
         foreach (var c in right) rightW += RW(c) + Gap;
 
         double x;
@@ -649,12 +683,13 @@ public sealed class BarView : Panel
             else if (Math.Abs(s.Target - x) > 0.01) s.Set(x, T(0.48), 0.8);
             double px = c == _drag ? _dragX : s.Value;
             double aw = w;
-            if (c is TaskButton)
+            if (c is TaskButton || c == NowPlaying)
             {
-                if (!_w.TryGetValue(c, out var ws)) { ws = new Spring(w) { Epsilon = 0.05 }; _w[c] = ws; }
+                // Lagu yang baru muncul melebar dari nol, jadi bar memberi tempat dengan halus.
+                if (!_w.TryGetValue(c, out var ws)) { ws = new Spring(c == NowPlaying && !_firstLayout ? 0 : w) { Epsilon = 0.05 }; _w[c] = ws; }
                 else if (_firstLayout) ws.Snap(w);
                 else if (Math.Abs(ws.Target - w) > 0.01) ws.Set(w, T(0.48), 0.8);
-                aw = Math.Max(TaskW, ws.Value);
+                aw = c == NowPlaying ? Math.Max(0, ws.Value) : Math.Max(TaskW, ws.Value);
                 moving |= !ws.AtRest;
             }
             if (c == _sep1 || c == _sep2)
@@ -687,7 +722,7 @@ public sealed class BarView : Panel
         _backdrop.PlateA = Math.Clamp(_plA.Value, 0, 1);
         double dl = double.MaxValue;
         foreach (var (c, x, w) in _plan)
-            if (c == Shelf || c == Chevron || c == Status || c == Clock || c is TrayButton) dl = Math.Min(dl, _x.TryGetValue(c, out var sp2) ? sp2.Value : x);
+            if (c == NowPlaying || c == Shelf || c == Chevron || c == Status || c == Clock || c is TrayButton) dl = Math.Min(dl, _x.TryGetValue(c, out var sp2) ? sp2.Value : x);
         _backdrop.DividerX = Floating && dl < double.MaxValue && _tasks.Count > 0 ? dl - SepM - _pillL.Value : double.NaN;
         _backdrop.InvalidateVisual();
 

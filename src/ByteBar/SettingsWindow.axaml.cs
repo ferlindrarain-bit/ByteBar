@@ -16,7 +16,7 @@ namespace ByteBar;
 /// </summary>
 public partial class SettingsWindow : Window
 {
-    public const string Version = "1.6.0";
+    public const string Version = "1.7.0";
 
     /// <summary>Sumber sistem, untuk daftar ikon tray di halaman Tampilan.</summary>
     public static ByteBar.Services.ISystemSource? Source { get; set; }
@@ -108,7 +108,7 @@ public partial class SettingsWindow : Window
         text.Children.Add(new TextBlock { Text = "Byte Bar", FontSize = 24, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Tone.Bone), Margin = new Thickness(0, 0, 0, 6) });
         text.Children.Add(new TextBlock
         {
-            Text = "Taskbar hitam yang tenang untuk Windows. Aplikasi, pencarian, kalender, dan ikon tray ada di satu bar. Saku menyimpan file yang sedang kamu pindahkan, dan Fokus menghitung mundur waktu kerjamu.",
+            Text = "Taskbar hitam yang tenang untuk Windows. Aplikasi, lagu yang sedang diputar, kalender, dan ikon tray ada di satu bar. Saku menyimpan file yang sedang kamu pindahkan, dan Fokus menghitung mundur waktu kerjamu.",
             FontSize = 13.5, Foreground = new SolidColorBrush(Tone.Ash), TextWrapping = TextWrapping.Wrap, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left, LineHeight = 20,
         });
         var btns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 18, 0, 0) };
@@ -254,6 +254,8 @@ public partial class SettingsWindow : Window
 
         p.Children.Add(Section("Aplikasi"));
         p.Children.Add(Card(
+            ToggleRow("Lagu di bar", "Lagu yang sedang diputar tampil di bar. Arahkan kursor ke situ untuk jeda atau ganti lagu.",
+                () => Settings.Current.MediaPill, v => Settings.Current.MediaPill = v),
             ToggleRow("Saku", "Seret file ke bagian kosong bar untuk menitipkannya. Ambil lagi dengan menyeretnya keluar dari Saku.",
                 () => Settings.Current.ShelfOn, v => Settings.Current.ShelfOn = v),
             ToggleRow("Pratinjau langsung", "Saat kursor diam di atas ikon, isi jendela ikut tampil.",
@@ -289,6 +291,7 @@ public partial class SettingsWindow : Window
             Row("Buka file di aplikasi", "Seret file ke ikon aplikasi lalu lepas. Tahan sebentar untuk memunculkan jendelanya.", Key("Seret")),
             Row("Sematkan aplikasi", "Seret file .exe atau pintasan ke bagian kosong bar.", Key("Seret")),
             Row("Titip file di Saku", "Seret file lain ke bagian kosong bar atau ke ikon Saku.", Key("Seret")),
+            Row("Jeda atau ganti lagu", "Arahkan kursor ke lagu di bar, lalu klik tombol putar, sebelumnya, atau berikutnya.", Key("Arahkan kursor")),
             Row("Mulai fokus", "Klik kanan jam, atau buka kalender lalu pilih lama fokus.", Key("Klik kanan jam")),
             Row("Ubah volume", "Putar roda mouse di atas ikon status.", Key("Roda mouse")),
             Row("Pilih hasil pencarian", "Di Start, pindah dengan panah lalu tekan Enter.", Key("↑ ↓ Enter"))));

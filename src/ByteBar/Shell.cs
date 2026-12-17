@@ -327,6 +327,7 @@ public sealed class Shell
         if (m != MouseButton.Left) return;
         if (btn == v.Start) ToggleLauncher(bw);
         else if (btn == v.Status) Toggle(_quickWin, bw, btn, () => Quick.Refresh());
+        else if (btn == v.NowPlaying) Toggle(_quickWin, bw, btn, () => Quick.Refresh());
         else if (btn == v.Clock) Toggle(_calWin, bw, btn, () => Calendar.Reset());
         else if (btn == v.Shelf) Toggle(_shelfWin, bw, btn, () => _shelfView.Refresh());
         else if (btn == v.Chevron)
@@ -542,6 +543,15 @@ public sealed class Shell
             {
                 new("tray", "Buka Saku", () => Toggle(_shelfWin, bw, bw.View.Shelf, () => _shelfView.Refresh())),
                 new("close", "Kosongkan Saku", ShelfStore.Clear, true),
+            });
+            return;
+        }
+        if (from == bw.View.NowPlaying)
+        {
+            ShowMenu(bw, anchor, "Sedang diputar", new List<MenuView.Item>
+            {
+                new("sliders", "Buka Pusat cepat", () => Toggle(_quickWin, bw, bw.View.NowPlaying, () => Quick.Refresh())),
+                new("close", "Jangan tampilkan lagu di bar", () => { Settings.Current.MediaPill = false; Settings.Save(); }),
             });
             return;
         }

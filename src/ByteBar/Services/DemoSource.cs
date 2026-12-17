@@ -129,6 +129,127 @@ public sealed class DemoSource : ISystemSource
     public bool? TrayPromoted(TrayIcon icon) => icon.Key is "demo:discord" or "demo:onedrive";
     public void RaiseTray() => TrayChanged?.Invoke();
 
+    // ---------- Isi jendela contoh untuk pratinjau ----------
+    private readonly Dictionary<string, Bitmap> _shots = new();
+
+    public Bitmap? Snapshot(WinInfo w)
+    {
+        if (_shots.TryGetValue(w.Title, out var b)) return b;
+        try { b = DrawShot(w); } catch { return null; }
+        _shots[w.Title] = b;
+        return b;
+    }
+
+    private static Bitmap? Asset(string name)
+    {
+        try { return new Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://ByteBar/Assets/" + name))); } catch { return null; }
+    }
+
+    private static Bitmap DrawShot(WinInfo w)
+    {
+        const int W = 440, H = 264;
+        var rtb = new RenderTargetBitmap(new PixelSize(W, H), new Vector(96, 96));
+        using var ctx = rtb.CreateDrawingContext();
+        Avalonia.Media.IBrush B(string c) => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse(c));
+        void Box(double x, double y, double ww, double hh, string c, double r = 3) => ctx.DrawRectangle(B(c), null, new Rect(x, y, ww, hh), r, r);
+        void Img(Bitmap? bmp, Rect dst, double r)
+        {
+            if (bmp == null) { Box(dst.X, dst.Y, dst.Width, dst.Height, "#2A2A2C", r); return; }
+            double s = Math.Max(dst.Width / bmp.Size.Width, dst.Height / bmp.Size.Height);
+            double sw = dst.Width / s, sh = dst.Height / s;
+            var src = new Rect((bmp.Size.Width - sw) / 2, (bmp.Size.Height - sh) / 2, sw, sh);
+            using (ctx.PushClip(new RoundedRect(dst, r))) ctx.DrawImage(bmp, src, dst);
+        }
+        Box(0, 0, W, H, "#141416", 0);
+        switch (w.AppName)
+        {
+            case "Google Chrome":
+                Box(0, 0, W, 34, "#1E1F22", 0);
+                Box(10, 8, 150, 20, "#2B2D31", 6);
+                Box(18, 15, 90, 6, "#5E6066");
+                Box(170, 9, 260, 18, "#26282C", 9);
+                Box(182, 15, 120, 6, "#4A4D53");
+                if (w.Title.StartsWith("YouTube"))
+                {
+                    Img(Asset("demo-cover.png"), new Rect(16, 46, 280, 158), 8);
+                    Box(16, 198, 280, 3, "#3A3A3C", 1);
+                    Box(16, 198, 120, 3, "#EDEDE8", 1);
+                    Box(16, 214, 200, 9, "#DADAD5");
+                    Box(16, 231, 120, 7, "#6B6B66");
+                    for (int i = 0; i < 4; i++)
+                    {
+                        Img(Asset("hero.jpg"), new Rect(310, 46 + i * 52, 64, 42), 5);
+                        Box(382, 50 + i * 52, 46, 6, "#BEBEB8");
+                        Box(382, 62 + i * 52, 30, 5, "#5E5E5A");
+                    }
+                }
+                else
+                {
+                    Box(24, 50, 22, 22, "#2B2D31", 11);
+                    Box(54, 54, 150, 9, "#DADAD5");
+                    Box(54, 67, 90, 6, "#6B6B66");
+                    Box(330, 52, 86, 22, "#238636", 6);
+                    Box(24, 88, 392, 1, "#2B2D31", 0);
+                    Img(Asset("hero.jpg"), new Rect(24, 102, 250, 140), 8);
+                    for (int i = 0; i < 7; i++) Box(290, 104 + i * 19, i % 3 == 2 ? 90 : 126, 7, i == 0 ? "#DADAD5" : "#55554F");
+                }
+                break;
+            case "Visual Studio Code":
+                Box(0, 0, 34, H, "#18181A", 0);
+                for (int i = 0; i < 4; i++) Box(10, 14 + i * 30, 14, 14, i == 0 ? "#BEBEB8" : "#4A4A46", 3);
+                Box(34, 0, 110, H, "#1B1B1E", 0);
+                for (int i = 0; i < 9; i++) Box(46 + (i % 3 == 0 ? 0 : 10), 16 + i * 18, 60 + (i * 13) % 30, 6, i == 3 ? "#DADAD5" : "#55554F");
+                Box(144, 0, W - 144, 26, "#1B1B1E", 0);
+                Box(152, 6, 90, 20, "#141416", 4);
+                string[] cols = { "#C586C0", "#9CDCFE", "#DCDCAA", "#4EC9B0", "#CE9178", "#6A9955" };
+                for (int i = 0; i < 11; i++)
+                {
+                    Box(154, 38 + i * 19, 12, 5, "#3A3A38");
+                    double x = 176 + (i % 4 == 0 ? 0 : i % 4 * 12);
+                    int parts = 2 + i % 3;
+                    for (int k = 0; k < parts; k++)
+                    {
+                        double ww = 22 + (i * 17 + k * 29) % 48;
+                        Box(x, 38 + i * 19, ww, 6, cols[(i + k) % cols.Length]);
+                        x += ww + 6;
+                    }
+                }
+                break;
+            case "Spotify":
+                Img(Asset("demo-cover.png"), new Rect(20, 20, 150, 150), 8);
+                Box(188, 60, 170, 14, "#EDEDE8");
+                Box(188, 84, 90, 9, "#8C8C87");
+                Box(188, 120, 40, 40, "#1DB954", 20);
+                for (int i = 0; i < 3; i++) { Box(20, 190 + i * 22, 200, 7, "#BEBEB8"); Box(380, 190 + i * 22, 30, 7, "#5E5E5A"); }
+                break;
+            case "File Explorer":
+                Box(0, 0, W, 34, "#1E1F22", 0);
+                Box(120, 9, 300, 16, "#26282C", 8);
+                Box(0, 34, 104, H - 34, "#18181A", 0);
+                for (int i = 0; i < 6; i++) Box(14, 50 + i * 24, 70, 7, i == 1 ? "#DADAD5" : "#55554F");
+                string[] fc = { "#FF7A6B", "#F5C84B", "#5BD48A", "#6FA8FF", "#F5C84B", "#FF7A6B", "#6FA8FF" };
+                for (int i = 0; i < 7; i++)
+                {
+                    Box(120, 48 + i * 30, 18, 18, fc[i], 4);
+                    Box(148, 53 + i * 30, 120 + (i * 31) % 70, 7, "#BEBEB8");
+                    Box(360, 53 + i * 30, 50, 7, "#55554F");
+                }
+                break;
+            default:
+                Box(0, 0, 70, H, "#1B1B1E", 0);
+                for (int i = 0; i < 6; i++) Box(18, 16 + i * 40, 34, 34, "#2B2D31", 17);
+                for (int i = 0; i < 5; i++)
+                {
+                    Box(86, 24 + i * 46, 28, 28, i % 2 == 0 ? "#5865F2" : "#3BA55C", 14);
+                    Box(124, 26 + i * 46, 60, 7, "#DADAD5");
+                    Box(124, 40 + i * 46, 160 + (i * 41) % 120, 7, "#6B6B66");
+                }
+                Box(86, H - 34, W - 100, 22, "#26282C", 8);
+                break;
+        }
+        return rtb;
+    }
+
     private static Bitmap FileBitmap(string glyph, string color)
     {
         var c = Avalonia.Media.Color.Parse(color);
