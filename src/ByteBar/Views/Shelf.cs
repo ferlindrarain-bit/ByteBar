@@ -109,7 +109,7 @@ public sealed class ShelfButton : BarButton
     private bool _dropOn;
     public int Count { get; set; }
 
-    public ShelfButton() { Tip = "Saku"; Corner = 10; }
+    public ShelfButton() { Tip = L.T("Saku", "Shelf"); Corner = 10; }
 
     public bool DropTarget
     {
@@ -187,10 +187,10 @@ public sealed class ShelfView : StackPanel
 
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(8, 0, 4, 0) };
         var title = new StackPanel { Spacing = 2 };
-        title.Children.Add(Ui.Text("Saku", 15, FontWeight.SemiBold));
+        title.Children.Add(Ui.Text(L.T("Saku", "Shelf"), 15, FontWeight.SemiBold));
         title.Children.Add(_count);
         head.Children.Add(title);
-        var clear = Ui.FlatText("close", "Kosongkan", ShelfStore.Clear);
+        var clear = Ui.FlatText("close", L.T("Kosongkan", "Clear"), ShelfStore.Clear);
         Grid.SetColumn(clear, 1);
         clear.VerticalAlignment = VerticalAlignment.Center;
         head.Children.Add(clear);
@@ -201,7 +201,7 @@ public sealed class ShelfView : StackPanel
         // Pegangan besar di bawah: seret dari sini untuk membawa semua file sekaligus.
         var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
         sp.Children.Add(new GlyphIcon("drag", 16, Tone.Bone));
-        sp.Children.Add(Ui.Text("Seret semua", 12.5, FontWeight.SemiBold));
+        sp.Children.Add(Ui.Text(L.T("Seret semua", "Drag all"), 12.5, FontWeight.SemiBold));
         _all = new Border
         {
             Classes = { "row" }, Height = 40, CornerRadius = new CornerRadius(12), Child = sp,
@@ -209,7 +209,7 @@ public sealed class ShelfView : StackPanel
             BorderBrush = new SolidColorBrush(Tone.Hair(0.14)), BorderThickness = new Thickness(1),
             Cursor = new Cursor(StandardCursorType.DragMove),
         };
-        ToolTip.SetTip(_all, "Seret ke folder, browser, atau chat untuk membawa semua file");
+        ToolTip.SetTip(_all, L.T("Seret ke folder, browser, atau chat untuk membawa semua file", "Drag to a folder, browser or chat to take every file"));
         HookDrag(_all, () => ShelfStore.Items.Where(ShelfStore.Exists).ToList(), null);
         Children.Add(_all);
 
@@ -222,11 +222,11 @@ public sealed class ShelfView : StackPanel
         _list.Children.Clear();
         var items = ShelfStore.Items.ToList();
         int missing = items.Count(p => !ShelfStore.Exists(p));
-        _count.Text = items.Count == 0 ? "Kosong" : $"{items.Count} file" + (missing > 0 ? $", {missing} tidak ditemukan" : "");
+        _count.Text = items.Count == 0 ? L.T("Kosong", "Empty") : L.T($"{items.Count} file", items.Count == 1 ? "1 file" : $"{items.Count} files") + (missing > 0 ? L.T($", {missing} tidak ditemukan", $", {missing} missing") : "");
         _all.IsVisible = items.Count - missing > 1;
         if (items.Count == 0)
         {
-            var t = Ui.Text("Seret file dari mana saja ke bar untuk menitipkannya di sini. Lalu seret keluar ke folder, browser, atau chat.", 12.5, null, Tone.Muted);
+            var t = Ui.Text(L.T("Seret file dari mana saja ke bar untuk menitipkannya di sini. Lalu seret keluar ke folder, browser, atau chat.", "Drag files from anywhere onto the bar to keep them here. Then drag them out to a folder, browser or chat."), 12.5, null, Tone.Muted);
             t.TextWrapping = TextWrapping.Wrap;
             t.Margin = new Thickness(8, 4, 8, 8);
             _list.Children.Add(t);
@@ -241,19 +241,19 @@ public sealed class ShelfView : StackPanel
         var icon = new Image { Width = 28, Height = 28, Source = _src.GetIcon(path), Opacity = ok ? 1 : 0.4 };
         RenderOptions.SetBitmapInterpolationMode(icon, Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality);
         var name = Ui.Text(ShelfStore.NameOf(path), 13, FontWeight.Medium, ok ? Tone.Text : Tone.Muted);
-        var meta = ok ? string.Join("   ", new[] { ShelfStore.SizeOf(path), ShelfStore.FolderOf(path) }.Where(x => x.Length > 0)) : "Tidak ditemukan, mungkin sudah dipindah";
+        var meta = ok ? string.Join("   ", new[] { ShelfStore.SizeOf(path), ShelfStore.FolderOf(path) }.Where(x => x.Length > 0)) : L.T("Tidak ditemukan, mungkin sudah dipindah", "Not found, it may have moved");
         var sub = Ui.Text(meta, 11.5, null, Tone.Muted);
         var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 6, 0) };
         text.Children.Add(name);
         text.Children.Add(sub);
-        var remove = Ui.Flat("close", "Keluarkan dari Saku", () => ShelfStore.Remove(path), 14, Tone.Ash);
+        var remove = Ui.Flat("close", L.T("Keluarkan dari Saku", "Remove from Shelf"), () => ShelfStore.Remove(path), 14, Tone.Ash);
         remove.Opacity = 0;
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
         g.Children.Add(icon);
         Grid.SetColumn(text, 1); g.Children.Add(text);
         Grid.SetColumn(remove, 2); g.Children.Add(remove);
         var row = new Border { Classes = { "row" }, Padding = new Thickness(8, 6), CornerRadius = new CornerRadius(10), Child = g, Background = Brushes.Transparent };
-        ToolTip.SetTip(row, ok ? "Seret keluar untuk memakai, klik ganda untuk membuka" : path);
+        ToolTip.SetTip(row, ok ? L.T("Seret keluar untuk memakai, klik ganda untuk membuka", "Drag out to use, double-click to open") : path);
         row.PointerEntered += (_, _) => remove.Opacity = 1;
         row.PointerExited += (_, _) => remove.Opacity = 0;
         if (ok)

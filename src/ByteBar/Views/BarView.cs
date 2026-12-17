@@ -29,7 +29,7 @@ public sealed class BarView : Panel
     private readonly Dictionary<Control, Spring> _w = new();
     private readonly Border _sep1 = new() { Width = 1 }, _sep2 = new() { Width = 1 };
     public StartButton Start { get; } = new();
-    public GlyphButton Chevron { get; } = new() { Glyph = "chevron-up", GlyphSize = 16, Tip = "Ikon tray Windows" };
+    public GlyphButton Chevron { get; } = new() { Glyph = "chevron-up", GlyphSize = 16, Tip = L.T("Ikon tray Windows", "Windows tray icons") };
     public StatusPill Status { get; } = new();
     public ClockButton Clock { get; } = new();
     /// <summary>Saku: tempat menitipkan file sebentar.</summary>
@@ -442,7 +442,7 @@ public sealed class BarView : Panel
         NowPlaying.BarH = BarH;
         NowPlaying.IsVisible = MediaShown;
         Shelf.Count = ShelfStore.Items.Count;
-        Chevron.Tip = set.TrayIcons && _src.TrayAvailable ? "Ikon tersembunyi" : "Ikon tray Windows";
+        Chevron.Tip = set.TrayIcons && _src.TrayAvailable ? L.T("Ikon tersembunyi", "Hidden icons") : L.T("Ikon tray Windows", "Windows tray icons");
         Start.IconPx = set.IconPx - 2;
         foreach (var t in _tasks.Values) { t.IconPx = set.IconPx; t.SlotW = TaskW; }
         foreach (var t in _trayBtns.Values) t.IconPx = Math.Clamp(Math.Round(set.IconPx * 0.64), 16, 22);

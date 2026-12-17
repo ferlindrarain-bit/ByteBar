@@ -39,18 +39,18 @@ public sealed class QuickView : StackPanel
         Children.Add(_media);
 
         var tiles = new UniformGrid { Columns = 3, Rows = 2 };
-        _wifiTile = Tile("wifi", "Wi-Fi", "Buka daftar jaringan", () => Go("ms-availablenetworks:"));
+        _wifiTile = Tile("wifi", "Wi-Fi", L.T("Buka daftar jaringan", "Open network list"), () => Go("ms-availablenetworks:"));
         tiles.Children.Add(_wifiTile);
-        tiles.Children.Add(Tile("bluetooth", "Bluetooth", "Buka pengaturan Bluetooth", () => Go("ms-settings:bluetooth")));
-        _darkTile = Tile("moon", "Mode gelap", "Ganti tema Windows", () => { _src.SetDarkMode(!_src.DarkMode); Refresh(); });
+        tiles.Children.Add(Tile("bluetooth", "Bluetooth", L.T("Buka pengaturan Bluetooth", "Open Bluetooth settings"), () => Go("ms-settings:bluetooth")));
+        _darkTile = Tile("moon", L.T("Mode gelap", "Dark mode"), L.T("Ganti tema Windows", "Switch Windows theme"), () => { _src.SetDarkMode(!_src.DarkMode); Refresh(); });
         tiles.Children.Add(_darkTile);
-        tiles.Children.Add(Tile("leaf", "Hemat daya", "Buka pengaturan baterai", () => Go("ms-settings:batterysaver")));
-        tiles.Children.Add(Tile("snip", "Tangkap layar", "Pilih bagian layar untuk disalin", () => Go("ms-screenclip:")));
-        tiles.Children.Add(Tile("desktop", "Desktop", "Sembunyikan semua jendela", () => { Close?.Invoke(); _src.ShowDesktop(); }));
+        tiles.Children.Add(Tile("leaf", L.T("Hemat daya", "Battery saver"), L.T("Buka pengaturan baterai", "Open battery settings"), () => Go("ms-settings:batterysaver")));
+        tiles.Children.Add(Tile("snip", L.T("Tangkap layar", "Screenshot"), L.T("Pilih bagian layar untuk disalin", "Pick part of the screen to copy"), () => Go("ms-screenclip:")));
+        tiles.Children.Add(Tile("desktop", "Desktop", L.T("Sembunyikan semua jendela", "Hide all windows"), () => { Close?.Invoke(); _src.ShowDesktop(); }));
         Children.Add(tiles);
 
         // Volume
-        _volIcon = new GlyphButtonLite(() => { _src.ToggleMute(); Refresh(); }) { Tip = "Bisukan / bunyikan" };
+        _volIcon = new GlyphButtonLite(() => { _src.ToggleMute(); Refresh(); }) { Tip = L.T("Bisukan / bunyikan", "Mute / unmute") };
         Children.Add(SliderRow(_volIcon, _vol, _volText));
         _vol.PropertyChanged += (_, e) =>
         {
@@ -76,9 +76,9 @@ public sealed class QuickView : StackPanel
 
         Children.Add(Ui.Line());
         var foot = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
-        foot.Children.Add(Ui.Text("Pusat cepat", 12, FontWeight.Medium, Tone.Muted));
-        var a = Ui.Flat("sliders", "Pengaturan Windows", () => Go("ms-settings:"), 17);
-        var b = Ui.Flat("gear", "Pengaturan Byte Bar", () => { Close?.Invoke(); OpenSettings?.Invoke(); }, 17);
+        foot.Children.Add(Ui.Text(L.T("Pusat cepat", "Quick settings"), 12, FontWeight.Medium, Tone.Muted));
+        var a = Ui.Flat("sliders", L.T("Pengaturan Windows", "Windows settings"), () => Go("ms-settings:"), 17);
+        var b = Ui.Flat("gear", L.T("Pengaturan Byte Bar", "Byte Bar settings"), () => { Close?.Invoke(); OpenSettings?.Invoke(); }, 17);
         Grid.SetColumn(a, 1); Grid.SetColumn(b, 2);
         foot.Children.Add(a); foot.Children.Add(b);
         Children.Add(foot);
@@ -124,7 +124,7 @@ public sealed class QuickView : StackPanel
         _updating = true;
         var st = _src.Status;
         _vol.Value = Math.Round(st.Volume * 100);
-        _volText.Text = st.Muted ? "Bisu" : $"{(int)_vol.Value}%";
+        _volText.Text = st.Muted ? L.T("Bisu", "Muted") : $"{(int)_vol.Value}%";
         _volIcon.Level = st.Volume; _volIcon.Muted = st.Muted;
         var br = _src.Brightness;
         _brightRow.IsVisible = br != null;
@@ -133,16 +133,16 @@ public sealed class QuickView : StackPanel
         _wifiTile.Classes.Set("on", st.Net == NetKind.Wifi);
         _netLine.Text = st.Net switch
         {
-            NetKind.None => "Tidak tersambung ke jaringan",
-            NetKind.Ethernet => st.Internet ? "Tersambung lewat kabel" : "Kabel tersambung, tanpa internet",
-            _ => st.Internet ? "Tersambung ke Wi-Fi" : "Wi-Fi tersambung, tanpa internet",
+            NetKind.None => L.T("Tidak tersambung ke jaringan", "Not connected"),
+            NetKind.Ethernet => st.Internet ? L.T("Tersambung lewat kabel", "Connected by cable") : L.T("Kabel tersambung, tanpa internet", "Cable connected, no internet"),
+            _ => st.Internet ? L.T("Tersambung ke Wi-Fi", "Connected to Wi-Fi") : L.T("Wi-Fi tersambung, tanpa internet", "Wi-Fi connected, no internet"),
         };
         if (st.Net == NetKind.Wifi) _ = FillWifi(st.Internet);
         _battLine.IsVisible = st.HasBattery;
         if (st.HasBattery)
         {
-            var left = st.BatteryMinutes > 0 && !st.Charging ? $", sisa sekitar {st.BatteryMinutes / 60} jam {st.BatteryMinutes % 60} menit" : "";
-            _battLine.Text = $"Baterai {st.Battery}%{(st.Charging ? ", sedang diisi" : "")}{left}";
+            var left = st.BatteryMinutes > 0 && !st.Charging ? L.T($", sisa sekitar {st.BatteryMinutes / 60} jam {st.BatteryMinutes % 60} menit", $", about {st.BatteryMinutes / 60} h {st.BatteryMinutes % 60} min left") : "";
+            _battLine.Text = L.T($"Baterai {st.Battery}%{(st.Charging ? ", sedang diisi" : "")}{left}", $"Battery {st.Battery}%{(st.Charging ? ", charging" : "")}{left}");
         }
         _updating = false;
     }
@@ -151,7 +151,7 @@ public sealed class QuickView : StackPanel
     {
         var name = await _src.WifiNameAsync();
         if (!string.IsNullOrEmpty(name))
-            _netLine.Text = internet ? $"Tersambung ke {name}" : $"{name} tersambung, tanpa internet";
+            _netLine.Text = internet ? L.T($"Tersambung ke {name}", $"Connected to {name}") : L.T($"{name} tersambung, tanpa internet", $"{name} connected, no internet");
     }
 }
 
@@ -206,8 +206,8 @@ public sealed class MediaCard : Border
         Grid.SetColumn(text, 1);
         g.Children.Add(text);
         var ctl = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        _prev = Ui.Flat("prev", "Sebelumnya", () => _src.SendMedia(MediaCmd.Prev), 15);
-        _next = Ui.Flat("next", "Berikutnya", () => _src.SendMedia(MediaCmd.Next), 15);
+        _prev = Ui.Flat("prev", L.T("Sebelumnya", "Previous"), () => _src.SendMedia(MediaCmd.Prev), 15);
+        _next = Ui.Flat("next", L.T("Berikutnya", "Next"), () => _src.SendMedia(MediaCmd.Next), 15);
         _play = new Button
         {
             Content = _playIcon, Width = 36, Height = 36, CornerRadius = new CornerRadius(18), Padding = new Thickness(0),
@@ -215,7 +215,7 @@ public sealed class MediaCard : Border
             Background = new SolidColorBrush(Tone.Bone), BorderThickness = new Thickness(0), Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
         };
         _play.Classes.Add("media");
-        ToolTip.SetTip(_play, "Putar / jeda");
+        ToolTip.SetTip(_play, L.T("Putar / jeda", "Play / pause"));
         _play.Click += (_, _) => _src.SendMedia(MediaCmd.PlayPause);
         ctl.Children.Add(_prev); ctl.Children.Add(_play); ctl.Children.Add(_next);
         Grid.SetColumn(ctl, 2);
@@ -231,7 +231,7 @@ public sealed class MediaCard : Border
         if (m == null) return;
         _title.Text = m.Title;
         var app = AppLabel(m.SourceId);
-        _artist.Text = m.Artist.Length > 0 ? (app.Length > 0 ? m.Artist + ", di " + app : m.Artist) : app;
+        _artist.Text = m.Artist.Length > 0 ? (app.Length > 0 ? m.Artist + L.T(", di ", ", on ") + app : m.Artist) : app;
         _playIcon.Glyph = m.Playing ? "pause" : "play";
         _prev.IsEnabled = m.CanPrev; _next.IsEnabled = m.CanNext;
         _art.Child = m.Art != null

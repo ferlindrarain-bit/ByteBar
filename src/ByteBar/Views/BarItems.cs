@@ -235,7 +235,7 @@ public sealed class StartButton : BarButton
 
     public StartButton()
     {
-        Tip = "Start  (Ctrl + Alt + Spasi)";
+        Tip = L.T("Start  (Ctrl + Alt + Spasi)", "Start  (Ctrl + Alt + Space)");
         Corner = 12;
     }
 
@@ -277,7 +277,7 @@ public sealed class StatusPill : BarButton
     private readonly Spring _vol = new(0.5) { Epsilon = 0.001 };
     private static readonly Typeface Face = new("Inter", FontStyle.Normal, FontWeight.Medium);
 
-    public StatusPill() { Tip = "Pusat cepat"; }
+    public StatusPill() { Tip = L.T("Pusat cepat", "Quick settings"); }
 
     public void SetStatus(SysStatus s)
     {
@@ -328,17 +328,12 @@ public sealed class StatusPill : BarButton
 public sealed class ClockButton : BarButton
 {
     private readonly DispatcherTimer _timer;
-    private static readonly CultureInfo Id = MakeCulture();
+    private static CultureInfo Id => L.Culture;
     private static readonly Typeface Bold = new("Inter", FontStyle.Normal, FontWeight.SemiBold);
     private static readonly Typeface Reg = new("Inter", FontStyle.Normal, FontWeight.Normal);
     public static Func<DateTime> Now { get; set; } = () => DateTime.Now;
 
-    private static CultureInfo MakeCulture()
-    {
-        try { return new CultureInfo("id-ID"); } catch { return CultureInfo.InvariantCulture; }
-    }
-
-    public static CultureInfo Culture => Id;
+    public static CultureInfo Culture => L.Culture;
 
     public ClockButton()
     {
@@ -354,7 +349,7 @@ public sealed class ClockButton : BarButton
         if (Services.FocusTimer.Running)
         {
             var ft = new FormattedText(Services.FocusTimer.LeftText, Id, FlowDirection.LeftToRight, Bold, 13, new SolidColorBrush(Tone.Accent));
-            var fd = new FormattedText("Fokus  " + now.ToString("HH:mm", Id), Id, FlowDirection.LeftToRight, Reg, 11, new SolidColorBrush(Tone.Ash));
+            var fd = new FormattedText(L.T("Fokus  ", "Focus  ") + now.ToString("HH:mm", Id), Id, FlowDirection.LeftToRight, Reg, 11, new SolidColorBrush(Tone.Ash));
             return (ft, fd);
         }
         var time = now.ToString(Settings.Current.ShowSeconds ? "HH:mm:ss" : "HH:mm", Id);
@@ -389,7 +384,7 @@ public sealed class ClockButton : BarButton
 /// <summary>Garis tipis di ujung kanan (gaya Penuh): klik untuk menampilkan desktop.</summary>
 public sealed class DesktopSliver : BarButton
 {
-    public DesktopSliver() { Tip = "Tampilkan desktop"; Corner = 0; }
+    public DesktopSliver() { Tip = L.T("Tampilkan desktop", "Show desktop"); Corner = 0; }
 
     protected override void RenderContent(DrawingContext ctx, Rect r)
     {

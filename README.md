@@ -1,10 +1,10 @@
 # Byte Bar
 
-**Taskbar baru untuk Windows 10 dan 11.** Hitam, tenang, dan langsung jalan tanpa instal.
+**Taskbar baru untuk Windows 10 dan 11.** Hitam, tenang, dan langsung jalan tanpa instal. Tersedia dalam bahasa Indonesia dan Inggris.
 
 **[Unduh Byte Bar untuk Windows](https://github.com/ferlindrarain-bit/ByteBar/releases/latest)** (gratis, 64-bit, sekitar 46 MB)
 
-![Byte Bar di desktop](docs/gambar/hero.png)
+![Byte Bar dipakai: pratinjau jendela, lagu, Start, pusat cepat, dan Fokus](docs/gambar/demo.gif)
 
 ## Kenapa Byte Bar
 
@@ -13,7 +13,10 @@
 - **Fokus di jam.** Klik kanan jam, pilih 25 menit. Jam berubah jadi hitung mundur, dan aplikasi yang minta perhatian baru ditandai setelah waktunya habis.
 - **Aplikasi aktif ditandai namanya**, pratinjau jendela yang tetap terbuka selama kursor di atasnya, dan ikon tray (Discord, OneDrive, antivirus) langsung di bar.
 - **Start yang cepat.** Ctrl + Alt + Spasi dari mana saja, ketik nama aplikasi, atau hitung langsung seperti `15% * 200`.
+- **Dua bahasa.** Tampilan otomatis mengikuti bahasa Windows, dan bisa diganti kapan saja di Pengaturan, Tampilan.
 - **Aman dicoba.** Taskbar Windows hanya disembunyikan selama Byte Bar berjalan, dan kembali sendiri saat Byte Bar ditutup atau mati.
+
+![Byte Bar di desktop](docs/gambar/hero.png)
 
 ![Lagu di bar](docs/gambar/lagu.png)
 
@@ -35,12 +38,14 @@ Untuk keluar, klik kanan bagian kosong bar lalu pilih **Keluar dari Byte Bar**. 
 
 Byte Bar is a free replacement taskbar for Windows 10 and 11 (64-bit). It runs as a single portable `.exe` with no installer and no .NET needed, and it gives the Windows taskbar back when it closes.
 
+![Byte Bar in use: window previews, now playing, Start, quick settings and Focus](docs/gambar/demo-en.gif)
+
 - **Now playing in the bar:** cover, title and a live equalizer. Hover and the title turns into play, pause and skip buttons.
 - **Shelf for files:** drop files on the bar, switch windows, then drag them out wherever you need them.
 - **Focus timer in the clock:** right-click the clock for a 15, 25 or 50 minute countdown. Attention alerts from other apps wait until it ends.
 - Active app labels, window previews, tray icons in the bar, and a fast Start with a built-in calculator.
 
-[Download the latest release](https://github.com/ferlindrarain-bit/ByteBar/releases/latest). If SmartScreen warns you, choose **More info** and **Run anyway**. The interface is in Indonesian for now.
+[Download the latest release](https://github.com/ferlindrarain-bit/ByteBar/releases/latest). If SmartScreen warns you, choose **More info** and **Run anyway**. The interface follows your Windows language (English or Indonesian), and you can switch it in Settings, Appearance.
 
 ## Masukan
 

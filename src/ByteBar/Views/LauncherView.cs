@@ -31,25 +31,25 @@ public sealed class LauncherView : Grid
     public Action? Close { get; set; }
     public Action? OpenSettings { get; set; }
 
-    public static readonly (string name, string uri, string keys)[] WinSettings =
+    public static (string name, string uri, string keys)[] WinSettings => new[]
     {
         ("Wi-Fi", "ms-settings:network-wifi", "wifi wi-fi internet jaringan network"),
-        ("Bluetooth dan perangkat", "ms-settings:bluetooth", "bluetooth perangkat device headset mouse"),
-        ("Layar", "ms-settings:display", "layar display monitor resolusi skala hdr"),
-        ("Suara", "ms-settings:sound", "suara sound speaker mikrofon audio"),
-        ("Baterai dan daya", "ms-settings:powersleep", "baterai daya power sleep tidur hemat"),
-        ("Wallpaper dan latar", "ms-settings:personalization-background", "wallpaper latar background personalisasi"),
-        ("Warna dan mode gelap", "ms-settings:colors", "warna mode gelap dark light terang tema"),
-        ("Aplikasi terpasang", "ms-settings:appsfeatures", "aplikasi uninstall hapus program apps"),
-        ("Aplikasi saat mulai", "ms-settings:startupapps", "startup mulai otomatis aplikasi"),
+        (L.T("Bluetooth dan perangkat", "Bluetooth and devices"), "ms-settings:bluetooth", "bluetooth perangkat device headset mouse"),
+        (L.T("Layar", "Display"), "ms-settings:display", "layar display monitor resolusi skala hdr"),
+        (L.T("Suara", "Sound"), "ms-settings:sound", "suara sound speaker mikrofon audio"),
+        (L.T("Baterai dan daya", "Power and battery"), "ms-settings:powersleep", "baterai daya power sleep tidur hemat"),
+        (L.T("Wallpaper dan latar", "Background"), "ms-settings:personalization-background", "wallpaper latar background personalisasi"),
+        (L.T("Warna dan mode gelap", "Colors and dark mode"), "ms-settings:colors", "warna mode gelap dark light terang tema"),
+        (L.T("Aplikasi terpasang", "Installed apps"), "ms-settings:appsfeatures", "aplikasi uninstall hapus program apps"),
+        (L.T("Aplikasi saat mulai", "Startup apps"), "ms-settings:startupapps", "startup mulai otomatis aplikasi"),
         ("Windows Update", "ms-settings:windowsupdate", "update pembaruan windows"),
-        ("Jaringan dan internet", "ms-settings:network", "jaringan internet ethernet vpn proxy"),
-        ("Akun", "ms-settings:yourinfo", "akun account profil"),
-        ("Tanggal dan waktu", "ms-settings:dateandtime", "tanggal waktu jam zona time"),
-        ("Penyimpanan", "ms-settings:storagesense", "penyimpanan storage disk ruang"),
-        ("Pengelola Tugas", "taskmgr.exe", "task manager pengelola tugas proses"),
-        ("Panel Kontrol", "control.exe", "control panel kontrol"),
-        ("Pengaturan Windows", "ms-settings:", "pengaturan settings setelan"),
+        (L.T("Jaringan dan internet", "Network and internet"), "ms-settings:network", "jaringan internet ethernet vpn proxy"),
+        (L.T("Akun", "Accounts"), "ms-settings:yourinfo", "akun account profil"),
+        (L.T("Tanggal dan waktu", "Date and time"), "ms-settings:dateandtime", "tanggal waktu jam zona time"),
+        (L.T("Penyimpanan", "Storage"), "ms-settings:storagesense", "penyimpanan storage disk ruang"),
+        (L.T("Pengelola Tugas", "Task Manager"), "taskmgr.exe", "task manager pengelola tugas proses"),
+        (L.T("Panel Kontrol", "Control Panel"), "control.exe", "control panel kontrol"),
+        (L.T("Pengaturan Windows", "Windows settings"), "ms-settings:", "pengaturan settings setelan"),
     };
 
     public LauncherView(ISystemSource src)
@@ -60,7 +60,7 @@ public sealed class LauncherView : Grid
         Margin = new Thickness(18, 18, 18, 14);
         RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto");
 
-        _box = new TextBox { Watermark = "Cari aplikasi, hitung, atau cari di web", Classes = { "search" } };
+        _box = new TextBox { Watermark = L.T("Cari aplikasi, hitung, atau cari di web", "Search apps, do math, or search the web"), Classes = { "search" } };
         _box.PropertyChanged += (_, e) => { if (e.Property == TextBox.TextProperty) Refresh(); };
         _box.AddHandler(KeyDownEvent, OnBoxKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         var sg = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
@@ -92,11 +92,11 @@ public sealed class LauncherView : Grid
         me.Children.Add(Ui.Text(src.UserName, 13.5, FontWeight.SemiBold));
         foot.Children.Add(me);
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
-        right.Children.Add(Ui.Flat("folder", "Dokumen", () => Open(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments))));
-        right.Children.Add(Ui.Flat("download", "Unduhan", () => Open(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"))));
-        right.Children.Add(Ui.Flat("image", "Gambar", () => Open(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures))));
-        right.Children.Add(Ui.Flat("gear", "Pengaturan Byte Bar", () => { Close?.Invoke(); OpenSettings?.Invoke(); }));
-        right.Children.Add(Ui.Flat("power", "Daya", TogglePower));
+        right.Children.Add(Ui.Flat("folder", L.T("Dokumen", "Documents"), () => Open(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments))));
+        right.Children.Add(Ui.Flat("download", L.T("Unduhan", "Downloads"), () => Open(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"))));
+        right.Children.Add(Ui.Flat("image", L.T("Gambar", "Pictures"), () => Open(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures))));
+        right.Children.Add(Ui.Flat("gear", L.T("Pengaturan Byte Bar", "Byte Bar settings"), () => { Close?.Invoke(); OpenSettings?.Invoke(); }));
+        right.Children.Add(Ui.Flat("power", L.T("Daya", "Power"), TogglePower));
         Grid.SetColumn(right, 2);
         foot.Children.Add(right);
         var footWrap = new StackPanel { Children = { Ui.Line(), foot }, Margin = new Thickness(-4, 10, -4, 0) };
@@ -149,7 +149,7 @@ public sealed class LauncherView : Grid
         var pins = Settings.Current.Pinned;
         if (pins.Count > 0)
         {
-            _body.Children.Add(Ui.Head("Disematkan"));
+            _body.Children.Add(Ui.Head(L.T("Disematkan", "Pinned")));
             var wrap = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 16) };
             foreach (var p in pins)
             {
@@ -163,12 +163,12 @@ public sealed class LauncherView : Grid
             .OrderByDescending(Uses).ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase).Take(6).ToList();
         if (often.Count > 0)
         {
-            _body.Children.Add(Ui.Head("Sering dipakai"));
+            _body.Children.Add(Ui.Head(L.T("Sering dipakai", "Most used")));
             var wrap = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 16) };
             foreach (var a in often) wrap.Children.Add(Tile(a));
             _body.Children.Add(wrap);
         }
-        _body.Children.Add(Ui.Head(_apps.Count == 0 ? "Memuat aplikasi…" : $"Semua aplikasi ({_apps.Count})"));
+        _body.Children.Add(Ui.Head(_apps.Count == 0 ? L.T("Memuat aplikasi…", "Loading apps…") : L.T($"Semua aplikasi ({_apps.Count})", $"All apps ({_apps.Count})")));
         char last = '\0';
         foreach (var a in _apps)
         {
@@ -220,7 +220,7 @@ public sealed class LauncherView : Grid
         var lq = q.ToLowerInvariant();
         var items = new List<(int score, LaunchItem item)>();
         if (Calc.TryEval(q, out var v))
-            items.Add((1000, new LaunchItem { Name = "= " + Calc.Format(v), Kind = "calc", Subtitle = "Tekan Enter untuk menyalin hasilnya", Path = Calc.Format(v) }));
+            items.Add((1000, new LaunchItem { Name = "= " + Calc.Format(v), Kind = "calc", Subtitle = L.T("Tekan Enter untuk menyalin hasilnya", "Press Enter to copy the result"), Path = Calc.Format(v) }));
         foreach (var a in _apps)
         {
             int s = Score(a.Name, "", lq);
@@ -230,7 +230,7 @@ public sealed class LauncherView : Grid
         foreach (var (name, uri, keys) in WinSettings)
         {
             int s = Score(name, keys, lq);
-            if (s > 0) items.Add((s, new LaunchItem { Name = name, Path = uri, Kind = "setting", Subtitle = "Pengaturan Windows" }));
+            if (s > 0) items.Add((s, new LaunchItem { Name = name, Path = uri, Kind = "setting", Subtitle = L.T("Pengaturan Windows", "Windows settings") }));
         }
         // Kalau sudah ada yang cocok kuat, buang tebakan yang lemah supaya daftarnya tidak berisik.
         int best = items.Count == 0 ? 0 : items.Max(x => x.score);
@@ -238,9 +238,9 @@ public sealed class LauncherView : Grid
         var top = items.OrderByDescending(x => x.score).ThenBy(x => x.item.Name, StringComparer.OrdinalIgnoreCase).Take(9).Select(x => x.item).ToList();
         if (top.Count > 0)
         {
-            _body.Children.Add(Ui.Head(top[0].Kind == "calc" ? "Hasil" : "Paling cocok"));
+            _body.Children.Add(Ui.Head(top[0].Kind == "calc" ? L.T("Hasil", "Result") : L.T("Paling cocok", "Best match")));
             _body.Children.Add(Row(top[0], true));
-            foreach (var grp in top.Skip(1).GroupBy(x => x.Kind == "setting" ? "Pengaturan" : "Aplikasi").OrderBy(g => g.Key == "Aplikasi" ? 0 : 1))
+            foreach (var grp in top.Skip(1).GroupBy(x => x.Kind == "setting" ? L.T("Pengaturan", "Settings") : L.T("Aplikasi", "Apps")).OrderBy(g => g.Key == L.T("Aplikasi", "Apps") ? 0 : 1))
             {
                 var h = Ui.Head(grp.Key); h.Margin = new Thickness(6, 12, 0, 6);
                 _body.Children.Add(h);
@@ -249,16 +249,16 @@ public sealed class LauncherView : Grid
         }
         else _body.Children.Add(new TextBlock
         {
-            Text = $"Tidak ada aplikasi bernama \"{q}\". Coba cari di web.", FontSize = 13, Foreground = new SolidColorBrush(Tone.Ash),
+            Text = L.T($"Tidak ada aplikasi bernama \"{q}\". Coba cari di web.", $"No app called \"{q}\". Try the web."), FontSize = 13, Foreground = new SolidColorBrush(Tone.Ash),
             Margin = new Thickness(12, 6, 0, 8), TextWrapping = TextWrapping.Wrap,
         });
-        var web = new LaunchItem { Name = $"Cari \"{q}\" di web", Kind = "web", Path = "https://www.google.com/search?q=" + Uri.EscapeDataString(q), Subtitle = "Buka di browser" };
+        var web = new LaunchItem { Name = L.T($"Cari \"{q}\" di web", $"Search the web for \"{q}\""), Kind = "web", Path = "https://www.google.com/search?q=" + Uri.EscapeDataString(q), Subtitle = L.T("Buka di browser", "Opens in your browser") };
         var wh = Ui.Head("Web"); wh.Margin = new Thickness(6, 12, 0, 6);
         _body.Children.Add(wh);
         _body.Children.Add(Row(web, true));
         _body.Children.Add(new TextBlock
         {
-            Text = "Panah atas dan bawah untuk memilih, Enter untuk membuka, Esc untuk menghapus pencarian.",
+            Text = L.T("Panah atas dan bawah untuk memilih, Enter untuk membuka, Esc untuk menghapus pencarian.", "Up and down to pick, Enter to open, Esc to clear the search."),
             FontSize = 11.5, Foreground = new SolidColorBrush(Tone.WithAlpha(Tone.Ash, 0.75)), Margin = new Thickness(12, 18, 0, 0), TextWrapping = TextWrapping.Wrap,
         });
     }
@@ -332,9 +332,9 @@ public sealed class LauncherView : Grid
         b.ContextRequested += (_, _) =>
         {
             bool pinned = TaskModel.IsPinned(it);
-            var pin = new MenuItem { Header = pinned ? "Lepas dari bar" : "Sematkan ke bar" };
+            var pin = new MenuItem { Header = pinned ? L.T("Lepas dari bar", "Unpin from bar") : L.T("Sematkan ke bar", "Pin to bar") };
             pin.Click += (_, _) => { if (pinned) TaskModel.UnpinItem(it); else TaskModel.PinItem(it); Refresh(); };
-            var open = new MenuItem { Header = "Buka" };
+            var open = new MenuItem { Header = L.T("Buka", "Open") };
             open.Click += (_, _) => Run(it);
             menu.ItemsSource = new[] { open, pin };
         };
@@ -402,7 +402,7 @@ public sealed class LauncherView : Grid
         void Add(string glyph, string label, string key, Action act, bool confirm)
         {
             bool armed = _armed == key;
-            var b = Ui.FlatText(glyph, armed ? "Klik lagi untuk " + label.ToLowerInvariant() : label, () =>
+            var b = Ui.FlatText(glyph, armed ? L.T("Klik lagi untuk ", "Click again to ") + label.ToLowerInvariant() : label, () =>
             {
                 if (confirm && _armed != key) { _armed = key; BuildPower(); return; }
                 Close?.Invoke();
@@ -411,10 +411,10 @@ public sealed class LauncherView : Grid
             if (armed) b.Background = new SolidColorBrush(Tone.WithAlpha(Tone.Danger, 0.25));
             _powerRow.Children.Add(b);
         }
-        Add("lock", "Kunci", "lock", _src.Lock, false);
-        Add("moon", "Tidur", "sleep", _src.Sleep, false);
-        Add("signout", "Keluar akun", "signout", _src.SignOut, true);
-        Add("restart", "Mulai ulang", "restart", _src.Restart, true);
-        Add("power", "Matikan", "shutdown", _src.Shutdown, true);
+        Add("lock", L.T("Kunci", "Lock"), "lock", _src.Lock, false);
+        Add("moon", L.T("Tidur", "Sleep"), "sleep", _src.Sleep, false);
+        Add("signout", L.T("Keluar akun", "Sign out"), "signout", _src.SignOut, true);
+        Add("restart", L.T("Mulai ulang", "Restart"), "restart", _src.Restart, true);
+        Add("power", L.T("Matikan", "Shut down"), "shutdown", _src.Shutdown, true);
     }
 }

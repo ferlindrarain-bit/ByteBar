@@ -35,8 +35,9 @@ public static class Calc
 
     public static string Format(double v)
     {
-        if (Math.Abs(v - Math.Round(v)) < 1e-9 && Math.Abs(v) < 1e15) return Math.Round(v).ToString("#,0", Id);
-        return v.ToString("#,0.##########", Id);
+        var c = L.English ? CultureInfo.InvariantCulture : Id;
+        if (Math.Abs(v - Math.Round(v)) < 1e-9 && Math.Abs(v) < 1e15) return Math.Round(v).ToString("#,0", c);
+        return v.ToString("#,0.##########", c);
     }
 
     private static readonly CultureInfo Id = MakeId();

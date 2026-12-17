@@ -238,7 +238,19 @@ public static class TaskbarHider
         }
         catch { }
         Thread.Sleep(300);
+        // Byte Bar yang baru sudah berjalan (dibuka ulang, misalnya setelah ganti bahasa): biarkan dia yang menjaga taskbar.
+        if (AnotherRunning()) return;
         if (File.Exists(Marker)) Restore(force: true);
+    }
+
+    private static bool AnotherRunning()
+    {
+        try
+        {
+            using var m = Mutex.OpenExisting("ByteBar.SingleInstance.4c1e");
+            return true;
+        }
+        catch { return false; }
     }
 }
 #endif

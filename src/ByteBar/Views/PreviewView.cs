@@ -53,7 +53,7 @@ public sealed class PreviewView : StackPanel
         t.MaxWidth = maxTitle;
         Grid.SetColumn(t, 1);
         g.Children.Add(t);
-        var x = Ui.Flat("close", "Tutup jendela", () => { _src.CloseWindow(w.Handle); Close?.Invoke(); }, 13);
+        var x = Ui.Flat("close", L.T("Tutup jendela", "Close window"), () => { _src.CloseWindow(w.Handle); Close?.Invoke(); }, 13);
         x.Padding = new Thickness(6);
         Grid.SetColumn(x, 2);
         g.Children.Add(x);

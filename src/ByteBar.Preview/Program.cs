@@ -124,10 +124,10 @@ Scene("10-menu", flyout: (s, b) =>
     var g = model.Groups.First(x => x.Windows.Count > 1);
     var v = new MenuView(g.Name, new[]
     {
-        new MenuView.Item("open", "Buka jendela baru", () => { }),
-        new MenuView.Item("unpin", "Lepas dari taskbar", () => { }),
+        new MenuView.Item("open", L.T("Buka jendela baru", "New window"), () => { }),
+        new MenuView.Item("unpin", L.T("Lepas dari bar", "Unpin from bar"), () => { }),
         MenuView.Sep,
-        new MenuView.Item("close", "Tutup semua jendela", () => { }, Danger: true),
+        new MenuView.Item("close", L.T("Tutup semua jendela (2)", "Close all windows (2)"), () => { }, Danger: true),
     });
     return (v, bb => (Control?)bb.ButtonFor(g) ?? bb);
 });
@@ -163,9 +163,9 @@ string DemoFile(string folder, string name, long size)
 }
 var shelfFiles = new[]
 {
-    DemoFile("Unduhan", "Proposal Klien Aetheria.pdf", 2_480_000),
-    DemoFile("Gambar", "Foto tim di Bandung.jpg", 4_120_000),
-    DemoFile("Dokumen", "Anggaran 2027.xlsx", 86_000),
+    DemoFile(L.T("Unduhan", "Downloads"), L.T("Proposal Klien Aetheria.pdf", "Aetheria client proposal.pdf"), 2_480_000),
+    DemoFile(L.T("Gambar", "Pictures"), L.T("Foto tim di Bandung.jpg", "Team photo in Bandung.jpg"), 4_120_000),
+    DemoFile(L.T("Dokumen", "Documents"), L.T("Anggaran 2027.xlsx", "Budget 2027.xlsx"), 86_000),
 };
 Scene("13-saku", setSettings: () => Settings.Current.Shelf = shelfFiles.ToList(), flyout: (s, b) =>
 {

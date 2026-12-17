@@ -1,6 +1,11 @@
-# Byte Bar 1.7.0
+# Byte Bar 1.8.0
 
 Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte ada di atas layar, Byte Bar di bawah, jadi keduanya tidak saling menutupi.
+
+## Yang baru di 1.8.0
+
+- **Bahasa Inggris:** semua teks Byte Bar kini ada dalam bahasa Indonesia dan Inggris. Saat pertama dibuka, Byte Bar mengikuti bahasa Windows. Ganti kapan saja di Pengaturan > Beranda atau Pengaturan > Tampilan > **Bahasa tampilan**. Byte Bar dibuka ulang sebentar, dan taskbar Windows tidak ikut muncul.
+- Kalkulator di Start memakai titik desimal saat bahasa Inggris dipilih.
 
 ## Yang baru di 1.7.0
 

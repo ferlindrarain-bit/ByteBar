@@ -231,7 +231,7 @@ public sealed class NowPlayingButton : BarButton
     {
         if (alpha <= 0.01) return;
         var t = new FormattedText(m.Title, C, FlowDirection.LeftToRight, Bold, 12.5, new SolidColorBrush(m.Playing ? Tone.Bone : Tone.WithAlpha(Tone.Bone, 0.7)));
-        var who = string.IsNullOrWhiteSpace(m.Artist) ? (m.Playing ? "Sedang diputar" : "Dijeda") : m.Artist;
+        var who = string.IsNullOrWhiteSpace(m.Artist) ? (m.Playing ? L.T("Sedang diputar", "Now playing") : L.T("Dijeda", "Paused")) : m.Artist;
         var s = new FormattedText(who, C, FlowDirection.LeftToRight, Reg, 11, new SolidColorBrush(Tone.Ash));
         t.MaxLineCount = 1; s.MaxLineCount = 1;
         double total = t.Height + s.Height - 3;

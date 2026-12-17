@@ -16,7 +16,7 @@ namespace ByteBar;
 /// </summary>
 public partial class SettingsWindow : Window
 {
-    public const string Version = "1.7.0";
+    public const string Version = "1.8.0";
 
     /// <summary>Sumber sistem, untuk daftar ikon tray di halaman Tampilan.</summary>
     public static ByteBar.Services.ISystemSource? Source { get; set; }
@@ -24,14 +24,17 @@ public partial class SettingsWindow : Window
     /// <summary>Buka panel Start dari halaman sambutan.</summary>
     public Action? OnTryStart { get; set; }
 
+    /// <summary>Buka ulang Byte Bar, lalu buka Pengaturan di halaman ini.</summary>
+    public Action<string>? Restart { get; set; }
+
     private readonly Dictionary<string, RadioButton> _nav = new();
 
-    private static readonly (string key, string label, string icon)[] Pages =
+    private static (string key, string label, string icon)[] Pages => new[]
     {
-        ("home", "Beranda", "M12,2.5 L14.2,9.8 L21.5,12 L14.2,14.2 L12,21.5 L9.8,14.2 L2.5,12 L9.8,9.8 Z"),
-        ("look", "Tampilan", "F0 M4,3 H20 A2,2 0 0 1 22,5 V17 A2,2 0 0 1 20,19 H4 A2,2 0 0 1 2,17 V5 A2,2 0 0 1 4,3 Z M6,13 H18 A1.5,1.5 0 0 1 18,16 H6 A1.5,1.5 0 0 1 6,13 Z"),
-        ("behavior", "Perilaku", "M3,5.5 H21 V7.5 H3 Z M3,11 H21 V13 H3 Z M3,16.5 H21 V18.5 H3 Z M8,3.5 A3,3 0 1 1 8,9.5 A3,3 0 1 1 8,3.5 Z M16,9 A3,3 0 1 1 16,15 A3,3 0 1 1 16,9 Z M10,14.5 A3,3 0 1 1 10,20.5 A3,3 0 1 1 10,14.5 Z"),
-        ("about", "Tentang", "F0 M12,2 A10,10 0 1 1 11.99,2 Z M11,10.5 H13 V17 H11 Z M11,6.5 H13 V8.5 H11 Z"),
+        ("home", L.T("Beranda", "Home"), "M12,2.5 L14.2,9.8 L21.5,12 L14.2,14.2 L12,21.5 L9.8,14.2 L2.5,12 L9.8,9.8 Z"),
+        ("look", L.T("Tampilan", "Appearance"), "F0 M4,3 H20 A2,2 0 0 1 22,5 V17 A2,2 0 0 1 20,19 H4 A2,2 0 0 1 2,17 V5 A2,2 0 0 1 4,3 Z M6,13 H18 A1.5,1.5 0 0 1 18,16 H6 A1.5,1.5 0 0 1 6,13 Z"),
+        ("behavior", L.T("Perilaku", "Behavior"), "M3,5.5 H21 V7.5 H3 Z M3,11 H21 V13 H3 Z M3,16.5 H21 V18.5 H3 Z M8,3.5 A3,3 0 1 1 8,9.5 A3,3 0 1 1 8,3.5 Z M16,9 A3,3 0 1 1 16,15 A3,3 0 1 1 16,9 Z M10,14.5 A3,3 0 1 1 10,20.5 A3,3 0 1 1 10,14.5 Z"),
+        ("about", L.T("Tentang", "About"), "F0 M12,2 A10,10 0 1 1 11.99,2 Z M11,10.5 H13 V17 H11 Z M11,6.5 H13 V8.5 H11 Z"),
     };
 
     public SettingsWindow() : this("home") { }
@@ -39,7 +42,9 @@ public partial class SettingsWindow : Window
     public SettingsWindow(string page)
     {
         AvaloniaXamlLoader.Load(this);
-        this.FindControl<TextBlock>("SideVersion")!.Text = "Versi " + Version;
+        this.FindControl<TextBlock>("SideVersion")!.Text = L.T("Versi ", "Version ") + Version;
+        this.FindControl<TextBlock>("SideHint")!.Text = L.T("Ctrl + Alt + Spasi membuka Start", "Ctrl + Alt + Space opens Start");
+        Title = L.T("Pengaturan Byte Bar", "Byte Bar settings");
         var nav = this.FindControl<StackPanel>("Nav")!;
         foreach (var (key, label, icon) in Pages)
         {
@@ -66,8 +71,11 @@ public partial class SettingsWindow : Window
         else _nav[page].IsChecked = true;
     }
 
+    private string _page = "home";
+
     private void ShowPage(string key)
     {
+        _page = key;
         var p = this.FindControl<StackPanel>("Page")!;
         p.Children.Clear();
         switch (key)
@@ -108,14 +116,14 @@ public partial class SettingsWindow : Window
         text.Children.Add(new TextBlock { Text = "Byte Bar", FontSize = 24, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Tone.Bone), Margin = new Thickness(0, 0, 0, 6) });
         text.Children.Add(new TextBlock
         {
-            Text = "Taskbar hitam yang tenang untuk Windows. Aplikasi, lagu yang sedang diputar, kalender, dan ikon tray ada di satu bar. Saku menyimpan file yang sedang kamu pindahkan, dan Fokus menghitung mundur waktu kerjamu.",
+            Text = L.T("Taskbar hitam yang tenang untuk Windows. Aplikasi, lagu yang sedang diputar, kalender, dan ikon tray ada di satu bar. Saku menyimpan file yang sedang kamu pindahkan, dan Fokus menghitung mundur waktu kerjamu.", "A calm black taskbar for Windows. Your apps, the song that's playing, a calendar and tray icons share one bar. The Shelf holds files while you move them, and Focus counts down your work time."),
             FontSize = 13.5, Foreground = new SolidColorBrush(Tone.Ash), TextWrapping = TextWrapping.Wrap, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left, LineHeight = 20,
         });
         var btns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 18, 0, 0) };
-        var setup = new Button { Content = "Atur tampilan" };
+        var setup = new Button { Content = L.T("Atur tampilan", "Customize") };
         setup.Classes.Add("primary");
         setup.Click += (_, _) => Go("look");
-        var tryIt = new Button { Content = "Buka Start" };
+        var tryIt = new Button { Content = L.T("Buka Start", "Open Start") };
         tryIt.Classes.Add("ghost");
         tryIt.Click += (_, _) => OnTryStart?.Invoke();
         btns.Children.Add(setup);
@@ -127,49 +135,54 @@ public partial class SettingsWindow : Window
         hero.Child = hs;
         p.Children.Add(hero);
 
-        p.Children.Add(Section("Cara memakai"));
+        p.Children.Add(Section(L.T("Cara memakai", "How to use it")));
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,*,10,*"), RowDefinitions = new RowDefinitions("Auto,10,Auto,10,Auto") };
-        AddTip(grid, 0, 0, "mouse", "Diam di atas ikon", "Lihat isi jendela yang terbuka dan pilih yang mau dibuka.");
-        AddTip(grid, 0, 2, "drag", "Seret ikon", "Atur urutan aplikasi yang disematkan sesukamu.");
-        AddTip(grid, 0, 4, "keyboard", "Ctrl + Alt + Spasi", "Buka Start lalu langsung ketik nama aplikasi atau hitungan.");
-        AddTip(grid, 2, 0, "calc", "Hitung di Start", "Ketik 12*8 atau 15% * 200, tekan Enter untuk menyalin hasilnya.");
-        AddTip(grid, 2, 2, "sliders", "Klik ikon status", "Wi-Fi, volume, kecerahan, mode gelap, dan tangkap layar.");
-        AddTip(grid, 2, 4, "pin", "Klik kanan", "Sematkan atau lepas aplikasi, tutup jendela, dan menu lainnya.");
-        AddTip(grid, 4, 0, "tray", "Seret file ke bar", "File dititipkan di Saku, lalu bisa diseret keluar ke folder atau chat.");
-        AddTip(grid, 4, 2, "timer", "Klik kanan jam", "Mulai fokus 15, 25, atau 50 menit. Bar menghitung mundur di bawah.");
-        AddTip(grid, 4, 4, "chevron-up", "Ikon tray", "Ikon aplikasi latar ada di bar. Yang jarang dipakai masuk ke panah.");
+        AddTip(grid, 0, 0, "mouse", L.T("Diam di atas ikon", "Hover an icon"), L.T("Lihat isi jendela yang terbuka dan pilih yang mau dibuka.", "See what's in each open window and pick one."));
+        AddTip(grid, 0, 2, "drag", L.T("Seret ikon", "Drag icons"), L.T("Atur urutan aplikasi yang disematkan sesukamu.", "Put your pinned apps in any order."));
+        AddTip(grid, 0, 4, "keyboard", "Ctrl + Alt + Spasi", L.T("Buka Start lalu langsung ketik nama aplikasi atau hitungan.", "Open Start and type an app name or a sum."));
+        AddTip(grid, 2, 0, "calc", L.T("Hitung di Start", "Math in Start"), L.T("Ketik 12*8 atau 15% * 200, tekan Enter untuk menyalin hasilnya.", "Type 12*8 or 15% * 200 and press Enter to copy the answer."));
+        AddTip(grid, 2, 2, "sliders", L.T("Klik ikon status", "Click the status icons"), L.T("Wi-Fi, volume, kecerahan, mode gelap, dan tangkap layar.", "Wi-Fi, volume, brightness, dark mode and screenshots."));
+        AddTip(grid, 2, 4, "pin", L.T("Klik kanan", "Right-click"), L.T("Sematkan atau lepas aplikasi, tutup jendela, dan menu lainnya.", "Pin or unpin apps, close windows and more."));
+        AddTip(grid, 4, 0, "tray", L.T("Seret file ke bar", "Drop files on the bar"), L.T("File dititipkan di Saku, lalu bisa diseret keluar ke folder atau chat.", "They wait on the Shelf until you drag them to a folder or chat."));
+        AddTip(grid, 4, 2, "timer", L.T("Klik kanan jam", "Right-click the clock"), L.T("Mulai fokus 15, 25, atau 50 menit. Bar menghitung mundur di bawah.", "Start a 15, 25 or 50 minute focus. The bar counts it down."));
+        AddTip(grid, 4, 4, "chevron-up", L.T("Ikon tray", "Tray icons"), L.T("Ikon aplikasi latar ada di bar. Yang jarang dipakai masuk ke panah.", "Background apps sit on the bar. The ones you rarely use go under the arrow."));
         p.Children.Add(grid);
 
-        p.Children.Add(Section("Mulai cepat"));
+        p.Children.Add(Section(L.T("Mulai cepat", "Quick start")));
         p.Children.Add(Card(
-            ToggleRow("Mulai bersama Windows", "Byte Bar langsung aktif setiap kali komputer menyala.",
+            LanguageRow(),
+            ToggleRow(L.T("Mulai bersama Windows", "Start with Windows"), L.T("Byte Bar langsung aktif setiap kali komputer menyala.", "Byte Bar is ready every time your PC turns on."),
                 () => StartupManager.IsEnabled, v => StartupManager.Set(v), StartupManager.Supported),
-            ToggleRow("Sembunyikan taskbar Windows", "Taskbar bawaan disembunyikan selama Byte Bar berjalan, dan kembali saat Byte Bar ditutup.",
+            ToggleRow(L.T("Sembunyikan taskbar Windows", "Hide the Windows taskbar"), L.T("Taskbar bawaan disembunyikan selama Byte Bar berjalan, dan kembali saat Byte Bar ditutup.", "The built-in taskbar hides while Byte Bar runs and comes back when you close it."),
                 () => Settings.Current.HideWindowsTaskbar, v => Settings.Current.HideWindowsTaskbar = v)));
     }
 
     private void BuildLook(StackPanel p)
     {
-        Header(p, "Tampilan", "Pilih gaya bar yang paling kamu suka. Perubahan langsung terlihat.");
-        p.Children.Add(Section("Bar"));
+        Header(p, L.T("Tampilan", "Appearance"), L.T("Pilih gaya bar yang paling kamu suka. Perubahan langsung terlihat.", "Pick the bar style you like. Changes show right away."));
+        p.Children.Add(Section(L.T("Bahasa", "Language")));
         p.Children.Add(Card(
-            ChoiceRow("Gaya", "Mengambang: pil di tengah dengan jarak dari tepi. Penuh: selebar layar.",
-                new[] { ("Mengambang", "Mengambang"), ("Penuh", "Penuh") },
+            LanguageRow()));
+
+        p.Children.Add(Section(L.T("Bar", "Bar")));
+        p.Children.Add(Card(
+            ChoiceRow(L.T("Gaya", "Style"), L.T("Mengambang: pil di tengah dengan jarak dari tepi. Penuh: selebar layar.", "Floating: a centered pill with space around it. Full: as wide as the screen."),
+                new[] { ("Mengambang", L.T("Mengambang", "Floating")), ("Penuh", L.T("Penuh", "Full")) },
                 () => Settings.Current.Style, v => Settings.Current.Style = v),
-            ChoiceRow("Letak ikon", "Berlaku untuk gaya Penuh.",
-                new[] { ("Tengah", "Tengah"), ("Kiri", "Kiri") },
+            ChoiceRow(L.T("Letak ikon", "Icon position"), L.T("Berlaku untuk gaya Penuh.", "For the Full style."),
+                new[] { ("Tengah", L.T("Tengah", "Center")), ("Kiri", L.T("Kiri", "Left")) },
                 () => Settings.Current.Align, v => Settings.Current.Align = v),
-            ChoiceRow("Ukuran", "Tinggi bar dan besar ikon aplikasi.",
-                new[] { ("Kecil", "Kecil"), ("Normal", "Normal"), ("Besar", "Besar") },
+            ChoiceRow(L.T("Ukuran", "Size"), L.T("Tinggi bar dan besar ikon aplikasi.", "Bar height and app icon size."),
+                new[] { ("Kecil", L.T("Kecil", "Small")), ("Normal", "Normal"), ("Besar", L.T("Besar", "Large")) },
                 () => Settings.Current.IconSize, v => Settings.Current.IconSize = v),
-            ToggleRow("Nama aplikasi aktif", "Aplikasi yang sedang dipakai ditandai pelat dengan namanya, dan pelat itu meluncur saat kamu pindah aplikasi.",
+            ToggleRow(L.T("Nama aplikasi aktif", "Active app name"), L.T("Aplikasi yang sedang dipakai ditandai pelat dengan namanya, dan pelat itu meluncur saat kamu pindah aplikasi.", "The app you're using gets a plate with its name, and the plate slides when you switch apps."),
                 () => Settings.Current.ActiveLabel, v => Settings.Current.ActiveLabel = v),
-            ToggleRow("Efek kaca", "Latar bar gaya Penuh jadi bening dan sedikit buram.",
+            ToggleRow(L.T("Efek kaca", "Glass effect"), L.T("Latar bar gaya Penuh jadi bening dan sedikit buram.", "The Full bar turns clear and slightly blurred."),
                 () => Settings.Current.Glass, v => Settings.Current.Glass = v)));
 
         BuildTrayList(p);
 
-        p.Children.Add(Section("Warna aksen"));
+        p.Children.Add(Section(L.T("Warna aksen", "Accent color")));
         var sw = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         foreach (var (name, hex) in Tone.Accents)
         {
@@ -183,31 +196,31 @@ public partial class SettingsWindow : Window
                 // Pilihan "Ikuti Windows" diberi lubang hitam di tengah supaya beda dari warna biasa.
                 Child = win ? new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), Background = Brushes.Black, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } : null,
             };
-            ToolTip.SetTip(dot, name);
+            ToolTip.SetTip(dot, Tone.AccentLabel(name));
             var n = name;
             dot.PointerReleased += (_, _) => { Settings.Current.Accent = n; Save(); ShowPage("look"); };
             sw.Children.Add(dot);
         }
-        p.Children.Add(Card(Row("Warna", "Dipakai hemat, untuk ubin dan tombol yang menyala. Pilihan pertama mengikuti warna aksen Windows.", sw)));
+        p.Children.Add(Card(Row(L.T("Warna", "Color"), L.T("Dipakai hemat, untuk ubin dan tombol yang menyala. Pilihan pertama mengikuti warna aksen Windows.", "Used sparingly, for tiles and buttons that are on. The first one follows your Windows accent color."), sw)));
 
-        p.Children.Add(Section("Jam"));
+        p.Children.Add(Section(L.T("Jam", "Clock")));
         p.Children.Add(Card(
-            ToggleRow("Tampilkan tanggal", "Hari dan tanggal di bawah jam.", () => Settings.Current.ShowDate, v => Settings.Current.ShowDate = v),
-            ToggleRow("Tampilkan detik", "Jam di bar ikut menunjukkan detik.", () => Settings.Current.ShowSeconds, v => Settings.Current.ShowSeconds = v)));
+            ToggleRow(L.T("Tampilkan tanggal", "Show date"), L.T("Hari dan tanggal di bawah jam.", "Day and date under the time."), () => Settings.Current.ShowDate, v => Settings.Current.ShowDate = v),
+            ToggleRow(L.T("Tampilkan detik", "Show seconds"), L.T("Jam di bar ikut menunjukkan detik.", "The clock on the bar shows seconds too."), () => Settings.Current.ShowSeconds, v => Settings.Current.ShowSeconds = v)));
     }
 
     private void BuildTrayList(StackPanel p)
     {
         var src = Source;
         if (src == null || !src.TrayAvailable || !Settings.Current.TrayIcons) return;
-        p.Children.Add(Section("Ikon tray"));
+        p.Children.Add(Section(L.T("Ikon tray", "Tray icons")));
         var icons = new List<TrayIcon>();
         var seen = new HashSet<string>();
         foreach (var t in src.Tray)
             if (seen.Add(t.ExeName)) icons.Add(t);
         if (icons.Count == 0)
         {
-            p.Children.Add(Card(Row("Belum ada ikon", "Ikon dari aplikasi seperti Discord atau OneDrive muncul di sini setelah aplikasinya berjalan.", new Border())));
+            p.Children.Add(Card(Row(L.T("Belum ada ikon", "No icons yet"), L.T("Ikon dari aplikasi seperti Discord atau OneDrive muncul di sini setelah aplikasinya berjalan.", "Icons from apps like Discord or OneDrive show up here once they're running."), new Border())));
             return;
         }
         var rows = new List<Control>();
@@ -216,7 +229,7 @@ public partial class SettingsWindow : Window
             var key = t.ExeName;
             var img = new Image { Width = 20, Height = 20, Source = t.Icon, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
             RenderOptions.SetBitmapInterpolationMode(img, Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality);
-            var ts = new ToggleSwitch { IsChecked = BarView.ShownOnBar(src, t), OnContent = "Di bar", OffContent = "Tersembunyi" };
+            var ts = new ToggleSwitch { IsChecked = BarView.ShownOnBar(src, t), OnContent = L.T("Di bar", "On bar"), OffContent = L.T("Tersembunyi", "Hidden") };
             ts.IsCheckedChanged += (_, _) =>
             {
                 Settings.Current.TrayShow[key] = ts.IsChecked == true;
@@ -231,46 +244,56 @@ public partial class SettingsWindow : Window
             rows.Add(g);
         }
         p.Children.Add(Card(rows.ToArray()));
-        p.Children.Add(new TextBlock { Text = "Ikon yang tersembunyi tetap bisa dibuka dari tombol panah di samping jam.", Classes = { "muted" }, Margin = new Thickness(4, 8, 0, 0), TextWrapping = TextWrapping.Wrap });
+        p.Children.Add(new TextBlock { Text = L.T("Ikon yang tersembunyi tetap bisa dibuka dari tombol panah di samping jam.", "Hidden icons are still under the arrow next to the clock."), Classes = { "muted" }, Margin = new Thickness(4, 8, 0, 0), TextWrapping = TextWrapping.Wrap });
     }
 
     private void BuildBehavior(StackPanel p)
     {
-        Header(p, "Perilaku", "Cara Byte Bar bekerja bersama Windows.");
-        p.Children.Add(Section("Bar"));
+        Header(p, L.T("Perilaku", "Behavior"), L.T("Cara Byte Bar bekerja bersama Windows.", "How Byte Bar works with Windows."));
+        p.Children.Add(Section(L.T("Bar", "Bar")));
         p.Children.Add(Card(
-            ToggleRow("Sembunyi otomatis", "Bar turun saat tidak dipakai. Arahkan kursor ke tepi bawah layar untuk memunculkannya.",
+            ToggleRow(L.T("Sembunyi otomatis", "Auto-hide"), L.T("Bar turun saat tidak dipakai. Arahkan kursor ke tepi bawah layar untuk memunculkannya.", "The bar slides away when not in use. Move the pointer to the bottom edge to bring it back."),
                 () => Settings.Current.AutoHide, v => Settings.Current.AutoHide = v),
-            ToggleRow("Tampil di semua monitor", "Setiap layar mendapat bar sendiri.",
+            ToggleRow(L.T("Tampil di semua monitor", "Show on all monitors"), L.T("Setiap layar mendapat bar sendiri.", "Every screen gets its own bar."),
                 () => Settings.Current.AllMonitors, v => Settings.Current.AllMonitors = v),
-            ToggleRow("Hanya jendela di layar ini", "Bar di tiap layar hanya menampilkan jendela yang ada di layar itu.",
+            ToggleRow(L.T("Hanya jendela di layar ini", "Only windows on this screen"), L.T("Bar di tiap layar hanya menampilkan jendela yang ada di layar itu.", "Each bar shows only the windows on its own screen."),
                 () => Settings.Current.OnlyThisMonitor, v => Settings.Current.OnlyThisMonitor = v),
-            ToggleRow("Sembunyikan taskbar Windows", "Taskbar bawaan kembali otomatis saat Byte Bar ditutup.",
+            ToggleRow(L.T("Sembunyikan taskbar Windows", "Hide the Windows taskbar"), L.T("Taskbar bawaan kembali otomatis saat Byte Bar ditutup.", "The built-in taskbar comes back when Byte Bar closes."),
                 () => Settings.Current.HideWindowsTaskbar, v => Settings.Current.HideWindowsTaskbar = v),
-            ToggleRow("Ikon tray aplikasi lain", "Ikon Discord, OneDrive, antivirus, dan lainnya tampil langsung di Byte Bar, dekat jam.",
+            ToggleRow(L.T("Ikon tray aplikasi lain", "Other apps' tray icons"), L.T("Ikon Discord, OneDrive, antivirus, dan lainnya tampil langsung di Byte Bar, dekat jam.", "Discord, OneDrive, antivirus and other icons show right on Byte Bar, next to the clock."),
                 () => Settings.Current.TrayIcons, v => Settings.Current.TrayIcons = v),
-            ToggleRow("Panah taskbar Windows", "Kalau ikon tray dimatikan, tombol panah di samping jam memunculkan taskbar Windows sebentar.",
+            ToggleRow(L.T("Panah taskbar Windows", "Windows taskbar arrow"), L.T("Kalau ikon tray dimatikan, tombol panah di samping jam memunculkan taskbar Windows sebentar.", "With tray icons off, the arrow next to the clock shows the Windows taskbar briefly."),
                 () => Settings.Current.TrayButton, v => Settings.Current.TrayButton = v)));
 
-        p.Children.Add(Section("Aplikasi"));
+        p.Children.Add(Section(L.T("Aplikasi", "Apps")));
         p.Children.Add(Card(
-            ToggleRow("Lagu di bar", "Lagu yang sedang diputar tampil di bar. Arahkan kursor ke situ untuk jeda atau ganti lagu.",
+            ToggleRow(L.T("Lagu di bar", "Music on the bar"), L.T("Lagu yang sedang diputar tampil di bar. Arahkan kursor ke situ untuk jeda atau ganti lagu.", "The song that's playing shows on the bar. Hover it to pause or skip."),
                 () => Settings.Current.MediaPill, v => Settings.Current.MediaPill = v),
-            ToggleRow("Saku", "Seret file ke bagian kosong bar untuk menitipkannya. Ambil lagi dengan menyeretnya keluar dari Saku.",
+            ToggleRow(L.T("Saku", "Shelf"), L.T("Seret file ke bagian kosong bar untuk menitipkannya. Ambil lagi dengan menyeretnya keluar dari Saku.", "Drop files on an empty part of the bar to keep them. Drag them out of the Shelf when you need them."),
                 () => Settings.Current.ShelfOn, v => Settings.Current.ShelfOn = v),
-            ToggleRow("Pratinjau langsung", "Saat kursor diam di atas ikon, isi jendela ikut tampil.",
+            ToggleRow(L.T("Pratinjau langsung", "Live previews"), L.T("Saat kursor diam di atas ikon, isi jendela ikut tampil.", "Hovering an icon shows what's in its windows."),
                 () => Settings.Current.LivePreview, v => Settings.Current.LivePreview = v),
-            ToggleRow("Ubah volume dengan roda mouse", "Putar roda mouse di atas ikon status.",
+            ToggleRow(L.T("Ubah volume dengan roda mouse", "Scroll to change volume"), L.T("Putar roda mouse di atas ikon status.", "Scroll over the status icons."),
                 () => Settings.Current.WheelVolume, v => Settings.Current.WheelVolume = v)));
 
-        p.Children.Add(Section("Gerak dan sistem"));
+        p.Children.Add(Section(L.T("Gerak dan sistem", "Motion and system")));
         p.Children.Add(Card(
-            ChoiceRow("Gaya gerak", "Seberapa cepat ikon dan panel bergerak.",
-                new[] { ("Lembut", "Lembut"), ("Normal", "Normal"), ("Cepat", "Cepat") },
+            ChoiceRow(L.T("Gaya gerak", "Motion"), L.T("Seberapa cepat ikon dan panel bergerak.", "How fast icons and panels move."),
+                new[] { ("Lembut", L.T("Lembut", "Gentle")), ("Normal", "Normal"), ("Cepat", L.T("Cepat", "Quick")) },
                 () => Settings.Current.Motion, v => Settings.Current.Motion = v),
-            ToggleRow("Mulai bersama Windows", "Byte Bar langsung aktif setiap kali komputer menyala.",
+            ToggleRow(L.T("Mulai bersama Windows", "Start with Windows"), L.T("Byte Bar langsung aktif setiap kali komputer menyala.", "Byte Bar is ready every time your PC turns on."),
                 () => StartupManager.IsEnabled, v => StartupManager.Set(v), StartupManager.Supported)));
     }
+
+    private Control LanguageRow() =>
+        ChoiceRow(L.T("Bahasa tampilan", "Display language"), L.T("Otomatis mengikuti bahasa Windows. Byte Bar dibuka ulang sebentar saat bahasa diganti.", "Automatic follows your Windows language. Byte Bar restarts for a moment when you switch."),
+            new[] { (L.Auto, L.T("Otomatis", "Automatic")), (L.Id, "Indonesia"), (L.En, "English") },
+            () => Settings.Current.Language, v =>
+            {
+                bool was = L.English;
+                Settings.Current.Language = v;
+                if (L.English != was) Avalonia.Threading.Dispatcher.UIThread.Post(() => Restart?.Invoke(_page), Avalonia.Threading.DispatcherPriority.Background);
+            });
 
     private bool _resetArmed;
 
@@ -280,41 +303,41 @@ public partial class SettingsWindow : Window
         top.Children.Add(new Image { Source = new Avalonia.Media.Imaging.Bitmap(Avalonia.Platform.AssetLoader.Open(new Uri("avares://ByteBar/Assets/icon.png"))), Width = 64, Height = 64 });
         var t = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 3 };
         t.Children.Add(new TextBlock { Text = "Byte Bar", FontSize = 26, FontWeight = FontWeight.Bold });
-        t.Children.Add(new TextBlock { Text = "Versi " + Version + " untuk Windows 10 dan 11", Classes = { "muted" }, FontSize = 13 });
+        t.Children.Add(new TextBlock { Text = L.T("Versi " + Version + " untuk Windows 10 dan 11", "Version " + Version + " for Windows 10 and 11"), Classes = { "muted" }, FontSize = 13 });
         top.Children.Add(t);
         p.Children.Add(top);
 
-        p.Children.Add(Section("Pintasan"));
+        p.Children.Add(Section(L.T("Pintasan", "Shortcuts")));
         p.Children.Add(Card(
-            Row("Buka Start", "Bisa dipakai dari aplikasi apa pun.", Key("Ctrl + Alt + Spasi")),
-            Row("Buka jendela baru", "Klik tengah, atau tahan Shift lalu klik ikon aplikasi.", Key("Shift + klik")),
-            Row("Buka file di aplikasi", "Seret file ke ikon aplikasi lalu lepas. Tahan sebentar untuk memunculkan jendelanya.", Key("Seret")),
-            Row("Sematkan aplikasi", "Seret file .exe atau pintasan ke bagian kosong bar.", Key("Seret")),
-            Row("Titip file di Saku", "Seret file lain ke bagian kosong bar atau ke ikon Saku.", Key("Seret")),
-            Row("Jeda atau ganti lagu", "Arahkan kursor ke lagu di bar, lalu klik tombol putar, sebelumnya, atau berikutnya.", Key("Arahkan kursor")),
-            Row("Mulai fokus", "Klik kanan jam, atau buka kalender lalu pilih lama fokus.", Key("Klik kanan jam")),
-            Row("Ubah volume", "Putar roda mouse di atas ikon status.", Key("Roda mouse")),
-            Row("Pilih hasil pencarian", "Di Start, pindah dengan panah lalu tekan Enter.", Key("↑ ↓ Enter"))));
+            Row(L.T("Buka Start", "Open Start"), L.T("Bisa dipakai dari aplikasi apa pun.", "Works from any app."), Key(L.T("Ctrl + Alt + Spasi", "Ctrl + Alt + Space"))),
+            Row(L.T("Buka jendela baru", "Open a new window"), L.T("Klik tengah, atau tahan Shift lalu klik ikon aplikasi.", "Middle-click, or hold Shift and click an app icon."), Key(L.T("Shift + klik", "Shift + click"))),
+            Row(L.T("Buka file di aplikasi", "Open a file in an app"), L.T("Seret file ke ikon aplikasi lalu lepas. Tahan sebentar untuk memunculkan jendelanya.", "Drop a file on an app icon. Hold it there a moment to bring up its window."), Key(L.T("Seret", "Drag"))),
+            Row(L.T("Sematkan aplikasi", "Pin an app"), L.T("Seret file .exe atau pintasan ke bagian kosong bar.", "Drop an .exe or shortcut on an empty part of the bar."), Key(L.T("Seret", "Drag"))),
+            Row(L.T("Titip file di Saku", "Keep a file on the Shelf"), L.T("Seret file lain ke bagian kosong bar atau ke ikon Saku.", "Drop any other file on an empty part of the bar or on the Shelf icon."), Key(L.T("Seret", "Drag"))),
+            Row(L.T("Jeda atau ganti lagu", "Pause or skip a song"), L.T("Arahkan kursor ke lagu di bar, lalu klik tombol putar, sebelumnya, atau berikutnya.", "Hover the song on the bar, then click play, previous or next."), Key(L.T("Arahkan kursor", "Hover"))),
+            Row(L.T("Mulai fokus", "Start a focus session"), L.T("Klik kanan jam, atau buka kalender lalu pilih lama fokus.", "Right-click the clock, or open the calendar and pick a length."), Key(L.T("Klik kanan jam", "Right-click the clock"))),
+            Row(L.T("Ubah volume", "Change volume"), L.T("Putar roda mouse di atas ikon status.", "Scroll over the status icons."), Key(L.T("Roda mouse", "Scroll wheel"))),
+            Row(L.T("Pilih hasil pencarian", "Pick a search result"), L.T("Di Start, pindah dengan panah lalu tekan Enter.", "In Start, move with the arrow keys and press Enter."), Key("↑ ↓ Enter"))));
 
-        p.Children.Add(Section("Taskbar Windows"));
+        p.Children.Add(Section(L.T("Taskbar Windows", "Windows taskbar")));
         p.Children.Add(Card(
-            Row("Kalau taskbar Windows tidak muncul lagi", "Jalankan Byte Bar sekali lalu keluar lewat klik kanan > Keluar. Atau buka Pengaturan Windows > Personalisasi > Taskbar dan matikan sembunyi otomatis.",
-                Ghost("Buka", () => Launch("ms-settings:taskbar")))));
+            Row(L.T("Kalau taskbar Windows tidak muncul lagi", "If the Windows taskbar doesn't come back"), L.T("Jalankan Byte Bar sekali lalu keluar lewat klik kanan > Keluar. Atau buka Pengaturan Windows > Personalisasi > Taskbar dan matikan sembunyi otomatis.", "Run Byte Bar once and quit with right-click > Quit. Or open Windows Settings > Personalization > Taskbar and turn off auto-hide."),
+                Ghost(L.T("Buka", "Open"), () => Launch("ms-settings:taskbar")))));
 
-        p.Children.Add(Section("Data"));
-        var reset = new Button { Content = "Kembalikan" };
+        p.Children.Add(Section(L.T("Data", "Data")));
+        var reset = new Button { Content = L.T("Kembalikan", "Reset") };
         reset.Classes.Add("ghost");
         reset.Click += (_, _) =>
         {
-            if (!_resetArmed) { _resetArmed = true; reset.Content = "Klik lagi untuk yakin"; return; }
+            if (!_resetArmed) { _resetArmed = true; reset.Content = L.T("Klik lagi untuk yakin", "Click again to confirm"); return; }
             _resetArmed = false;
             Settings.Reset();
             Settings.Save();
-            reset.Content = "Sudah dikembalikan";
+            reset.Content = L.T("Sudah dikembalikan", "Reset done");
         };
         p.Children.Add(Card(
-            Row("Pengaturan dan catatan", "Tersimpan di folder ByteBar di AppData milikmu.", Ghost("Buka folder", OpenDataFolder)),
-            Row("Kembalikan pengaturan awal", "Semua pilihan kembali seperti semula. Aplikasi yang disematkan tetap ada.", reset)));
+            Row(L.T("Pengaturan dan catatan", "Settings and logs"), L.T("Tersimpan di folder ByteBar di AppData milikmu.", "Saved in the ByteBar folder in your AppData."), Ghost(L.T("Buka folder", "Open folder"), OpenDataFolder)),
+            Row(L.T("Kembalikan pengaturan awal", "Reset settings"), L.T("Semua pilihan kembali seperti semula. Aplikasi yang disematkan tetap ada.", "Every option goes back to the default. Your pinned apps stay."), reset)));
     }
 
     // ================= Bagian kecil =================

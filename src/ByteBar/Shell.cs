@@ -246,7 +246,7 @@ public sealed class Shell
             if (!Settings.Current.WheelVolume) return;
             Src.ChangeVolume(d > 0 ? 0.02 : -0.02);
             var st = Src.Status;
-            ShowTip(v.Status, bw, st.Muted ? "Volume dibisukan" : $"Volume {(int)Math.Round(Src.Status.Volume * 100)}%", true);
+            ShowTip(v.Status, bw, st.Muted ? L.T("Volume dibisukan", "Muted") : $"Volume {(int)Math.Round(Src.Status.Volume * 100)}%", true);
         };
         v.BackgroundMenu += () => ShowBarMenu(bw, null);
         bw.PointerEntered += (_, _) => _leftAt.Remove(bw);
@@ -422,7 +422,7 @@ public sealed class Shell
         _preview?.DetachThumbs();
         var shown = new AppGroup { Key = g.Key, Name = g.Name, IconSource = g.IconSource, Pin = g.Pin };
         shown.Windows.AddRange(wins);
-        _preview = new PreviewView(Src, shown, Settings.Current.LivePreview && OperatingSystem.IsWindows(), Src.Foreground)
+        _preview = new PreviewView(Src, shown, Settings.Current.LivePreview && (OperatingSystem.IsWindows() || Src is Services.DemoSource), Src.Foreground)
         {
             Close = () => _previewWin.Dismiss(),
             Picked = w => Src.Activate(w.Handle),
@@ -500,7 +500,7 @@ public sealed class Shell
 #endif
         var bw = PrimaryBar;
         if (bw == null) return;
-        _tipWin.Body = new TipView($"Fokus {minutes} menit selesai. Saatnya istirahat sebentar.");
+        _tipWin.Body = new TipView(L.T($"Fokus {minutes} menit selesai. Saatnya istirahat sebentar.", $"{minutes}-minute focus done. Time for a short break."));
         _tipWin.Owner2 = bw.View.Clock;
         _tipWin.ShowAbove(Anchor(bw, bw.View.Clock), 8);
         _tipHide.Stop();
@@ -524,13 +524,13 @@ public sealed class Shell
         var g = btn.Group;
         var items = new List<MenuView.Item>
         {
-            new("open", g.Windows.Count > 0 ? "Buka jendela baru" : "Buka " + g.Name, () => { Model.Launch(g); btn.Launched(); }),
+            new("open", g.Windows.Count > 0 ? L.T("Buka jendela baru", "New window") : L.T("Buka ", "Open ") + g.Name, () => { Model.Launch(g); btn.Launched(); }),
             g.IsPinned
-                ? new("unpin", "Lepas dari bar", () => Model.Unpin(g))
-                : new("pin", "Sematkan ke bar", () => Model.Pin(g)),
+                ? new("unpin", L.T("Lepas dari bar", "Unpin from bar"), () => Model.Unpin(g))
+                : new("pin", L.T("Sematkan ke bar", "Pin to bar"), () => Model.Pin(g)),
         };
-        if (g.Windows.Count == 1) { items.Add(MenuView.Sep); items.Add(new("close", "Tutup jendela", () => Src.CloseWindow(g.Windows[0].Handle), true)); }
-        else if (g.Windows.Count > 1) { items.Add(MenuView.Sep); items.Add(new("close", $"Tutup semua jendela ({g.Windows.Count})", () => Model.CloseAll(g), true)); }
+        if (g.Windows.Count == 1) { items.Add(MenuView.Sep); items.Add(new("close", L.T("Tutup jendela", "Close window"), () => Src.CloseWindow(g.Windows[0].Handle), true)); }
+        else if (g.Windows.Count > 1) { items.Add(MenuView.Sep); items.Add(new("close", L.T($"Tutup semua jendela ({g.Windows.Count})", $"Close all windows ({g.Windows.Count})"), () => Model.CloseAll(g), true)); }
         ShowMenu(bw, btn, g.Name, items);
     }
 
@@ -539,19 +539,19 @@ public sealed class Shell
         var anchor = (Control?)from ?? bw.View.Start;
         if (from == bw.View.Shelf)
         {
-            ShowMenu(bw, anchor, "Saku", new List<MenuView.Item>
+            ShowMenu(bw, anchor, L.T("Saku", "Shelf"), new List<MenuView.Item>
             {
-                new("tray", "Buka Saku", () => Toggle(_shelfWin, bw, bw.View.Shelf, () => _shelfView.Refresh())),
-                new("close", "Kosongkan Saku", ShelfStore.Clear, true),
+                new("tray", L.T("Buka Saku", "Open Shelf"), () => Toggle(_shelfWin, bw, bw.View.Shelf, () => _shelfView.Refresh())),
+                new("close", L.T("Kosongkan Saku", "Clear Shelf"), ShelfStore.Clear, true),
             });
             return;
         }
         if (from == bw.View.NowPlaying)
         {
-            ShowMenu(bw, anchor, "Sedang diputar", new List<MenuView.Item>
+            ShowMenu(bw, anchor, L.T("Sedang diputar", "Now playing"), new List<MenuView.Item>
             {
-                new("sliders", "Buka Pusat cepat", () => Toggle(_quickWin, bw, bw.View.NowPlaying, () => Quick.Refresh())),
-                new("close", "Jangan tampilkan lagu di bar", () => { Settings.Current.MediaPill = false; Settings.Save(); }),
+                new("sliders", L.T("Buka Pusat cepat", "Open Quick settings"), () => Toggle(_quickWin, bw, bw.View.NowPlaying, () => Quick.Refresh())),
+                new("close", L.T("Jangan tampilkan lagu di bar", "Hide music on the bar"), () => { Settings.Current.MediaPill = false; Settings.Save(); }),
             });
             return;
         }
@@ -561,23 +561,23 @@ public sealed class Shell
             var f = new List<MenuView.Item>();
             if (FocusTimer.Running)
             {
-                f.Add(new("plus", "Tambah 5 menit", () => FocusTimer.Extend(5)));
-                f.Add(new("close", "Hentikan fokus", FocusTimer.Stop, true));
+                f.Add(new("plus", L.T("Tambah 5 menit", "Add 5 minutes"), () => FocusTimer.Extend(5)));
+                f.Add(new("close", L.T("Hentikan fokus", "Stop focus"), FocusTimer.Stop, true));
             }
-            else foreach (var m in FocusTimer.Choices) { int mm = m; f.Add(new("timer", $"Fokus {m} menit", () => FocusTimer.Start(mm))); }
+            else foreach (var m in FocusTimer.Choices) { int mm = m; f.Add(new("timer", L.T($"Fokus {m} menit", $"Focus for {m} minutes"), () => FocusTimer.Start(mm))); }
             f.Add(MenuView.Sep);
-            f.Add(new("calendar", "Pengaturan tanggal dan waktu", () => Src.OpenUri("ms-settings:dateandtime")));
-            ShowMenu(bw, anchor, FocusTimer.Running ? "Fokus " + FocusTimer.LeftText + " lagi" : "Jam", f);
+            f.Add(new("calendar", L.T("Pengaturan tanggal dan waktu", "Date and time settings"), () => Src.OpenUri("ms-settings:dateandtime")));
+            ShowMenu(bw, anchor, FocusTimer.Running ? L.T("Fokus " + FocusTimer.LeftText + " lagi", "Focus, " + FocusTimer.LeftText + " left") : L.T("Jam", "Clock"), f);
             return;
         }
         var items = new List<MenuView.Item>
         {
-            new("gear", "Pengaturan Byte Bar", () => OpenSettings?.Invoke()),
-            new("window", "Pengelola Tugas", () => Src.Launch("taskmgr.exe")),
-            new("sliders", "Pengaturan taskbar Windows", () => Src.OpenUri("ms-settings:taskbar")),
-            new("chevron-up", "Tampilkan taskbar Windows sebentar", () => Src.PeekWindowsTaskbar()),
+            new("gear", L.T("Pengaturan Byte Bar", "Byte Bar settings"), () => OpenSettings?.Invoke()),
+            new("window", L.T("Pengelola Tugas", "Task Manager"), () => Src.Launch("taskmgr.exe")),
+            new("sliders", L.T("Pengaturan taskbar Windows", "Windows taskbar settings"), () => Src.OpenUri("ms-settings:taskbar")),
+            new("chevron-up", L.T("Tampilkan taskbar Windows sebentar", "Show Windows taskbar briefly"), () => Src.PeekWindowsTaskbar()),
             MenuView.Sep,
-            new("close", "Keluar dari Byte Bar", () => Quit?.Invoke(), true),
+            new("close", L.T("Keluar dari Byte Bar", "Quit Byte Bar"), () => Quit?.Invoke(), true),
         };
         ShowMenu(bw, anchor, "Byte Bar", items);
     }

@@ -35,6 +35,18 @@ public static class Tone
         (FollowWindows, ""), ("Biru", "#5AB2FF"), ("Hijau", "#7DDC9A"), ("Kuning", "#F5C84B"), ("Koral", "#FF8A73"), ("Ungu", "#B79CFF"),
     };
 
+    /// <summary>Nama warna untuk ditampilkan, dalam bahasa yang dipilih.</summary>
+    public static string AccentLabel(string name) => name switch
+    {
+        FollowWindows => L.T(FollowWindows, "Match Windows"),
+        "Biru" => L.T("Biru", "Blue"),
+        "Hijau" => L.T("Hijau", "Green"),
+        "Kuning" => L.T("Kuning", "Yellow"),
+        "Koral" => L.T("Koral", "Coral"),
+        "Ungu" => L.T("Ungu", "Purple"),
+        _ => name,
+    };
+
     private static Color? _win;
     /// <summary>Warna aksen Windows, dibuat sedikit lebih terang supaya terbaca di atas hitam.</summary>
     public static Color WindowsAccent

@@ -130,7 +130,7 @@
             <TextBlock x:Name="SideVersion" Text="Versi 1.1" Classes="muted" FontSize="11.5" />
           </StackPanel>
         </StackPanel>
-        <TextBlock DockPanel.Dock="Bottom" Classes="muted" FontSize="11.5" Margin="6,0,0,0"
+        <TextBlock x:Name="SideHint" DockPanel.Dock="Bottom" Classes="muted" FontSize="11.5" Margin="6,0,0,0"
                    Text="Ctrl + Alt + Spasi membuka Start" />
         <StackPanel x:Name="Nav" Spacing="3" />
       </DockPanel>

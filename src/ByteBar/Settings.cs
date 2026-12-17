@@ -30,6 +30,8 @@ public sealed class Settings
     public string Accent { get; set; } = Tone.FollowWindows;
     /// <summary>Gaya gerak: "Lembut", "Normal" atau "Cepat".</summary>
     public string Motion { get; set; } = "Lembut";
+    /// <summary>Bahasa tampilan: "Otomatis" (ikut Windows), "Indonesia" atau "English".</summary>
+    public string Language { get; set; } = L.Auto;
     public bool AutoHide { get; set; }
     public bool AllMonitors { get; set; } = true;
     public bool OnlyThisMonitor { get; set; }

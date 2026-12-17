@@ -32,9 +32,9 @@ public sealed class CalendarView : StackPanel
 
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto") };
         head.Children.Add(_month);
-        var today = Ui.FlatText("calendar", "Hari ini", () => { _shown = Now; Build(); });
-        var prev = Ui.Flat("chevron-left", "Bulan sebelumnya", () => { _shown = _shown.AddMonths(-1); Build(); }, 16);
-        var next = Ui.Flat("chevron-right", "Bulan berikutnya", () => { _shown = _shown.AddMonths(1); Build(); }, 16);
+        var today = Ui.FlatText("calendar", L.T("Hari ini", "Today"), () => { _shown = Now; Build(); });
+        var prev = Ui.Flat("chevron-left", L.T("Bulan sebelumnya", "Previous month"), () => { _shown = _shown.AddMonths(-1); Build(); }, 16);
+        var next = Ui.Flat("chevron-right", L.T("Bulan berikutnya", "Next month"), () => { _shown = _shown.AddMonths(1); Build(); }, 16);
         Grid.SetColumn(today, 1); Grid.SetColumn(prev, 2); Grid.SetColumn(next, 3);
         head.Children.Add(today); head.Children.Add(prev); head.Children.Add(next);
         Children.Add(head);
@@ -87,20 +87,20 @@ public sealed class CalendarView : StackPanel
         {
             _focusLeft = Ui.Text("", 15, FontWeight.SemiBold, Tone.Accent);
             title.Children.Add(_focusLeft);
-            title.Children.Add(Ui.Text("Fokus berjalan. Aplikasi yang minta perhatian ditandai nanti.", 11.5, null, Tone.Muted));
-            chips.Children.Add(Chip("+5 menit", () => Services.FocusTimer.Extend(5)));
-            chips.Children.Add(Chip("Berhenti", Services.FocusTimer.Stop));
+            title.Children.Add(Ui.Text(L.T("Fokus berjalan. Aplikasi yang minta perhatian ditandai nanti.", "Focus is on. Apps asking for attention will wait."), 11.5, null, Tone.Muted));
+            chips.Children.Add(Chip(L.T("+5 menit", "+5 min"), () => Services.FocusTimer.Extend(5)));
+            chips.Children.Add(Chip(L.T("Berhenti", "Stop"), Services.FocusTimer.Stop));
         }
         else
         {
-            title.Children.Add(Ui.Text("Fokus", 15, FontWeight.SemiBold));
-            title.Children.Add(Ui.Text("Bar menghitung mundur dan menahan gangguan.", 11.5, null, Tone.Muted));
+            title.Children.Add(Ui.Text(L.T("Fokus", "Focus"), 15, FontWeight.SemiBold));
+            title.Children.Add(Ui.Text(L.T("Bar menghitung mundur dan menahan gangguan.", "The bar counts down and holds back distractions."), 11.5, null, Tone.Muted));
             foreach (var m in Services.FocusTimer.Choices)
             {
                 int mm = m;
                 chips.Children.Add(Chip(m.ToString(), () => Services.FocusTimer.Start(mm), m == 25));
             }
-            var unit = Ui.Text("menit", 11.5, null, Tone.Muted);
+            var unit = Ui.Text(L.T("menit", "min"), 11.5, null, Tone.Muted);
             unit.VerticalAlignment = VerticalAlignment.Center;
             unit.Margin = new Thickness(2, 0, 0, 0);
             chips.Children.Add(unit);
@@ -128,7 +128,7 @@ public sealed class CalendarView : StackPanel
     {
         if (_focusLeft == null) return;
         if (!Services.FocusTimer.Running) { BuildFocus(); return; }
-        _focusLeft.Text = Services.FocusTimer.LeftText + " lagi";
+        _focusLeft.Text = Services.FocusTimer.LeftText + L.T(" lagi", " left");
         if (_focusFill != null) _focusFill.Width = Math.Max(4, (Width - 36) * Services.FocusTimer.Progress);
     }
 
@@ -191,6 +191,6 @@ public sealed class CalendarView : StackPanel
         }
         int week = ISOWeek.GetWeekOfYear(n);
         var ny = new DateTime(n.Year + 1, 1, 1);
-        _note.Text = $"Minggu ke-{week}. {(ny - n).Days} hari lagi menuju {ny.Year}.";
+        _note.Text = L.T($"Minggu ke-{week}. {(ny - n).Days} hari lagi menuju {ny.Year}.", $"Week {week}. {(ny - n).Days} days until {ny.Year}.");
     }
 }

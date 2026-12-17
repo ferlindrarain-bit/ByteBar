@@ -18,6 +18,12 @@ internal static class Program
 #endif
         // Hanya boleh satu Byte Bar yang berjalan.
         _mutex = new Mutex(true, "ByteBar.SingleInstance.4c1e", out bool isNew);
+        if (!isNew && Array.IndexOf(args, "--restart") >= 0)
+        {
+            // Dibuka ulang dari Pengaturan (misalnya ganti bahasa): tunggu Byte Bar yang lama selesai menutup.
+            try { isNew = _mutex.WaitOne(TimeSpan.FromSeconds(15)); }
+            catch (AbandonedMutexException) { isNew = true; }
+        }
         if (!isNew) return 0;
 
         Services.CrashLog.Install();

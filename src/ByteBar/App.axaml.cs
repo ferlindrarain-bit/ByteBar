@@ -49,7 +49,14 @@ public partial class App : Application
             Hotkey.Start(() => Dispatcher.UIThread.Post(() => Shell?.ToggleLauncher()));
             desk.Exit += (_, _) => Cleanup();
 
-            if (!Settings.Current.FirstRunDone)
+            var a = desk.Args ?? Array.Empty<string>();
+            int ri = Array.IndexOf(a, "--restart");
+            if (ri >= 0)
+            {
+                var page = ri + 1 < a.Length ? a[ri + 1] : "home";
+                Dispatcher.UIThread.Post(() => OpenSettings(page), DispatcherPriority.Background);
+            }
+            else if (!Settings.Current.FirstRunDone)
             {
                 Settings.Current.FirstRunDone = true;
                 Settings.Save();
@@ -80,7 +87,7 @@ public partial class App : Application
     {
         if (_settings == null)
         {
-            _settings = new SettingsWindow(page) { OnTryStart = () => Shell?.ToggleLauncher(Shell.PrimaryBar) };
+            _settings = new SettingsWindow(page) { OnTryStart = () => Shell?.ToggleLauncher(Shell.PrimaryBar), Restart = Restart };
             _settings.Closed += (_, _) => _settings = null;
             _settings.Show();
         }
@@ -106,6 +113,22 @@ public partial class App : Application
         B("ToggleSwitchFillOn", a); B("ToggleSwitchFillOnPointerOver", hover); B("ToggleSwitchFillOnPressed", dark);
         B("SliderTrackValueFill", a); B("SliderTrackValueFillPointerOver", hover); B("SliderTrackValueFillPressed", dark);
         B("SliderThumbBackground", light); B("SliderThumbBackgroundPointerOver", Tone.Mix(a, Colors.White, 0.5)); B("SliderThumbBackgroundPressed", hover);
+    }
+
+    /// <summary>Tutup lalu buka lagi Byte Bar, misalnya setelah ganti bahasa. Pengaturan dibuka lagi di halaman yang sama.</summary>
+    public void Restart(string page)
+    {
+        var exe = Environment.ProcessPath;
+        if (string.IsNullOrEmpty(exe)) return;
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false };
+            psi.ArgumentList.Add("--restart");
+            psi.ArgumentList.Add(page);
+            System.Diagnostics.Process.Start(psi);
+        }
+        catch (Exception ex) { CrashLog.Write("Membuka ulang", ex); return; }
+        Quit();
     }
 
     public void Quit()

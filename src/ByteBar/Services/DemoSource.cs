@@ -27,30 +27,30 @@ public sealed class DemoSource : ISystemSource
     public bool DarkMode { get; private set; } = true;
     public string UserName => "Rain";
 
-    public static readonly (string name, string exe)[] Apps =
+    public static (string name, string exe)[] Apps { get; } = new[]
     {
         ("File Explorer", "explorer.exe"), ("Google Chrome", "chrome.exe"), ("Visual Studio Code", "code.exe"),
-        ("Spotify", "spotify.exe"), ("Pengaturan", "settings"), ("Discord", "discord.exe"), ("Notepad", "notepad.exe"),
-        ("Kalkulator", "calc"), ("Microsoft Edge", "msedge.exe"), ("Paint", "mspaint.exe"), ("Steam", "steam.exe"),
+        ("Spotify", "spotify.exe"), (L.T("Pengaturan", "Settings"), "settings"), ("Discord", "discord.exe"), ("Notepad", "notepad.exe"),
+        (L.T("Kalkulator", "Calculator"), "calc"), ("Microsoft Edge", "msedge.exe"), ("Paint", "mspaint.exe"), ("Steam", "steam.exe"),
         ("OBS Studio", "obs64.exe"), ("Roblox Studio", "robloxstudio.exe"), ("Blender", "blender.exe"), ("Terminal", "wt.exe"),
         ("WhatsApp", "whatsapp.exe"), ("Word", "winword.exe"), ("Excel", "excel.exe"), ("PowerPoint", "powerpnt.exe"),
-        ("Foto", "photos"), ("Jam", "clock"), ("Microsoft Store", "store"), ("Capture", "snip"), ("VLC media player", "vlc.exe"),
+        (L.T("Foto", "Photos"), "photos"), (L.T("Jam", "Clock"), "clock"), ("Microsoft Store", "store"), ("Capture", "snip"), ("VLC media player", "vlc.exe"),
         ("Figma", "figma.exe"), ("Zoom", "zoom.exe"), ("Telegram", "telegram.exe"),
     };
 
     private static string Exe(string name) => "C:\\Apps\\" + Apps.First(a => a.name == name).exe;
 
-    public static List<PinnedApp> DefaultPins() => new[] { "File Explorer", "Google Chrome", "Visual Studio Code", "Spotify", "Pengaturan" }
+    public static List<PinnedApp> DefaultPins() => new[] { "File Explorer", "Google Chrome", "Visual Studio Code", "Spotify", L.T("Pengaturan", "Settings") }
         .Select(n => new PinnedApp { Name = n, Path = "demo:" + n, Exe = Exe(n) }).ToList();
 
     public DemoSource()
     {
         Add("Google Chrome", "Byte Bar - GitHub");
-        Add("Google Chrome", "YouTube - Musik santai");
+        Add("Google Chrome", L.T("YouTube - Musik santai", "YouTube - Chill music"));
         Add("Visual Studio Code", "BarView.cs - ByteBar");
-        Add("File Explorer", "Unduhan");
+        Add("File Explorer", L.T("Unduhan", "Downloads"));
         Add("Spotify", "Senja di Dermaga");
-        Add("Discord", "#umum - Aetheria");
+        Add("Discord", L.T("#umum - Aetheria", "#general - Aetheria"));
         Foreground = _wins[2].Handle;
     }
 
@@ -112,8 +112,8 @@ public sealed class DemoSource : ISystemSource
     public IReadOnlyList<TrayIcon> Tray => _tray ??= new List<TrayIcon>
     {
         new() { Key = "demo:discord", Exe = "C:\\Apps\\discord.exe", Tip = "Discord", Icon = IconTile.Make("Discord", 32) },
-        new() { Key = "demo:onedrive", Exe = "C:\\Apps\\OneDrive.exe", Tip = "OneDrive\nSemua berkas sudah tersinkron", Icon = GlyphBitmap("cloud", "#EDEDE8") },
-        new() { Key = "demo:defender", Exe = "C:\\Windows\\SecurityHealthSystray.exe", Tip = "Keamanan Windows\nTidak perlu tindakan", Icon = GlyphBitmap("shield", "#7DDC9A") },
+        new() { Key = "demo:onedrive", Exe = "C:\\Apps\\OneDrive.exe", Tip = L.T("OneDrive\nSemua berkas sudah tersinkron", "OneDrive\nAll files are up to date"), Icon = GlyphBitmap("cloud", "#EDEDE8") },
+        new() { Key = "demo:defender", Exe = "C:\\Windows\\SecurityHealthSystray.exe", Tip = L.T("Keamanan Windows\nTidak perlu tindakan", "Windows Security\nNo actions needed"), Icon = GlyphBitmap("shield", "#7DDC9A") },
         new() { Key = "demo:steam", Exe = "C:\\Apps\\steam.exe", Tip = "Steam", Icon = IconTile.Make("Steam", 32) },
         new() { Key = "demo:whatsapp", Exe = "C:\\Apps\\WhatsApp.exe", Tip = "WhatsApp", Icon = GlyphBitmap("chat", "#5BD48A") },
     };

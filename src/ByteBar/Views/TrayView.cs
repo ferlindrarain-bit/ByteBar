@@ -29,15 +29,15 @@ public sealed class TrayView : StackPanel
         Margin = new Thickness(10, 10, 10, 8);
         Spacing = 6;
         Children.Add(_grid);
-        _empty = Ui.Text("Semua ikon tray sudah ada di bar.", 12.5, FontWeight.Normal, Tone.Muted);
+        _empty = Ui.Text(L.T("Semua ikon tray sudah ada di bar.", "All tray icons are already on the bar."), 12.5, FontWeight.Normal, Tone.Muted);
         _empty.Margin = new Thickness(6, 6, 6, 4);
         _empty.MaxWidth = 220;
         _empty.TextWrapping = TextWrapping.Wrap;
         Children.Add(_empty);
         Children.Add(new Border { Height = 1, Margin = new Thickness(2, 2), Background = Tone.B(Tone.Hair(0.08)) });
         var foot = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
-        foot.Children.Add(Link("Atur ikon", "sliders", () => ManageClicked?.Invoke()));
-        foot.Children.Add(Link("Taskbar Windows", "chevron-up", () => WindowsTaskbarClicked?.Invoke()));
+        foot.Children.Add(Link(L.T("Atur ikon", "Manage icons"), "sliders", () => ManageClicked?.Invoke()));
+        foot.Children.Add(Link(L.T("Taskbar Windows", "Windows taskbar"), "chevron-up", () => WindowsTaskbarClicked?.Invoke()));
         Children.Add(foot);
     }
 
