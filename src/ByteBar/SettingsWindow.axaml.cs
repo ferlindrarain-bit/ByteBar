@@ -16,7 +16,7 @@ namespace ByteBar;
 /// </summary>
 public partial class SettingsWindow : Window
 {
-    public const string Version = "1.8.0";
+    public const string Version = "1.8.1";
 
     /// <summary>Sumber sistem, untuk daftar ikon tray di halaman Tampilan.</summary>
     public static ByteBar.Services.ISystemSource? Source { get; set; }

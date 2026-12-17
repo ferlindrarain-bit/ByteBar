@@ -1,6 +1,11 @@
-# Byte Bar 1.8.0
+# Byte Bar 1.8.1
 
 Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte ada di atas layar, Byte Bar di bawah, jadi keduanya tidak saling menutupi.
+
+## Yang baru di 1.8.1
+
+- **Lebih hemat RAM:** diukur dengan data contoh, Byte Bar kini memakai sekitar 50 MB saat diam (sebelumnya sekitar 120 MB) dan sekitar 70 MB setelah Start, Pusat cepat, dan kalender dibuka (sebelumnya sekitar 155 MB). Exe tidak lagi dibongkar ke memori setiap kali dibuka, kodenya sudah siap jalan, dan sekitar 20 detik setelah panel ditutup memori yang tidak terpakai dikembalikan ke Windows. Angka di komputermu bisa sedikit berbeda.
+- Exe sedikit lebih besar dan unduhannya sekitar 70 MB, tapi Byte Bar juga terbuka lebih cepat.
 
 ## Yang baru di 1.8.0
 

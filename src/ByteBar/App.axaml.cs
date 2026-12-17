@@ -41,6 +41,9 @@ public partial class App : Application
             SettingsWindow.Source = src;
             Shell = new Shell(src) { OpenSettings = () => OpenSettings(), OpenSettingsAt = p => OpenSettings(p), Quit = Quit };
             Shell.Start();
+            Services.MemoryTrim.Start(() => Shell?.AnyPanelOpen == true || _settings != null);
+            if (Environment.GetEnvironmentVariable("BYTEBAR_MEMLOG") == "1")
+                DispatcherTimer.Run(() => { var i = GC.GetGCMemoryInfo(); Console.WriteLine($"heap={i.HeapSizeBytes/1048576.0:F1} committed={i.TotalCommittedBytes/1048576.0:F1} total={GC.GetTotalMemory(false)/1048576.0:F1} ws={Environment.WorkingSet/1048576.0:F1}"); return true; }, TimeSpan.FromSeconds(5));
 #if WINDOWS
             TaskbarHider.Apply(Settings.Current.HideWindowsTaskbar);
             Settings.Changed += () => Dispatcher.UIThread.Post(() => { if (!_quitting) TaskbarHider.Apply(Settings.Current.HideWindowsTaskbar); });
@@ -88,7 +91,7 @@ public partial class App : Application
         if (_settings == null)
         {
             _settings = new SettingsWindow(page) { OnTryStart = () => Shell?.ToggleLauncher(Shell.PrimaryBar), Restart = Restart };
-            _settings.Closed += (_, _) => _settings = null;
+            _settings.Closed += (_, _) => { _settings = null; Services.MemoryTrim.Schedule(); };
             _settings.Show();
         }
         else _settings.Go(page);

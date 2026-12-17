@@ -91,12 +91,15 @@ public sealed class Shell
         };
 
         foreach (var f in new[] { _launcherWin, _quickWin, _calWin, _menuWin, _trayWin, _shelfWin })
+        {
             f.StartedClosing += () => Dispatcher.UIThread.Post(UpdateOpenMarks);
+            f.Dismissed += Services.MemoryTrim.Schedule;
+        }
 
         _previewWin.PointerEntered += (_, _) => _previewClose.Stop();
         _previewWin.PointerExited += (_, _) => { if (Cursor() == null) _previewClose.Start(); };
         _previewKeep.Tick += (_, _) => KeepPreview();
-        _previewWin.Dismissed += () => _previewKeep.Stop();
+        _previewWin.Dismissed += () => { _previewKeep.Stop(); Services.MemoryTrim.Schedule(); };
         _previewWin.Shown += () => { if (Settings.Current.LivePreview) _preview?.AttachThumbs(_previewWin.Handle); };
         _previewWin.StartedClosing += () => { _preview?.DetachThumbs(); _previewFor = null; _previewKeep.Stop(); };
         _previewOpen.Tick += (_, _) => { _previewOpen.Stop(); if (_pendingPreview != null) ShowPreview(_pendingPreview); };

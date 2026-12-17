@@ -59,6 +59,8 @@ internal static class Program
                 },
                 RenderingMode = new[] { Win32RenderingMode.AngleEgl, Win32RenderingMode.Software },
             })
+            // Batasi cache gambar kartu grafis supaya bar tetap ringan.
+            .With(new SkiaOptions { MaxGpuResourceSizeBytes = 16 * 1024 * 1024 })
             .WithInterFont()
             .LogToTrace();
 }
