@@ -41,6 +41,10 @@ public sealed class Settings
     public bool TrayIcons { get; set; } = true;
     /// <summary>Pilihan per aplikasi (nama berkas .exe): true = ikonnya di bar, false = di daftar panah.</summary>
     public Dictionary<string, bool> TrayShow { get; set; } = new();
+    /// <summary>Saku: file yang dititipkan di bar (alamat lengkap).</summary>
+    public List<string> Shelf { get; set; } = new();
+    /// <summary>Saku muncul saat file diseret ke bar.</summary>
+    public bool ShelfOn { get; set; } = true;
     public bool ActiveLabel { get; set; } = true;
     public bool ShowSeconds { get; set; }
     public bool ShowDate { get; set; } = true;

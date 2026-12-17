@@ -16,7 +16,7 @@ namespace ByteBar;
 /// </summary>
 public partial class SettingsWindow : Window
 {
-    public const string Version = "1.5.0";
+    public const string Version = "1.6.0";
 
     /// <summary>Sumber sistem, untuk daftar ikon tray di halaman Tampilan.</summary>
     public static ByteBar.Services.ISystemSource? Source { get; set; }
@@ -108,7 +108,7 @@ public partial class SettingsWindow : Window
         text.Children.Add(new TextBlock { Text = "Byte Bar", FontSize = 24, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Tone.Bone), Margin = new Thickness(0, 0, 0, 6) });
         text.Children.Add(new TextBlock
         {
-            Text = "Taskbar hitam yang tenang untuk Windows. Aplikasimu, pencarian, kalender, dan pengaturan penting ada di satu bar, dan aplikasi yang sedang kamu pakai selalu ditandai namanya.",
+            Text = "Taskbar hitam yang tenang untuk Windows. Aplikasi, pencarian, kalender, dan ikon tray ada di satu bar. Saku menyimpan file yang sedang kamu pindahkan, dan Fokus menghitung mundur waktu kerjamu.",
             FontSize = 13.5, Foreground = new SolidColorBrush(Tone.Ash), TextWrapping = TextWrapping.Wrap, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left, LineHeight = 20,
         });
         var btns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 18, 0, 0) };
@@ -128,13 +128,16 @@ public partial class SettingsWindow : Window
         p.Children.Add(hero);
 
         p.Children.Add(Section("Cara memakai"));
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,*,10,*"), RowDefinitions = new RowDefinitions("Auto,10,Auto") };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,*,10,*"), RowDefinitions = new RowDefinitions("Auto,10,Auto,10,Auto") };
         AddTip(grid, 0, 0, "mouse", "Diam di atas ikon", "Lihat isi jendela yang terbuka dan pilih yang mau dibuka.");
         AddTip(grid, 0, 2, "drag", "Seret ikon", "Atur urutan aplikasi yang disematkan sesukamu.");
         AddTip(grid, 0, 4, "keyboard", "Ctrl + Alt + Spasi", "Buka Start lalu langsung ketik nama aplikasi atau hitungan.");
         AddTip(grid, 2, 0, "calc", "Hitung di Start", "Ketik 12*8 atau 15% * 200, tekan Enter untuk menyalin hasilnya.");
         AddTip(grid, 2, 2, "sliders", "Klik ikon status", "Wi-Fi, volume, kecerahan, mode gelap, dan tangkap layar.");
         AddTip(grid, 2, 4, "pin", "Klik kanan", "Sematkan atau lepas aplikasi, tutup jendela, dan menu lainnya.");
+        AddTip(grid, 4, 0, "tray", "Seret file ke bar", "File dititipkan di Saku, lalu bisa diseret keluar ke folder atau chat.");
+        AddTip(grid, 4, 2, "timer", "Klik kanan jam", "Mulai fokus 15, 25, atau 50 menit. Bar menghitung mundur di bawah.");
+        AddTip(grid, 4, 4, "chevron-up", "Ikon tray", "Ikon aplikasi latar ada di bar. Yang jarang dipakai masuk ke panah.");
         p.Children.Add(grid);
 
         p.Children.Add(Section("Mulai cepat"));
@@ -251,6 +254,8 @@ public partial class SettingsWindow : Window
 
         p.Children.Add(Section("Aplikasi"));
         p.Children.Add(Card(
+            ToggleRow("Saku", "Seret file ke bagian kosong bar untuk menitipkannya. Ambil lagi dengan menyeretnya keluar dari Saku.",
+                () => Settings.Current.ShelfOn, v => Settings.Current.ShelfOn = v),
             ToggleRow("Pratinjau langsung", "Saat kursor diam di atas ikon, isi jendela ikut tampil.",
                 () => Settings.Current.LivePreview, v => Settings.Current.LivePreview = v),
             ToggleRow("Ubah volume dengan roda mouse", "Putar roda mouse di atas ikon status.",
@@ -283,6 +288,8 @@ public partial class SettingsWindow : Window
             Row("Buka jendela baru", "Klik tengah, atau tahan Shift lalu klik ikon aplikasi.", Key("Shift + klik")),
             Row("Buka file di aplikasi", "Seret file ke ikon aplikasi lalu lepas. Tahan sebentar untuk memunculkan jendelanya.", Key("Seret")),
             Row("Sematkan aplikasi", "Seret file .exe atau pintasan ke bagian kosong bar.", Key("Seret")),
+            Row("Titip file di Saku", "Seret file lain ke bagian kosong bar atau ke ikon Saku.", Key("Seret")),
+            Row("Mulai fokus", "Klik kanan jam, atau buka kalender lalu pilih lama fokus.", Key("Klik kanan jam")),
             Row("Ubah volume", "Putar roda mouse di atas ikon status.", Key("Roda mouse")),
             Row("Pilih hasil pencarian", "Di Start, pindah dengan panah lalu tekan Enter.", Key("↑ ↓ Enter"))));
 

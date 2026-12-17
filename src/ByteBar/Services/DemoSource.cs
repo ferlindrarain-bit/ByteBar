@@ -129,6 +129,18 @@ public sealed class DemoSource : ISystemSource
     public bool? TrayPromoted(TrayIcon icon) => icon.Key is "demo:discord" or "demo:onedrive";
     public void RaiseTray() => TrayChanged?.Invoke();
 
+    private static Bitmap FileBitmap(string glyph, string color)
+    {
+        var c = Avalonia.Media.Color.Parse(color);
+        var rtb = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(64, 64), new Vector(96, 96));
+        using (var ctx = rtb.CreateDrawingContext())
+        {
+            ctx.DrawRectangle(new Avalonia.Media.SolidColorBrush(Tone.WithAlpha(c, 0.18)), null, new Rect(2, 2, 60, 60), 16, 16);
+            Glyphs.Draw(ctx, glyph, new Rect(15, 15, 34, 34), c, 3.4);
+        }
+        return rtb;
+    }
+
     private static Bitmap GlyphBitmap(string glyph, string color)
     {
         var rtb = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(32, 32), new Vector(96, 96));
@@ -174,6 +186,20 @@ public sealed class DemoSource : ISystemSource
     public Bitmap? GetIcon(string source)
     {
         if (_icons.TryGetValue(source, out var b)) return b;
+        // File biasa (untuk Saku): ikon jenis file.
+        var ext = System.IO.Path.GetExtension(source).ToLowerInvariant();
+        var kind = ext switch
+        {
+            ".pdf" => ("doc", "#FF7A6B"), ".docx" or ".doc" or ".txt" => ("doc", "#6FA8FF"), ".xlsx" or ".csv" => ("doc", "#5BD48A"),
+            ".jpg" or ".jpeg" or ".png" or ".heic" => ("image", "#F5C84B"), ".zip" => ("folder", "#C8C8C2"), ".mp4" => ("play", "#C79BFF"),
+            _ => ((string, string)?)null,
+        };
+        if (kind is { } k && !source.StartsWith("demo:"))
+        {
+            b = FileBitmap(k.Item1, k.Item2);
+            _icons[source] = b;
+            return b;
+        }
         var name = source.StartsWith("demo:") ? source[5..] : System.IO.Path.GetFileNameWithoutExtension(source);
         b = IconTile.Make(name);
         _icons[source] = b;

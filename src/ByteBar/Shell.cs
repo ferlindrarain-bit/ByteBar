@@ -22,8 +22,9 @@ public sealed class Shell
     public List<BarWindow> Bars { get; } = new();
 
     private readonly Window _probe = new() { Width = 1, Height = 1 };
-    private readonly FlyoutWindow _launcherWin = new(true), _quickWin = new(true), _calWin = new(true), _menuWin = new(true), _trayWin = new(true);
+    private readonly FlyoutWindow _launcherWin = new(true), _quickWin = new(true), _calWin = new(true), _menuWin = new(true), _trayWin = new(true), _shelfWin = new(true);
     private readonly TrayView _trayView = new();
+    private ShelfView _shelfView = null!;
     private readonly FlyoutWindow _previewWin = new(false), _tipWin = new(false);
     public LauncherView Launcher { get; }
     public QuickView Quick { get; }
@@ -49,11 +50,12 @@ public sealed class Shell
     /// <summary>Buka Pengaturan di halaman tertentu.</summary>
     public Action<string>? OpenSettingsAt { get; set; }
     public Action? Quit { get; set; }
-    public FlyoutWindow[] Flyouts => new[] { _launcherWin, _quickWin, _calWin, _menuWin, _trayWin, _previewWin, _tipWin };
+    public FlyoutWindow[] Flyouts => new[] { _launcherWin, _quickWin, _calWin, _menuWin, _trayWin, _shelfWin, _previewWin, _tipWin };
 
     public Shell(ISystemSource src)
     {
         Src = src;
+        FocusTimer.Finished += OnFocusFinished;
         Model = new TaskModel(src);
         FlyoutWindow.OwnHandle = h => src.AddOwnWindow(h);
 
@@ -71,6 +73,10 @@ public sealed class Shell
         Calendar = new CalendarView();
         _calWin.Body = Calendar;
 
+        _shelfView = new ShelfView(src) { Close = () => _shelfWin.Dismiss() };
+        _shelfWin.Body = _shelfView;
+        ShelfStore.Changed += () => { if (_shelfWin.IsOpen && ShelfStore.Items.Count == 0) _shelfWin.Dismiss(); };
+
         _trayWin.Body = _trayView;
         _trayView.Input += (t, k, at) => { _trayWin.Dismiss(); Src.TrayInput(t, k, at); };
         _trayView.ManageClicked += () => { _trayWin.Dismiss(); OpenSettingsAt?.Invoke("look"); };
@@ -84,7 +90,7 @@ public sealed class Shell
             _trayView.SetIcons(bw.View.TrayOverflow);
         };
 
-        foreach (var f in new[] { _launcherWin, _quickWin, _calWin, _menuWin, _trayWin })
+        foreach (var f in new[] { _launcherWin, _quickWin, _calWin, _menuWin, _trayWin, _shelfWin })
             f.StartedClosing += () => Dispatcher.UIThread.Post(UpdateOpenMarks);
 
         _previewWin.PointerEntered += (_, _) => _previewClose.Stop();
@@ -322,6 +328,7 @@ public sealed class Shell
         if (btn == v.Start) ToggleLauncher(bw);
         else if (btn == v.Status) Toggle(_quickWin, bw, btn, () => Quick.Refresh());
         else if (btn == v.Clock) Toggle(_calWin, bw, btn, () => Calendar.Reset());
+        else if (btn == v.Shelf) Toggle(_shelfWin, bw, btn, () => _shelfView.Refresh());
         else if (btn == v.Chevron)
         {
             if (Settings.Current.TrayIcons && Src.TrayAvailable) Toggle(_trayWin, bw, btn, () => _trayView.SetIcons(v.TrayOverflow));
@@ -387,7 +394,7 @@ public sealed class Shell
             if (f != except && f.IsOpen) f.Dismiss();
     }
 
-    public bool AnyPanelOpen => _launcherWin.IsOpen || _quickWin.IsOpen || _calWin.IsOpen || _menuWin.IsOpen || _trayWin.IsOpen;
+    public bool AnyPanelOpen => _launcherWin.IsOpen || _quickWin.IsOpen || _calWin.IsOpen || _menuWin.IsOpen || _trayWin.IsOpen || _shelfWin.IsOpen;
 
     /// <summary>Beri tahu jendela tray letak bar utama, untuk aplikasi yang menanyakan letak taskbar.</summary>
     private void TrayRect(BarWindow bw)
@@ -481,7 +488,23 @@ public sealed class Shell
         _tipWin.Owner2 = btn;
         _tipWin.ShowAbove(Anchor(bw, btn), 8);
         _tipHide.Stop();
+        _tipHide.Interval = TimeSpan.FromMilliseconds(1300);
         if (autoHide) _tipHide.Start();
+    }
+
+    private void OnFocusFinished(int minutes)
+    {
+#if WINDOWS
+        Native.MessageBeep(0x40);
+#endif
+        var bw = PrimaryBar;
+        if (bw == null) return;
+        _tipWin.Body = new TipView($"Fokus {minutes} menit selesai. Saatnya istirahat sebentar.");
+        _tipWin.Owner2 = bw.View.Clock;
+        _tipWin.ShowAbove(Anchor(bw, bw.View.Clock), 8);
+        _tipHide.Stop();
+        _tipHide.Interval = TimeSpan.FromSeconds(6);
+        _tipHide.Start();
     }
 
     // ---------------- Menu ----------------
@@ -513,6 +536,30 @@ public sealed class Shell
     private void ShowBarMenu(BarWindow bw, BarButton? from)
     {
         var anchor = (Control?)from ?? bw.View.Start;
+        if (from == bw.View.Shelf)
+        {
+            ShowMenu(bw, anchor, "Saku", new List<MenuView.Item>
+            {
+                new("tray", "Buka Saku", () => Toggle(_shelfWin, bw, bw.View.Shelf, () => _shelfView.Refresh())),
+                new("close", "Kosongkan Saku", ShelfStore.Clear, true),
+            });
+            return;
+        }
+        if (from == bw.View.Clock)
+        {
+            // Klik kanan jam: mulai atau atur waktu fokus tanpa membuka kalender.
+            var f = new List<MenuView.Item>();
+            if (FocusTimer.Running)
+            {
+                f.Add(new("plus", "Tambah 5 menit", () => FocusTimer.Extend(5)));
+                f.Add(new("close", "Hentikan fokus", FocusTimer.Stop, true));
+            }
+            else foreach (var m in FocusTimer.Choices) { int mm = m; f.Add(new("timer", $"Fokus {m} menit", () => FocusTimer.Start(mm))); }
+            f.Add(MenuView.Sep);
+            f.Add(new("calendar", "Pengaturan tanggal dan waktu", () => Src.OpenUri("ms-settings:dateandtime")));
+            ShowMenu(bw, anchor, FocusTimer.Running ? "Fokus " + FocusTimer.LeftText + " lagi" : "Jam", f);
+            return;
+        }
         var items = new List<MenuView.Item>
         {
             new("gear", "Pengaturan Byte Bar", () => OpenSettings?.Invoke()),

@@ -350,6 +350,13 @@ public sealed class ClockButton : BarButton
     private (FormattedText time, FormattedText? date) Texts()
     {
         var now = Now();
+        // Selama fokus, jam berganti jadi sisa waktu, dan baris bawahnya menunjukkan jam sebenarnya.
+        if (Services.FocusTimer.Running)
+        {
+            var ft = new FormattedText(Services.FocusTimer.LeftText, Id, FlowDirection.LeftToRight, Bold, 13, new SolidColorBrush(Tone.Accent));
+            var fd = new FormattedText("Fokus  " + now.ToString("HH:mm", Id), Id, FlowDirection.LeftToRight, Reg, 11, new SolidColorBrush(Tone.Ash));
+            return (ft, fd);
+        }
         var time = now.ToString(Settings.Current.ShowSeconds ? "HH:mm:ss" : "HH:mm", Id);
         var t = new FormattedText(time, Id, FlowDirection.LeftToRight, Bold, 13, new SolidColorBrush(Tone.Bone));
         FormattedText? d = null;

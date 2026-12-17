@@ -47,7 +47,8 @@ public class FlyoutWindow : Window
         Card.Focusable = true;
         _outer = new Border { Padding = new Thickness(Shadow), Child = Card, Background = Brushes.Transparent };
         Content = _outer;
-        Deactivated += (_, _) => { if (Activating && IsOpen) Dismiss(); };
+        // Saat file sedang diseret keluar dari Saku, panel tetap terbuka sampai file dilepas.
+        Deactivated += (_, _) => { if (Activating && IsOpen && !ShelfView.Dragging) Dismiss(); };
         Opened += (_, _) => NativeStyle();
     }
 
@@ -103,6 +104,14 @@ public class FlyoutWindow : Window
                 if (IsOpen && FocusManager?.GetFocusedElement() == null) Card.Focus();
             }, DispatcherPriority.Input);
         }
+    }
+
+    // Isi panel bisa tumbuh atau menyusut saat terbuka (file dihapus dari Saku, fokus dimulai).
+    // Panel tetap menempel di atas bar, tidak menggantung di posisi lamanya.
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == ClientSizeProperty && IsOpen && !_closing && IsVisible) Place();
     }
 
     /// <summary>Hitung ulang posisi (misal setelah isinya berubah ukuran).</summary>

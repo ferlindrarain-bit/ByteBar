@@ -151,6 +151,42 @@ Scene("12-ikon-tray", flyout: (s, b) =>
     return (v, bb => bb.Chevron);
 });
 
+// Saku: tiga file dititipkan di bar, panelnya terbuka.
+var demoDir = Path.Combine(Path.GetTempPath(), "bytebar-demo");
+string DemoFile(string folder, string name, long size)
+{
+    var d = Path.Combine(demoDir, folder);
+    Directory.CreateDirectory(d);
+    var f = Path.Combine(d, name);
+    using (var fs = File.Create(f)) fs.SetLength(size);
+    return f;
+}
+var shelfFiles = new[]
+{
+    DemoFile("Unduhan", "Proposal Klien Aetheria.pdf", 2_480_000),
+    DemoFile("Gambar", "Foto tim di Bandung.jpg", 4_120_000),
+    DemoFile("Dokumen", "Anggaran 2027.xlsx", 86_000),
+};
+Scene("13-saku", setSettings: () => Settings.Current.Shelf = shelfFiles.ToList(), flyout: (s, b) =>
+{
+    var v = new ShelfView(s);
+    return (v, bb => bb.Shelf);
+});
+// File sedang diseret ke Saku yang masih kosong.
+Scene("14-saku-seret", after: (s, b) =>
+{
+    var set = typeof(BarView).GetMethod("SetFileDrag", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+    set.Invoke(b, new object[] { true });
+    for (int i = 0; i < 20; i++) Pump(1);
+    b.Shelf.DropTarget = true;
+    for (int i = 0; i < 20; i++) Pump(1);
+});
+// Fokus berjalan: jam jadi hitung mundur, garis di bawah bar terisi, panel kalender menunjukkan sisanya.
+FocusTimer.Simulate(25, 9.4);
+Scene("15-fokus", flyout: (s, b) => { var v = new CalendarView(); v.Reset(); v.BuildFocus(); return (v, bb => bb.Clock); });
+FocusTimer.Stop();
+Scene("16-fokus-mulai", flyout: (s, b) => { var v = new CalendarView(); v.Reset(); v.BuildFocus(); return (v, bb => bb.Clock); });
+
 SettingsWindow.Source = new DemoSource();
 foreach (var page in new[] { "home", "look", "behavior", "about" })
 {

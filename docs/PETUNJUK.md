@@ -1,6 +1,18 @@
-# Byte Bar 1.5.0
+# Byte Bar 1.6.0
 
 Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte ada di atas layar, Byte Bar di bawah, jadi keduanya tidak saling menutupi.
+
+## Yang baru di 1.6.0
+
+Dua hal yang belum ada di taskbar lain:
+
+- **Saku:** tempat titip file di bar. Seret file apa saja dari Explorer, browser, atau aplikasi lain ke bagian kosong bar, dan file itu dititipkan di Saku (ikon di samping panah, dengan angka jumlah file). Pindah ke aplikasi atau folder tujuan, buka Saku, lalu seret file keluar. **Seret semua** membawa semua file sekaligus. Klik dua kali untuk membuka file, dan X di ujung baris untuk mengeluarkannya dari Saku. File aslinya tidak dipindah atau dihapus. File `.exe` dan pintasan tetap disematkan seperti biasa. Saku bisa dimatikan di Pengaturan > Perilaku.
+- **Fokus:** klik kanan jam, lalu pilih 15, 25, atau 50 menit (atau pilih di bawah kalender). Selama fokus, jam di bar menghitung mundur dan garis tipis di bawah bar terisi pelan-pelan. Aplikasi yang minta perhatian tidak langsung ditandai, baru ditandai setelah fokus selesai. Saat waktunya habis, bar berbunyi pelan dan memberi tahu bahwa waktunya istirahat. Tambah 5 menit atau hentikan lewat klik kanan jam.
+
+Perbaikan lain:
+
+- Panel yang isinya berubah (misalnya file dikeluarkan dari Saku) tetap menempel di atas bar.
+- Beranda dan halaman Tentang di Pengaturan menjelaskan Saku dan Fokus.
 
 ## Yang baru di 1.5.0
 
@@ -53,6 +65,8 @@ Butuh Windows 10 versi 1809 ke atas atau Windows 11, 64-bit.
 - **Ctrl + Alt + Spasi** membuka Start dari mana saja.
 - **Pusat cepat:** kontrol musik yang sedang diputar, Wi-Fi, Bluetooth, mode gelap, hemat daya, tangkap layar, tampilkan desktop, slider volume dan kecerahan, info jaringan dan baterai.
 - **Kalender:** jam dengan detik, kalender bulan dalam bahasa Indonesia, minggu ke berapa, dan hitungan hari menuju tahun baru.
+- **Saku:** seret file ke bar untuk menitipkannya, lalu seret keluar ke folder, browser, atau chat.
+- **Fokus:** hitung mundur 15, 25, atau 50 menit langsung di jam bar, dan tanda dari aplikasi lain ditahan sampai selesai.
 - **Roda mouse di atas ikon status** untuk mengubah volume.
 - **Sembunyi otomatis**, minggir sendiri saat ada aplikasi layar penuh, dan bisa tampil di semua monitor.
 - **Mulai bersama Windows** bisa dinyalakan di Pengaturan > Perilaku.
@@ -84,6 +98,8 @@ Aplikasi ini dibuat dan diuji di komputer tanpa Windows. Semua panel, klik, hove
 - Ctrl + Alt + Spasi, daftar aplikasi Start (termasuk aplikasi Store), dan Mulai bersama Windows
 - kontrol musik dan sampul lagu, warna aksen yang ikut berubah, dan pemulihan setelah komputer bangun dari tidur
 - ikon tray aplikasi lain di bar: membaca ikon, gambar, dan teks dari aplikasi, meneruskan klik ke aplikasinya, dan mengikuti pilihan ikon tersembunyi di Windows 11
+- Saku: menitipkan file yang diseret dari Explorer atau browser, menyeret file keluar ke Explorer dan aplikasi lain, dan ikon jenis file yang asli
+- bunyi saat Fokus selesai
 - pratinjau yang bertahan (posisi kursor dibaca langsung dari Windows), seret file dari Explorer ke ikon dan ke bar, membuka file di aplikasi Store, garis kuning untuk aplikasi yang minta perhatian, dan Shift + klik
 
 Kalau ada yang aneh, kirim isi `%APPDATA%\ByteBar\log.txt` (kalau ada) supaya bisa dibetulkan.

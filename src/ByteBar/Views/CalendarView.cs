@@ -42,12 +42,94 @@ public sealed class CalendarView : StackPanel
         Children.Add(_grid);
         Children.Add(new Border { Height = 6 });
         Children.Add(_note);
+        Children.Add(new Border { Height = 10 });
+        Children.Add(Ui.Line());
+        Children.Add(new Border { Height = 10 });
+        Children.Add(_focus);
 
         _tick = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _tick.Tick += (_, _) => UpdateTime();
-        AttachedToVisualTree += (_, _) => { _tick.Start(); UpdateTime(); };
-        DetachedFromVisualTree += (_, _) => _tick.Stop();
+        _tick.Tick += (_, _) => { UpdateTime(); UpdateFocus(); };
+        AttachedToVisualTree += (_, _) => { _tick.Start(); UpdateTime(); BuildFocus(); Services.FocusTimer.Changed += BuildFocus; };
+        DetachedFromVisualTree += (_, _) => { _tick.Stop(); Services.FocusTimer.Changed -= BuildFocus; };
         Reset();
+    }
+
+    // ---------- Fokus ----------
+    private readonly StackPanel _focus = new() { Spacing = 8 };
+    private TextBlock? _focusLeft;
+    private Border? _focusFill;
+
+    /// <summary>Tombol pil kecil untuk pilihan fokus.</summary>
+    private static Border Chip(string text, Action run, bool strong = false)
+    {
+        var b = new Border
+        {
+            Classes = { "row" },
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(12, 6),
+            Background = new SolidColorBrush(strong ? Tone.Bone : Tone.Hair(0.07)),
+            Child = Ui.Text(text, 12.5, FontWeight.SemiBold, strong ? Colors.Black : Tone.Text),
+            Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
+        };
+        b.PointerReleased += (_, e) => { if (e.InitialPressMouseButton == Avalonia.Input.MouseButton.Left) run(); };
+        return b;
+    }
+
+    public void BuildFocus()
+    {
+        _focus.Children.Clear();
+        _focusLeft = null;
+        _focusFill = null;
+        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        var title = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        var chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        if (Services.FocusTimer.Running)
+        {
+            _focusLeft = Ui.Text("", 15, FontWeight.SemiBold, Tone.Accent);
+            title.Children.Add(_focusLeft);
+            title.Children.Add(Ui.Text("Fokus berjalan. Aplikasi yang minta perhatian ditandai nanti.", 11.5, null, Tone.Muted));
+            chips.Children.Add(Chip("+5 menit", () => Services.FocusTimer.Extend(5)));
+            chips.Children.Add(Chip("Berhenti", Services.FocusTimer.Stop));
+        }
+        else
+        {
+            title.Children.Add(Ui.Text("Fokus", 15, FontWeight.SemiBold));
+            title.Children.Add(Ui.Text("Bar menghitung mundur dan menahan gangguan.", 11.5, null, Tone.Muted));
+            foreach (var m in Services.FocusTimer.Choices)
+            {
+                int mm = m;
+                chips.Children.Add(Chip(m.ToString(), () => Services.FocusTimer.Start(mm), m == 25));
+            }
+            var unit = Ui.Text("menit", 11.5, null, Tone.Muted);
+            unit.VerticalAlignment = VerticalAlignment.Center;
+            unit.Margin = new Thickness(2, 0, 0, 0);
+            chips.Children.Add(unit);
+        }
+        ((TextBlock)title.Children[^1]).TextWrapping = TextWrapping.Wrap;
+        ((TextBlock)title.Children[^1]).MaxWidth = Services.FocusTimer.Running ? 150 : 150;
+        ((TextBlock)title.Children[^1]).HorizontalAlignment = HorizontalAlignment.Left;
+        head.Children.Add(title);
+        Grid.SetColumn(chips, 1);
+        head.Children.Add(chips);
+        _focus.Children.Add(head);
+        if (Services.FocusTimer.Running)
+        {
+            _focusFill = new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = Tone.B(Tone.Accent), HorizontalAlignment = HorizontalAlignment.Left };
+            _focus.Children.Add(new Border
+            {
+                Height = 4, CornerRadius = new CornerRadius(2), Background = new SolidColorBrush(Tone.Hair(0.08)),
+                Child = _focusFill, Margin = new Thickness(0, 2, 0, 0),
+            });
+        }
+        UpdateFocus();
+    }
+
+    private void UpdateFocus()
+    {
+        if (_focusLeft == null) return;
+        if (!Services.FocusTimer.Running) { BuildFocus(); return; }
+        _focusLeft.Text = Services.FocusTimer.LeftText + " lagi";
+        if (_focusFill != null) _focusFill.Width = Math.Max(4, (Width - 36) * Services.FocusTimer.Progress);
     }
 
     private static DateTime Now => ClockButton.Now();

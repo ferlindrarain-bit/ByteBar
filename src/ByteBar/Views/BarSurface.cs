@@ -20,6 +20,10 @@ public sealed class BarSurface : Control
     public double PlateA { get; set; }
     /// <summary>Garis pemisah antara aplikasi dan status (X dalam permukaan, kosong = tidak ada).</summary>
     public double DividerX { get; set; } = double.NaN;
+    /// <summary>Garis waktu fokus di tepi bawah: kosong = tidak ada, 0..1 = seberapa penuh.</summary>
+    public double Progress { get; set; } = double.NaN;
+    /// <summary>Kilau saat waktu fokus selesai, 0..1.</summary>
+    public double Done { get; set; }
 
     public BarSurface() { IsHitTestVisible = false; ClipToBounds = false; }
 
@@ -54,10 +58,41 @@ public sealed class BarSurface : Control
                 double x = Math.Round(DividerX) + 0.5;
                 ctx.DrawLine(new Pen(new SolidColorBrush(Tone.Hair(0.12)), 1), new Point(x, b.Height * 0.3), new Point(x, b.Height * 0.7));
             }
+            DrawFocus(ctx, b, r);
         }
 
         // Tepi: garis rambut rata di semua sisi, seperti bingkai kaca layar.
         if (Floating) ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Tone.Hair(0.13)), 1), shape.Deflate(0.5, 0.5));
         else ctx.DrawLine(new Pen(new SolidColorBrush(Tone.Hair(0.1)), 1), new Point(0, 0.5), new Point(b.Width, 0.5));
+    }
+
+    /// <summary>
+    /// Garis tipis di bawah bar yang terisi selama waktu fokus. Jalurnya menyusuri tepi bawah pil,
+    /// jadi seluruh bar terasa seperti satu penghitung waktu.
+    /// </summary>
+    private void DrawFocus(DrawingContext ctx, Rect b, double r)
+    {
+        bool on = !double.IsNaN(Progress);
+        if (!on && Done < 0.01) return;
+        double inset = Floating ? Math.Max(r, 12) : 0;
+        double y = b.Height - (Floating ? 2.5 : 1.5);
+        double x0 = inset, x1 = b.Width - inset;
+        if (x1 - x0 < 10) return;
+        var round = new Pen(new SolidColorBrush(Tone.Hair(0.09)), 2) { LineCap = PenLineCap.Round };
+        if (on)
+        {
+            ctx.DrawLine(round, new Point(x0, y), new Point(x1, y));
+            double p = Math.Clamp(Progress, 0, 1);
+            if (p > 0.001)
+            {
+                var fill = new Pen(new SolidColorBrush(Tone.Accent), 2) { LineCap = PenLineCap.Round };
+                ctx.DrawLine(fill, new Point(x0, y), new Point(x0 + (x1 - x0) * p, y));
+            }
+        }
+        if (Done > 0.01)
+        {
+            var glow = new Pen(new SolidColorBrush(Tone.Accent, Done), 2.5) { LineCap = PenLineCap.Round };
+            ctx.DrawLine(glow, new Point(x0, y), new Point(x1, y));
+        }
     }
 }

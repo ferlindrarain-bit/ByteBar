@@ -32,6 +32,8 @@ public sealed class BarView : Panel
     public GlyphButton Chevron { get; } = new() { Glyph = "chevron-up", GlyphSize = 16, Tip = "Ikon tray Windows" };
     public StatusPill Status { get; } = new();
     public ClockButton Clock { get; } = new();
+    /// <summary>Saku: tempat menitipkan file sebentar.</summary>
+    public ShelfButton Shelf { get; } = new();
     private readonly DesktopSliver _sliver = new();
     private readonly Dictionary<string, TaskButton> _tasks = new();
     private readonly List<TaskButton> _leaving = new();
@@ -60,7 +62,7 @@ public sealed class BarView : Panel
         Children.Add(_backdrop);
         Children.Add(_sep1);
         Children.Add(_sep2);
-        foreach (var b in new BarButton[] { Start, Chevron, Status, Clock, _sliver })
+        foreach (var b in new BarButton[] { Start, Shelf, Chevron, Status, Clock, _sliver })
         {
             Children.Add(b);
             b.Clicked += (s, m) => ButtonClicked?.Invoke(s, m);
@@ -88,9 +90,15 @@ public sealed class BarView : Panel
         AddHandler(DragDrop.DragLeaveEvent, (_, _) => EndFileDrag());
         AddHandler(DragDrop.DropEvent, OnFileDrop);
         ShellEvents.Flash += OnFlash;
+        ShelfStore.Changed += OnShelf;
+        _dragOff = new DispatcherTimer(TimeSpan.FromMilliseconds(220), DispatcherPriority.Background, (_, _) => { _dragOff!.Stop(); SetFileDrag(false); });
+        FocusTimer.Changed += OnFocus;
+        FocusTimer.Finished += OnFocusDone;
+        _focusTick = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => UpdateFocusLine());
         ApplyStyle();
         Sync();
         SyncTray();
+        OnFocus();
     }
 
     // ---------- Ikon tray ----------
@@ -154,10 +162,46 @@ public sealed class BarView : Panel
     private static bool IsApp(string f) =>
         f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase);
 
+    // ---------- Saku ----------
+    private bool _fileDrag;
+    private readonly DispatcherTimer _dragOff;
+
+    private bool ShelfShown => Settings.Current.ShelfOn && (ShelfStore.Items.Count > 0 || _fileDrag);
+
+    private void OnShelf()
+    {
+        Shelf.Count = ShelfStore.Items.Count;
+        Shelf.InvalidateVisual();
+        ApplyStyle();
+    }
+
+    /// <summary>File sedang diseret di atas bar: Saku muncul supaya bisa jadi tempat menitip.</summary>
+    private void SetFileDrag(bool on)
+    {
+        if (_fileDrag == on) return;
+        _fileDrag = on;
+        if (!on) Shelf.DropTarget = false;
+        ApplyStyle();
+    }
+
+    private bool OverShelf(Point p) => Shelf.IsVisible && Shelf.Bounds.Inflate(new Thickness(4, 8)).Contains(p);
+
     private void OnFileDrag(object? sender, DragEventArgs e)
     {
         if (!e.Data.Contains(DataFormats.Files)) { e.DragEffects = DragDropEffects.None; return; }
-        var t = TaskAt(e.GetPosition(this));
+        _dragOff.Stop();
+        SetFileDrag(true);
+        var pos = e.GetPosition(this);
+        bool shelf = OverShelf(pos);
+        Shelf.DropTarget = shelf;
+        if (shelf)
+        {
+            if (_fileOver != null) { _fileOver.DropTarget = false; _fileOver = null; }
+            e.DragEffects = DragDropEffects.Copy;
+            e.Handled = true;
+            return;
+        }
+        var t = TaskAt(pos);
         if (t != _fileOver)
         {
             if (_fileOver != null) _fileOver.DropTarget = false;
@@ -179,14 +223,21 @@ public sealed class BarView : Panel
         }
         else
         {
-            // Di bagian kosong: hanya aplikasi dan pintasan yang bisa disematkan.
-            e.DragEffects = DraggedFiles(e).Any(IsApp) ? DragDropEffects.Link : DragDropEffects.None;
+            // Di bagian kosong: aplikasi dan pintasan disematkan, file lain masuk Saku.
+            var fs = DraggedFiles(e);
+            e.DragEffects = fs.Count == 0 ? DragDropEffects.None
+                : fs.All(IsApp) ? DragDropEffects.Link
+                : Settings.Current.ShelfOn ? DragDropEffects.Copy : DragDropEffects.None;
         }
         e.Handled = true;
     }
 
     private void EndFileDrag()
     {
+        // Keluar dari satu tombol juga terhitung "keluar", jadi Saku baru disembunyikan kalau tidak ada seret lagi.
+        _dragOff.Stop();
+        _dragOff.Start();
+        Shelf.DropTarget = false;
         if (_fileOver != null) _fileOver.DropTarget = false;
         _fileOver = null;
         _fileRaised = false;
@@ -196,9 +247,16 @@ public sealed class BarView : Panel
     {
         var files = DraggedFiles(e);
         var pos = e.GetPosition(this);
+        bool shelf = OverShelf(pos);
         EndFileDrag();
         e.Handled = true;
         if (files.Count == 0) return;
+        if (shelf)
+        {
+            ShelfStore.Add(files);
+            Shelf.Bump();
+            return;
+        }
         if (TaskAt(pos) is { } t)
         {
             _model.OpenWith(t.Group, files);
@@ -213,13 +271,59 @@ public sealed class BarView : Panel
             if (pos.X > b.Bounds.X + b.Bounds.Width / 2) idx = Settings.Current.Pinned.IndexOf(b.Group.Pin!) + 1;
         }
         _model.PinFiles(files.Where(IsApp).ToList(), idx);
+        var rest = files.Where(f => !IsApp(f)).ToList();
+        if (rest.Count > 0 && Settings.Current.ShelfOn) { ShelfStore.Add(rest); Shelf.Bump(); }
     }
 
     /// <summary>Jendela minta perhatian: tandai ikonnya sampai jendela itu dibuka.</summary>
     private void OnFlash(IntPtr h)
     {
+        // Selama fokus, gangguan ditahan dulu dan baru ditandai saat waktunya selesai.
+        if (FocusTimer.Running) { _heldFlash.Add(h); return; }
         foreach (var b in _tasks.Values)
             if (b.Group.Windows.Any(w => w.Handle == h) && h != _model.Foreground) b.Attention = true;
+    }
+
+    // ---------- Fokus ----------
+    private readonly HashSet<IntPtr> _heldFlash = new();
+    private readonly DispatcherTimer _focusTick;
+    private DispatcherTimer? _doneAnim;
+
+    private void OnFocus()
+    {
+        if (FocusTimer.Running) _focusTick.Start(); else _focusTick.Stop();
+        UpdateFocusLine();
+        Clock.InvalidateMeasure();
+        Clock.InvalidateVisual();
+        InvalidateMeasure();
+        if (!FocusTimer.Running && _heldFlash.Count > 0)
+        {
+            var held = _heldFlash.ToList();
+            _heldFlash.Clear();
+            foreach (var h in held) OnFlash(h);
+        }
+    }
+
+    private void UpdateFocusLine()
+    {
+        _backdrop.Progress = FocusTimer.Running ? FocusTimer.Progress : double.NaN;
+        _backdrop.InvalidateVisual();
+    }
+
+    /// <summary>Waktu habis: garis menyala dua kali lalu memudar.</summary>
+    private void OnFocusDone(int minutes)
+    {
+        var t0 = DateTime.UtcNow;
+        _doneAnim?.Stop();
+        _doneAnim = new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Render, (_, _) =>
+        {
+            double s = (DateTime.UtcNow - t0).TotalSeconds;
+            if (s > 2.2) { _backdrop.Done = 0; _backdrop.InvalidateVisual(); _doneAnim!.Stop(); return; }
+            double pulse = 0.5 + 0.5 * Math.Cos(s * Math.PI * 2 / 0.7);
+            _backdrop.Done = pulse * Math.Clamp(1 - (s - 1.4) / 0.8, 0, 1);
+            _backdrop.InvalidateVisual();
+        });
+        _doneAnim.Start();
     }
 
     /// <summary>Klik kanan di bagian kosong bar.</summary>
@@ -278,6 +382,12 @@ public sealed class BarView : Panel
         _src.TrayChanged -= SyncTray;
         _eqTimer.Stop();
         ShellEvents.Flash -= OnFlash;
+        ShelfStore.Changed -= OnShelf;
+        _dragOff.Stop();
+        FocusTimer.Changed -= OnFocus;
+        FocusTimer.Finished -= OnFocusDone;
+        _focusTick.Stop();
+        _doneAnim?.Stop();
         Settings.Changed -= OnSettings;
     }
 
@@ -299,6 +409,8 @@ public sealed class BarView : Panel
         Chevron.IsVisible = set.TrayIcons && _src.TrayAvailable
             ? TrayOverflow.Count > 0
             : set.TrayButton && (set.HideWindowsTaskbar || !OperatingSystem.IsWindows());
+        Shelf.IsVisible = ShelfShown;
+        Shelf.Count = ShelfStore.Items.Count;
         Chevron.Tip = set.TrayIcons && _src.TrayAvailable ? "Ikon tersembunyi" : "Ikon tray Windows";
         Start.IconPx = set.IconPx - 2;
         foreach (var t in _tasks.Values) { t.IconPx = set.IconPx; t.SlotW = TaskW; }
@@ -414,6 +526,7 @@ public sealed class BarView : Panel
 
     // ---------- Tata letak ----------
     private double TaskW => BarH - 6;
+    private double ShelfW => Math.Round(BarH * 0.92);
     private const double Pad = 5, Gap = 2, SepM = 6;
 
     /// <summary>Lebar tujuan tombol aplikasi: lebih lebar untuk aplikasi aktif yang memperlihatkan namanya.</summary>
@@ -444,13 +557,14 @@ public sealed class BarView : Panel
         double tasksW = order.Sum(WidthOf) + Math.Max(0, order.Count - 1) * Gap;
         double leftW = startW + (order.Count > 0 ? SepM + tasksW : 0);
         var right = new List<Control>();
+        if (Shelf.IsVisible) right.Add(Shelf);
         if (Chevron.IsVisible) right.Add(Chevron);
         right.AddRange(_trayOrder);
         right.Add(Status);
         right.Add(Clock);
         double chevW = 30;
         double rightW = 0;
-        double RW(Control c) => c == Chevron ? chevW : c is TrayButton ? TrayW : c.DesiredSize.Width;
+        double RW(Control c) => c == Chevron ? chevW : c == Shelf ? ShelfW : c is TrayButton ? TrayW : c.DesiredSize.Width;
         foreach (var c in right) rightW += RW(c) + Gap;
 
         double x;
@@ -573,7 +687,7 @@ public sealed class BarView : Panel
         _backdrop.PlateA = Math.Clamp(_plA.Value, 0, 1);
         double dl = double.MaxValue;
         foreach (var (c, x, w) in _plan)
-            if (c == Chevron || c == Status || c == Clock || c is TrayButton) dl = Math.Min(dl, _x.TryGetValue(c, out var sp2) ? sp2.Value : x);
+            if (c == Shelf || c == Chevron || c == Status || c == Clock || c is TrayButton) dl = Math.Min(dl, _x.TryGetValue(c, out var sp2) ? sp2.Value : x);
         _backdrop.DividerX = Floating && dl < double.MaxValue && _tasks.Count > 0 ? dl - SepM - _pillL.Value : double.NaN;
         _backdrop.InvalidateVisual();
 
