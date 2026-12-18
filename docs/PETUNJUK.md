@@ -1,6 +1,15 @@
-# Byte Bar 1.8.1
+# Byte Bar 1.9.0
 
 Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte ada di atas layar, Byte Bar di bawah, jadi keduanya tidak saling menutupi.
+
+## Yang baru di 1.9.0
+
+- **Cuaca di bar:** suhu sekarang tampil di samping jam dengan ikon cuacanya. Klik untuk membuka kalender, yang kini menunjukkan cuaca hari ini, suhu tertinggi dan terendah, serta perkiraan tiga hari ke depan. Arahkan kursor ke suhu untuk ringkasan seperti "Besok kemungkinan hujan".
+- Kotanya ditebak dari zona waktu Windows, jadi tidak perlu izin lokasi. Kalau kurang tepat, ketik kota lain di Pengaturan > Perilaku > **Cuaca**, atau klik kanan suhu > Ganti kota. Satuan suhu bisa Otomatis, °C, atau °F. Datanya dari Open-Meteo, gratis dan tanpa akun, diperbarui setiap 30 menit.
+- Cuaca bisa dimatikan di Pengaturan > Perilaku > **Cuaca di bar**, atau klik kanan suhu > Jangan tampilkan cuaca.
+- **Kabar versi baru:** sehari sekali Byte Bar melihat halaman rilis di GitHub. Kalau ada versi baru, muncul satu tip pelan di atas tombol Start, lalu tautannya tetap ada di menu klik kanan tombol Start dan di Pengaturan > Tentang. Tidak ada yang diunduh tanpa kamu, dan pengecekannya bisa dimatikan di Pengaturan > Tentang.
+- **Pusat cepat lebih rapi:** geser volume dan kecerahan kini sejajar dengan ikon dan angkanya, ikon di kotak tombol rata kiri dengan namanya, dan baris status jaringan serta baterai lebih tenang.
+- RAM tetap hemat: diukur dengan data contoh, sekitar 52 MB saat diam dan sekitar 67 MB setelah panel dibuka.
 
 ## Yang baru di 1.8.1
 

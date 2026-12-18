@@ -54,6 +54,19 @@ public sealed class Settings
     public bool ShowDate { get; set; } = true;
     public bool WheelVolume { get; set; } = true;
     public bool Glass { get; set; } = true;
+    /// <summary>Cuaca di bar dan kalender.</summary>
+    public bool WeatherOn { get; set; } = true;
+    /// <summary>Kota yang diketik di Pengaturan. Kosong: ditebak dari zona waktu.</summary>
+    public string WeatherCity { get; set; } = "";
+    public string WeatherPlace { get; set; } = "";
+    public double? WeatherLat { get; set; }
+    public double? WeatherLon { get; set; }
+    /// <summary>"Otomatis", "C", atau "F".</summary>
+    public string WeatherUnit { get; set; } = "Otomatis";
+    /// <summary>Cek sehari sekali apakah ada versi baru di GitHub.</summary>
+    public bool CheckUpdates { get; set; } = true;
+    /// <summary>Versi baru terakhir yang sudah diberitahukan lewat tip di bar.</summary>
+    public string UpdateTold { get; set; } = "";
     public bool FirstRunDone { get; set; }
     public bool PinsImported { get; set; }
     public List<PinnedApp> Pinned { get; set; } = new();

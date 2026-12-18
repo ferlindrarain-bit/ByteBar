@@ -32,6 +32,7 @@ public sealed class BarView : Panel
     public GlyphButton Chevron { get; } = new() { Glyph = "chevron-up", GlyphSize = 16, Tip = L.T("Ikon tray Windows", "Windows tray icons") };
     public StatusPill Status { get; } = new();
     public ClockButton Clock { get; } = new();
+    public WeatherButton Weather { get; } = new();
     /// <summary>Saku: tempat menitipkan file sebentar.</summary>
     public ShelfButton Shelf { get; } = new();
     /// <summary>Lagu yang sedang diputar, dengan tombol putar saat disentuh.</summary>
@@ -64,7 +65,7 @@ public sealed class BarView : Panel
         Children.Add(_backdrop);
         Children.Add(_sep1);
         Children.Add(_sep2);
-        foreach (var b in new BarButton[] { Start, Shelf, Chevron, Status, Clock, _sliver })
+        foreach (var b in new BarButton[] { Start, Shelf, Chevron, Status, Weather, Clock, _sliver })
         {
             Children.Add(b);
             b.Clicked += (s, m) => ButtonClicked?.Invoke(s, m);
@@ -83,6 +84,15 @@ public sealed class BarView : Panel
             else ButtonClicked?.Invoke(s, m);
         };
         Status.Wheel += (_, d) => VolumeWheel?.Invoke(d);
+        Weather.Changed += () =>
+        {
+            bool show = WeatherShown;
+            if (show == Weather.IsVisible) { InvalidateMeasure(); InvalidateArrange(); return; }
+            Weather.IsVisible = show;
+            if (!show) _x.Remove(Weather);
+            InvalidateMeasure();
+            InvalidateArrange();
+        };
         _sliver.Clicked += (_, m) => { if (m == MouseButton.Left) _src.ShowDesktop(); };
         Status.SetStatus(src.Status);
         src.StatusChanged += OnStatus;
@@ -362,6 +372,8 @@ public sealed class BarView : Panel
         }
     });
 
+    private bool WeatherShown => Settings.Current.WeatherOn && Weather.HasData;
+
     private bool MediaShown => Settings.Current.MediaPill && _mediaNow != null && !string.IsNullOrWhiteSpace(_mediaNow.Title);
 
     /// <summary>Cocokkan sumber media dengan tombol aplikasinya, lalu nyalakan equalizer kecil di sana.</summary>
@@ -439,6 +451,7 @@ public sealed class BarView : Panel
             ? TrayOverflow.Count > 0
             : set.TrayButton && (set.HideWindowsTaskbar || !OperatingSystem.IsWindows());
         Shelf.IsVisible = ShelfShown;
+        Weather.IsVisible = WeatherShown;
         NowPlaying.BarH = BarH;
         NowPlaying.IsVisible = MediaShown;
         Shelf.Count = ShelfStore.Items.Count;
@@ -595,6 +608,7 @@ public sealed class BarView : Panel
         if (Chevron.IsVisible) right.Add(Chevron);
         right.AddRange(_trayOrder);
         right.Add(Status);
+        if (Weather.IsVisible) right.Add(Weather);
         right.Add(Clock);
         double chevW = 30;
         double rightW = 0;
@@ -722,7 +736,7 @@ public sealed class BarView : Panel
         _backdrop.PlateA = Math.Clamp(_plA.Value, 0, 1);
         double dl = double.MaxValue;
         foreach (var (c, x, w) in _plan)
-            if (c == NowPlaying || c == Shelf || c == Chevron || c == Status || c == Clock || c is TrayButton) dl = Math.Min(dl, _x.TryGetValue(c, out var sp2) ? sp2.Value : x);
+            if (c == NowPlaying || c == Shelf || c == Chevron || c == Status || c == Weather || c == Clock || c is TrayButton) dl = Math.Min(dl, _x.TryGetValue(c, out var sp2) ? sp2.Value : x);
         _backdrop.DividerX = Floating && dl < double.MaxValue && _tasks.Count > 0 ? dl - SepM - _pillL.Value : double.NaN;
         _backdrop.InvalidateVisual();
 

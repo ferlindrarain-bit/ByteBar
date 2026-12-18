@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -26,6 +27,7 @@ public sealed class CalendarView : StackPanel
         Spacing = 4;
         Children.Add(_time);
         Children.Add(_date);
+        Children.Add(_weather);
         Children.Add(new Border { Height = 10 });
         Children.Add(Ui.Line());
         Children.Add(new Border { Height = 8 });
@@ -49,9 +51,55 @@ public sealed class CalendarView : StackPanel
 
         _tick = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _tick.Tick += (_, _) => { UpdateTime(); UpdateFocus(); };
-        AttachedToVisualTree += (_, _) => { _tick.Start(); UpdateTime(); BuildFocus(); Services.FocusTimer.Changed += BuildFocus; };
-        DetachedFromVisualTree += (_, _) => { _tick.Stop(); Services.FocusTimer.Changed -= BuildFocus; };
+        AttachedToVisualTree += (_, _) => { _tick.Start(); UpdateTime(); BuildFocus(); BuildWeather(); Services.FocusTimer.Changed += BuildFocus; Services.Weather.Changed += OnWeather; };
+        DetachedFromVisualTree += (_, _) => { _tick.Stop(); Services.FocusTimer.Changed -= BuildFocus; Services.Weather.Changed -= OnWeather; };
         Reset();
+    }
+
+    // ---------- Cuaca ----------
+    private readonly Grid _weather = new() { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto"), Margin = new Thickness(0, 14, 0, 0) };
+
+    private void OnWeather() => Avalonia.Threading.Dispatcher.UIThread.Post(BuildWeather);
+
+    private void BuildWeather()
+    {
+        _weather.Children.Clear();
+        var w = Services.Weather.Current;
+        _weather.IsVisible = w != null && Settings.Current.WeatherOn;
+        if (w == null) return;
+
+        var icon = new WeatherIcon(34) { VerticalAlignment = VerticalAlignment.Center };
+        icon.Set(w.Code, w.IsDay);
+        _weather.Children.Add(icon);
+
+        var temp = new TextBlock { Text = Services.Weather.Deg(w.Temp), FontSize = 28, FontWeight = FontWeight.Light, Foreground = Tone.B(Tone.Text), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 10, 0) };
+        Grid.SetColumn(temp, 1);
+        _weather.Children.Add(temp);
+
+        var txt = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
+        txt.Children.Add(Ui.Text(Services.Weather.Label(w.Code), 13, FontWeight.SemiBold));
+        var sub = w.Place;
+        if (w.Days.Count > 0) sub += L.T($", {Services.Weather.Deg(w.Days[0].Max)} / {Services.Weather.Deg(w.Days[0].Min)}", $", {Services.Weather.Deg(w.Days[0].Max)} / {Services.Weather.Deg(w.Days[0].Min)}");
+        var subT = Ui.Text(sub, 12, null, Tone.Muted);
+        subT.TextTrimming = TextTrimming.CharacterEllipsis;
+        txt.Children.Add(subT);
+        Grid.SetColumn(txt, 2);
+        _weather.Children.Add(txt);
+
+        var days = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var d in w.Days.Skip(1).Take(3))
+        {
+            var col = new StackPanel { Width = 40, Spacing = 2 };
+            col.Children.Add(new TextBlock { Text = d.Date.ToString("ddd", L.Culture), FontSize = 11, Foreground = Tone.B(Tone.Muted), HorizontalAlignment = HorizontalAlignment.Center });
+            var di = new WeatherIcon(20) { HorizontalAlignment = HorizontalAlignment.Center };
+            di.Set(d.Code, true);
+            col.Children.Add(di);
+            col.Children.Add(new TextBlock { Text = Services.Weather.Deg(d.Max), FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = Tone.B(Tone.Text), HorizontalAlignment = HorizontalAlignment.Center });
+            ToolTip.SetTip(col, $"{d.Date.ToString("dddd, d MMMM", L.Culture)}: {Services.Weather.Label(d.Code)}, {Services.Weather.Deg(d.Max)} / {Services.Weather.Deg(d.Min)}");
+            days.Children.Add(col);
+        }
+        Grid.SetColumn(days, 3);
+        _weather.Children.Add(days);
     }
 
     // ---------- Fokus ----------

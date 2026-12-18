@@ -16,7 +16,7 @@ namespace ByteBar;
 /// </summary>
 public partial class SettingsWindow : Window
 {
-    public const string Version = "1.8.1";
+    public const string Version = "1.9.0";
 
     /// <summary>Sumber sistem, untuk daftar ikon tray di halaman Tampilan.</summary>
     public static ByteBar.Services.ISystemSource? Source { get; set; }
@@ -276,6 +276,15 @@ public partial class SettingsWindow : Window
             ToggleRow(L.T("Ubah volume dengan roda mouse", "Scroll to change volume"), L.T("Putar roda mouse di atas ikon status.", "Scroll over the status icons."),
                 () => Settings.Current.WheelVolume, v => Settings.Current.WheelVolume = v)));
 
+        p.Children.Add(Section(L.T("Cuaca", "Weather")));
+        p.Children.Add(Card(
+            ToggleRow(L.T("Cuaca di bar", "Weather on the bar"), L.T("Suhu tampil di samping jam, dan perkiraan beberapa hari ada di kalender. Data dari Open-Meteo, tanpa akun.", "The temperature shows next to the clock, and the forecast is in the calendar. Data from Open-Meteo, no account needed."),
+                () => Settings.Current.WeatherOn, v => Settings.Current.WeatherOn = v),
+            CityRow(),
+            ChoiceRow(L.T("Satuan suhu", "Temperature unit"), L.T("Otomatis memakai Fahrenheit hanya di Amerika Serikat.", "Automatic uses Fahrenheit only in the United States."),
+                new[] { ("Otomatis", L.T("Otomatis", "Automatic")), ("C", "°C"), ("F", "°F") },
+                () => Settings.Current.WeatherUnit, v => { Settings.Current.WeatherUnit = v; Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = Services.Weather.Refresh()); })));
+
         p.Children.Add(Section(L.T("Gerak dan sistem", "Motion and system")));
         p.Children.Add(Card(
             ChoiceRow(L.T("Gaya gerak", "Motion"), L.T("Seberapa cepat ikon dan panel bergerak.", "How fast icons and panels move."),
@@ -283,6 +292,45 @@ public partial class SettingsWindow : Window
                 () => Settings.Current.Motion, v => Settings.Current.Motion = v),
             ToggleRow(L.T("Mulai bersama Windows", "Start with Windows"), L.T("Byte Bar langsung aktif setiap kali komputer menyala.", "Byte Bar is ready every time your PC turns on."),
                 () => StartupManager.IsEnabled, v => StartupManager.Set(v), StartupManager.Supported)));
+    }
+
+    private static string CityDesc()
+    {
+        var w = Services.Weather.Current;
+        if (w != null) return string.IsNullOrWhiteSpace(Settings.Current.WeatherCity)
+            ? L.T($"Sekarang {w.Place}, ditebak dari zona waktu Windows. Ketik kota lain kalau kurang tepat.", $"Now {w.Place}, guessed from your Windows time zone. Type another city if that's wrong.")
+            : L.T($"Sekarang {w.Place}. Kosongkan untuk menebak dari zona waktu Windows.", $"Now {w.Place}. Leave it empty to guess from your Windows time zone.");
+        return Services.Weather.Note.Length > 0 ? Services.Weather.Note : L.T("Ketik nama kotamu, lalu tekan Enter.", "Type your city, then press Enter.");
+    }
+
+    private Control CityRow()
+    {
+        var box = new TextBox { Text = Settings.Current.WeatherCity, Watermark = L.T("Nama kota", "City name"), Width = 170, FontSize = 13.5, Classes = { "search" } };
+        var frame = new Border { Background = Brushes.Black, BorderBrush = new SolidColorBrush(Color.Parse("#34343A")), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(8, 0), Height = 36, Child = box, VerticalAlignment = VerticalAlignment.Center };
+        box.VerticalAlignment = VerticalAlignment.Center;
+        box.GotFocus += (_, _) => frame.BorderBrush = new SolidColorBrush(Color.Parse("#8C8C87"));
+        box.LostFocus += (_, _) => frame.BorderBrush = new SolidColorBrush(Color.Parse("#34343A"));
+        var use = new Button { Content = L.T("Pakai", "Use"), Margin = new Thickness(8, 0, 0, 0) };
+        use.Classes.Add("ghost");
+        var right = new StackPanel { Orientation = Orientation.Horizontal };
+        right.Children.Add(frame); right.Children.Add(use);
+        var row = (Grid)Row(L.T("Kota", "City"), CityDesc(), right);
+        var desc = (TextBlock)((StackPanel)row.Children[0]).Children[1];
+        async void Apply()
+        {
+            use.IsEnabled = false;
+            desc.Text = L.T("Mencari kota...", "Looking up the city...");
+            try
+            {
+                var found = await Services.Weather.SetCity(box.Text ?? "");
+                desc.Text = found == null ? (Services.Weather.Note.Length > 0 ? Services.Weather.Note : CityDesc()) : CityDesc();
+            }
+            catch { desc.Text = L.T("Kota belum bisa dicari. Periksa internet lalu coba lagi.", "Couldn't look up the city. Check your internet and try again."); }
+            finally { use.IsEnabled = true; }
+        }
+        use.Click += (_, _) => Apply();
+        box.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) { e.Handled = true; Apply(); } };
+        return row;
     }
 
     private Control LanguageRow() =>
@@ -306,6 +354,11 @@ public partial class SettingsWindow : Window
         t.Children.Add(new TextBlock { Text = L.T("Versi " + Version + " untuk Windows 10 dan 11", "Version " + Version + " for Windows 10 and 11"), Classes = { "muted" }, FontSize = 13 });
         top.Children.Add(t);
         p.Children.Add(top);
+
+        p.Children.Add(Section(L.T("Versi baru", "Updates")));
+        p.Children.Add(Card(UpdateRow(),
+            ToggleRow(L.T("Cek versi baru otomatis", "Check for updates automatically"), L.T("Sehari sekali Byte Bar melihat halaman rilis di GitHub. Tidak ada yang diunduh tanpa kamu.", "Once a day Byte Bar looks at its releases page on GitHub. Nothing downloads without you."),
+                () => Settings.Current.CheckUpdates, v => Settings.Current.CheckUpdates = v)));
 
         p.Children.Add(Section(L.T("Pintasan", "Shortcuts")));
         p.Children.Add(Card(
@@ -338,6 +391,57 @@ public partial class SettingsWindow : Window
         p.Children.Add(Card(
             Row(L.T("Pengaturan dan catatan", "Settings and logs"), L.T("Tersimpan di folder ByteBar di AppData milikmu.", "Saved in the ByteBar folder in your AppData."), Ghost(L.T("Buka folder", "Open folder"), OpenDataFolder)),
             Row(L.T("Kembalikan pengaturan awal", "Reset settings"), L.T("Semua pilihan kembali seperti semula. Aplikasi yang disematkan tetap ada.", "Every option goes back to the default. Your pinned apps stay."), reset)));
+    }
+
+    private Control UpdateRow()
+    {
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        var t = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0) };
+        var title = new TextBlock { FontSize = 14, FontWeight = FontWeight.SemiBold };
+        var desc = new TextBlock { Classes = { "muted" }, TextWrapping = TextWrapping.Wrap };
+        t.Children.Add(title);
+        t.Children.Add(desc);
+        g.Children.Add(t);
+        var btn = new Button { VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(btn, 1);
+        g.Children.Add(btn);
+        bool busy = false;
+
+        void Fill()
+        {
+            var nv = Services.Updates.NewVersion;
+            btn.Classes.Clear();
+            if (nv != null)
+            {
+                title.Text = L.T("Byte Bar " + nv + " sudah ada", "Byte Bar " + nv + " is out");
+                desc.Text = L.T("Unduh dari halaman rilis, tutup Byte Bar, lalu ganti ByteBar.exe yang lama. Pengaturanmu tetap.", "Download it from the releases page, quit Byte Bar, then replace the old ByteBar.exe. Your settings stay.");
+                btn.Classes.Add("primary");
+                btn.Content = L.T("Buka halaman unduhan", "Open download page");
+            }
+            else
+            {
+                btn.Classes.Add("ghost");
+                title.Text = busy ? L.T("Sedang mengecek", "Checking") : L.T("Versi " + Version, "Version " + Version);
+                desc.Text = busy ? L.T("Melihat halaman rilis di GitHub.", "Looking at the releases page on GitHub.")
+                    : Services.Updates.Failed ? L.T("Belum bisa mengecek. Periksa internet lalu coba lagi.", "Couldn't check. Check your internet and try again.")
+                    : Services.Updates.CheckedAt is DateTime at ? L.T("Ini versi terbaru. Dicek pukul " + at.ToString("HH:mm") + ".", "You're up to date. Checked at " + at.ToString("t") + ".")
+                    : L.T("Belum dicek hari ini.", "Not checked yet today.");
+                btn.Content = L.T("Cek sekarang", "Check now");
+                btn.IsEnabled = !busy;
+            }
+        }
+        btn.Click += async (_, _) =>
+        {
+            if (Services.Updates.NewVersion != null) { Launch(Services.Updates.Page); return; }
+            busy = true; Fill();
+            await Services.Updates.Check();
+            busy = false; Fill();
+        };
+        void OnChanged() => Fill();
+        Services.Updates.Changed += OnChanged;
+        g.DetachedFromVisualTree += (_, _) => Services.Updates.Changed -= OnChanged;
+        Fill();
+        return g;
     }
 
     // ================= Bagian kecil =================

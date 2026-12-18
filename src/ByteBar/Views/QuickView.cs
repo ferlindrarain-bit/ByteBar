@@ -18,8 +18,8 @@ public sealed class QuickView : StackPanel
     private readonly TextBlock _brightText = Ui.Text("", 12, FontWeight.Medium, Tone.Muted);
     private readonly GlyphButtonLite _volIcon;
     private readonly Grid _brightRow;
-    private readonly TextBlock _netLine = Ui.Text("", 12.5, FontWeight.Medium);
-    private readonly TextBlock _battLine = Ui.Text("", 12.5, FontWeight.Medium);
+    private readonly TextBlock _netLine = Ui.Text("", 12.5, null, Tone.Ash);
+    private readonly TextBlock _battLine = Ui.Text("", 12.5, null, Tone.Ash);
     private readonly Button _darkTile;
     private readonly Button _wifiTile;
     private bool _updating;
@@ -51,7 +51,9 @@ public sealed class QuickView : StackPanel
 
         // Volume
         _volIcon = new GlyphButtonLite(() => { _src.ToggleMute(); Refresh(); }) { Tip = L.T("Bisukan / bunyikan", "Mute / unmute") };
-        Children.Add(SliderRow(_volIcon, _vol, _volText));
+        var sliders = new StackPanel { Spacing = 0 };
+        Children.Add(sliders);
+        sliders.Children.Add(SliderRow(_volIcon, _vol, _volText));
         _vol.PropertyChanged += (_, e) =>
         {
             if (e.Property != RangeBase.ValueProperty || _updating) return;
@@ -60,8 +62,8 @@ public sealed class QuickView : StackPanel
         };
 
         // Kecerahan
-        _brightRow = SliderRow(new GlyphIcon("sun", 20, Color.Parse("#DCDCD6")) { Margin = new Thickness(6, 0) }, _bright, _brightText);
-        Children.Add(_brightRow);
+        _brightRow = SliderRow(new GlyphIcon("sun", 20, Color.Parse("#DCDCD6")), _bright, _brightText);
+        sliders.Children.Add(_brightRow);
         _bright.PropertyChanged += (_, e) =>
         {
             if (e.Property != RangeBase.ValueProperty || _updating) return;
@@ -69,7 +71,7 @@ public sealed class QuickView : StackPanel
             _brightText.Text = $"{(int)Math.Round(_bright.Value)}%";
         };
 
-        var info = new StackPanel { Spacing = 6, Margin = new Thickness(4, 0) };
+        var info = new StackPanel { Spacing = 4, Margin = new Thickness(6, 0) };
         info.Children.Add(_netLine);
         info.Children.Add(_battLine);
         Children.Add(info);
@@ -96,7 +98,7 @@ public sealed class QuickView : StackPanel
     private static Button Tile(string glyph, string label, string tip, Action click)
     {
         var sp = new StackPanel { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Left };
-        sp.Children.Add(new GlyphIcon(glyph, 20, Color.Parse("#EDEDE8")));
+        sp.Children.Add(new GlyphIcon(glyph, 20, Color.Parse("#EDEDE8")) { HorizontalAlignment = HorizontalAlignment.Left });
         sp.Children.Add(Ui.Text(label, 12, FontWeight.Medium));
         var b = new Button { Content = sp, Height = 72, Margin = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(12, 10) };
         b.Classes.Add("tile");
@@ -107,13 +109,16 @@ public sealed class QuickView : StackPanel
 
     private static Grid SliderRow(Control icon, Slider s, TextBlock val)
     {
-        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,44") };
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("34,*,44"), Height = 40 };
+        icon.HorizontalAlignment = HorizontalAlignment.Center;
+        icon.VerticalAlignment = VerticalAlignment.Center;
         g.Children.Add(icon);
         s.Margin = new Thickness(8, 0);
         s.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(s, 1);
         g.Children.Add(s);
         val.HorizontalAlignment = HorizontalAlignment.Right;
+        val.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(val, 2);
         g.Children.Add(val);
         return g;

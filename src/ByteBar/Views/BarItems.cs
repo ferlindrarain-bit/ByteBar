@@ -391,3 +391,55 @@ public sealed class DesktopSliver : BarButton
         ctx.DrawRectangle(new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)), null, new Rect(0, r.Height * 0.25, 1, r.Height * 0.5));
     }
 }
+
+/// <summary>Cuaca saat ini: ikon dan suhu. Klik untuk membuka kalender dan perkiraan beberapa hari.</summary>
+public sealed class WeatherButton : BarButton
+{
+    private static readonly Typeface Face = new("Inter", FontStyle.Normal, FontWeight.Medium);
+
+    public WeatherButton()
+    {
+        Tip = L.T("Cuaca", "Weather");
+        AttachedToVisualTree += (_, _) => { Services.Weather.Changed += OnWeather; Update(); };
+        DetachedFromVisualTree += (_, _) => Services.Weather.Changed -= OnWeather;
+        Update();
+    }
+
+    public bool HasData => Services.Weather.Current != null;
+
+    private void OnWeather() => Dispatcher.UIThread.Post(Update);
+
+    private void Update()
+    {
+        var w = Services.Weather.Current;
+        if (w != null) Tip = Services.Weather.Summary(w);
+        InvalidateMeasure();
+        InvalidateVisual();
+        Changed?.Invoke();
+    }
+
+    /// <summary>Data cuaca muncul atau hilang, jadi bar perlu menata ulang.</summary>
+    public event Action? Changed;
+
+    private FormattedText? Text()
+    {
+        var w = Services.Weather.Current;
+        return w == null ? null : new FormattedText(Services.Weather.Deg(w.Temp), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Face, 12.5, new SolidColorBrush(Tone.Bone));
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var t = Text();
+        return new Size(t == null ? 0 : 8 + 20 + 5 + Math.Ceiling(t.Width) + 4, availableSize.Height);
+    }
+
+    protected override void RenderContent(DrawingContext ctx, Rect r)
+    {
+        var w = Services.Weather.Current;
+        var t = Text();
+        if (w == null || t == null) return;
+        double y = (r.Height - 20) / 2 - 1;
+        WeatherIcon.Draw(ctx, new Rect(8, y, 20, 20), Services.Weather.KindOf(w.Code), w.IsDay);
+        ctx.DrawText(t, new Point(8 + 20 + 5, (r.Height - t.Height) / 2 - 1));
+    }
+}

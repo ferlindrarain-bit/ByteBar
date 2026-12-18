@@ -13,6 +13,7 @@
 - **Fokus di jam.** Klik kanan jam, pilih 25 menit. Jam berubah jadi hitung mundur, dan aplikasi yang minta perhatian baru ditandai setelah waktunya habis.
 - **Aplikasi aktif ditandai namanya**, pratinjau jendela yang tetap terbuka selama kursor di atasnya, dan ikon tray (Discord, OneDrive, antivirus) langsung di bar.
 - **Start yang cepat.** Ctrl + Alt + Spasi dari mana saja, ketik nama aplikasi, atau hitung langsung seperti `15% * 200`.
+- **Cuaca di samping jam.** Suhu sekarang di bar dan perkiraan tiga hari di kalender. Kotanya ditebak dari zona waktu Windows dan bisa diganti, tanpa akun.
 - **Ringan.** Sejak 1.8.1 memakai kurang dari separuh RAM versi sebelumnya, dan memori panel dikembalikan ke Windows setelah panel ditutup.
 - **Dua bahasa.** Tampilan otomatis mengikuti bahasa Windows, dan bisa diganti kapan saja di Pengaturan, Tampilan.
 - **Aman dicoba.** Taskbar Windows hanya disembunyikan selama Byte Bar berjalan, dan kembali sendiri saat Byte Bar ditutup atau mati.
@@ -45,6 +46,7 @@ Byte Bar is a free replacement taskbar for Windows 10 and 11 (64-bit). It runs a
 - **Shelf for files:** drop files on the bar, switch windows, then drag them out wherever you need them.
 - **Focus timer in the clock:** right-click the clock for a 15, 25 or 50 minute countdown. Attention alerts from other apps wait until it ends.
 - Active app labels, window previews, tray icons in the bar, and a fast Start with a built-in calculator.
+- **Weather next to the clock:** the temperature on the bar and a three-day forecast in the calendar. The city is guessed from your Windows time zone and can be changed, no account needed.
 - Light on memory: since 1.8.1 it uses less than half the RAM of earlier versions.
 
 [Download the latest release](https://github.com/ferlindrarain-bit/ByteBar/releases/latest). If SmartScreen warns you, choose **More info** and **Run anyway**. The interface follows your Windows language (English or Indonesian), and you can switch it in Settings, Appearance.

@@ -56,6 +56,7 @@ public sealed class Shell
     {
         Src = src;
         FocusTimer.Finished += OnFocusFinished;
+        Services.Updates.Changed += OnUpdateFound;
         Model = new TaskModel(src);
         FlyoutWindow.OwnHandle = h => src.AddOwnWindow(h);
 
@@ -331,7 +332,7 @@ public sealed class Shell
         if (btn == v.Start) ToggleLauncher(bw);
         else if (btn == v.Status) Toggle(_quickWin, bw, btn, () => Quick.Refresh());
         else if (btn == v.NowPlaying) Toggle(_quickWin, bw, btn, () => Quick.Refresh());
-        else if (btn == v.Clock) Toggle(_calWin, bw, btn, () => Calendar.Reset());
+        else if (btn == v.Clock || btn == v.Weather) Toggle(_calWin, bw, btn, () => Calendar.Reset());
         else if (btn == v.Shelf) Toggle(_shelfWin, bw, btn, () => _shelfView.Refresh());
         else if (btn == v.Chevron)
         {
@@ -496,6 +497,23 @@ public sealed class Shell
         if (autoHide) _tipHide.Start();
     }
 
+    /// <summary>Sekali saja per versi: tip pelan di atas tombol Start, lalu tetap ada di menu bar dan Tentang.</summary>
+    private void OnUpdateFound()
+    {
+        var nv = Services.Updates.NewVersion;
+        if (nv == null || Settings.Current.UpdateTold == nv || AnyPanelOpen) return;
+        var bw = PrimaryBar;
+        if (bw == null) return;
+        Settings.Current.UpdateTold = nv;
+        Settings.Save();
+        _tipWin.Body = new TipView(L.T($"Byte Bar {nv} sudah ada. Klik kanan tombol ini untuk melihatnya.", $"Byte Bar {nv} is out. Right-click this button to see it."));
+        _tipWin.Owner2 = bw.View.Start;
+        _tipWin.ShowAbove(Anchor(bw, bw.View.Start), 8);
+        _tipHide.Stop();
+        _tipHide.Interval = TimeSpan.FromSeconds(7);
+        _tipHide.Start();
+    }
+
     private void OnFocusFinished(int minutes)
     {
 #if WINDOWS
@@ -558,6 +576,18 @@ public sealed class Shell
             });
             return;
         }
+        if (from == bw.View.Weather)
+        {
+            ShowMenu(bw, anchor, Services.Weather.Current?.Place ?? L.T("Cuaca", "Weather"), new List<MenuView.Item>
+            {
+                new("calendar", L.T("Lihat perkiraan cuaca", "See the forecast"), () => Toggle(_calWin, bw, bw.View.Weather, () => Calendar.Reset())),
+                new("restart", L.T("Perbarui sekarang", "Refresh now"), () => _ = Services.Weather.Refresh()),
+                new("globe", L.T("Ganti kota", "Change city"), () => OpenSettingsAt?.Invoke("behavior")),
+                MenuView.Sep,
+                new("close", L.T("Jangan tampilkan cuaca", "Hide the weather"), () => { Settings.Current.WeatherOn = false; Settings.Save(); }),
+            });
+            return;
+        }
         if (from == bw.View.Clock)
         {
             // Klik kanan jam: mulai atau atur waktu fokus tanpa membuka kalender.
@@ -582,6 +612,11 @@ public sealed class Shell
             MenuView.Sep,
             new("close", L.T("Keluar dari Byte Bar", "Quit Byte Bar"), () => Quit?.Invoke(), true),
         };
+        if (Services.Updates.NewVersion is string nv)
+        {
+            items.Insert(0, MenuView.Sep);
+            items.Insert(0, new("download", L.T("Byte Bar " + nv + " sudah ada", "Byte Bar " + nv + " is out"), () => OpenSettingsAt?.Invoke("about")));
+        }
         ShowMenu(bw, anchor, "Byte Bar", items);
     }
 

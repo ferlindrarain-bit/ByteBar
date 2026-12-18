@@ -23,6 +23,8 @@ AppBuilder.Configure<App>()
     .SetupWithoutStarting();
 
 Settings.Current.Pinned = DemoSource.DefaultPins();
+ByteBar.Services.Weather.Demo = true;
+ByteBar.Services.Weather.Refresh().Wait();
 Settings.Current.FirstRunDone = true;
 
 var wallBmp = new Avalonia.Media.Imaging.Bitmap(System.IO.Path.Combine(AppContext.BaseDirectory, "wallpaper.png"));
@@ -111,6 +113,14 @@ Scene("06-start-cari", flyout: (s, b) =>
 });
 Scene("07-pusat-cepat", flyout: (s, b) => { var v = new QuickView(s); v.Refresh(); return (v, bb => bb.Status); });
 Scene("08-kalender", flyout: (s, b) => { var v = new CalendarView(); v.Reset(); return (v, bb => bb.Clock); });
+Scene("18-ikon-cuaca", flyout: (s, b) =>
+{
+    var g = new Avalonia.Controls.Primitives.UniformGrid { Columns = 5, Margin = new Avalonia.Thickness(16) };
+    foreach (var day in new[] { true, false })
+        foreach (var code in new[] { 0, 1, 2, 3, 45, 53, 63, 65, 73, 95 })
+        { var i = new WeatherIcon(40) { Margin = new Avalonia.Thickness(8) }; i.Set(code, day); g.Children.Add(i); }
+    return (g, bb => bb.Weather);
+});
 Scene("09-pratinjau", flyout: (s, b) =>
 {
     var model = new TaskModel(s);
