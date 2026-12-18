@@ -257,7 +257,7 @@ public sealed class MediaCard : Border
         if (l.Contains("msedge") || l == "edge") return "Edge";
         if (l.Contains("firefox") || l == "308046b0af4a39cb") return "Firefox";
         if (l.Contains("spotify")) return "Spotify";
-        if (s.Length > 20 || !char.IsLetter(s[0])) return "";
+        if (s.Length == 0 || s.Length > 20 || !char.IsLetter(s[0])) return "";
         return char.ToUpperInvariant(s[0]) + s[1..];
     }
 }

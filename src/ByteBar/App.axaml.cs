@@ -147,8 +147,12 @@ public partial class App : Application
         _desk?.Shutdown();
     }
 
+    private bool _cleaned;
+
     private void Cleanup()
     {
+        if (_cleaned) return;
+        _cleaned = true;
         try { Shell?.Shutdown(); } catch (Exception ex) { CrashLog.Write("Menutup bar", ex); }
 #if WINDOWS
         TaskbarHider.Restore();

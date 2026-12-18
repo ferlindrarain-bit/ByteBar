@@ -157,11 +157,16 @@ public sealed class Shell
     private void CheckScreens(bool force)
     {
         var want = WantedScreens();
+        // Saat layar sedang padam atau berganti (misalnya kabel monitor dicabut), Windows bisa sesaat melaporkan
+        // nol layar. Bar yang ada dibiarkan dulu, jangan ditutup semua.
+        if (want.Count == 0) return;
         var sig = string.Join("|", want.Select(s => $"{s.Bounds}@{s.Scaling}")) + Settings.Current.AllMonitors;
         if (!force && sig == _screenSig) return;
         bool changed = sig != _screenSig;
         _screenSig = sig;
         if (!changed) return;
+        // Panel yang terbuka menempel ke bar lama: tutup dulu supaya tidak melayang di tempat yang salah.
+        if (Bars.Count > 0) CloseAll();
 
         // Pakai lagi bar yang ada sebisa mungkin, tambah atau tutup sisanya.
         for (int i = 0; i < want.Count; i++)
@@ -347,6 +352,8 @@ public sealed class Shell
     {
         bw ??= BarUnderCursor();
         if (bw == null) return;
+        // Dari pintasan keyboard saat bar sedang turun (sembunyi otomatis): naikkan dulu barnya.
+        if (bw.Hidden && !bw.FullscreenHere) bw.SetHidden(false);
         Toggle(_launcherWin, bw, bw.View.Start, () => Launcher.Reset());
     }
 
@@ -505,7 +512,7 @@ public sealed class Shell
         var bw = PrimaryBar;
         if (bw == null) return;
         Settings.Current.UpdateTold = nv;
-        Settings.Save();
+        Settings.Save(false);
         _tipWin.Body = new TipView(L.T($"Byte Bar {nv} sudah ada. Klik kanan tombol ini untuk melihatnya.", $"Byte Bar {nv} is out. Right-click this button to see it."));
         _tipWin.Owner2 = bw.View.Start;
         _tipWin.ShowAbove(Anchor(bw, bw.View.Start), 8);

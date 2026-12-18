@@ -36,7 +36,8 @@ public static class Weather
 
     private static readonly HttpClient Http = MakeClient();
     private static DispatcherTimer? _timer;
-    private static bool _busy;
+    private static DispatcherTimer? _retry;
+    private static bool _busy, _again, _failing;
 
     private static HttpClient MakeClient()
     {
@@ -90,7 +91,8 @@ public static class Weather
 
     public static async Task Refresh()
     {
-        if (_busy) return;
+        // Sedang mengambil: ulangi sekali lagi setelah selesai, supaya kota atau satuan yang baru diganti ikut terpakai.
+        if (_busy) { _again = true; return; }
         if (!On) { Current = null; Changed?.Invoke(); return; }
         _busy = true;
         try
@@ -99,31 +101,45 @@ public static class Weather
             var s = Settings.Current;
             if (s.WeatherLat == null || s.WeatherLon == null || string.IsNullOrEmpty(s.WeatherPlace))
             {
+                var cityAtStart = s.WeatherCity;
                 var guess = string.IsNullOrWhiteSpace(s.WeatherCity) ? GuessCity() : s.WeatherCity;
                 if (guess == null) { Note = L.T("Pilih kotamu di bawah supaya cuaca bisa tampil.", "Pick your city below so the weather can show."); return; }
                 var g = await Geocode(guess);
                 if (g == null) { Note = L.T("Kota belum ditemukan. Ketik nama kotamu di bawah.", "Couldn't find your city. Type it below."); return; }
+                // Kota diganti dari Pengaturan selagi menebak: pakai pilihan itu, jangan ditimpa tebakan.
+                if (s.WeatherLat != null || s.WeatherCity != cityAtStart) { _again = true; return; }
                 s.WeatherPlace = g.Value.place; s.WeatherLat = g.Value.lat; s.WeatherLon = g.Value.lon;
                 Settings.Save(false);
             }
             var now = await Forecast(s.WeatherLat!.Value, s.WeatherLon!.Value, s.WeatherPlace);
-            if (now != null) { Current = now; Note = ""; Changed?.Invoke(); }
+            if (now != null) { Current = now; Note = ""; _failing = false; Changed?.Invoke(); }
             else RetrySoon();
         }
         catch (Exception e)
         {
-            CrashLog.Write("weather", e);
+            // Saat tidak ada internet, catat sekali saja, bukan setiap 5 menit.
+            if (!_failing) CrashLog.Write("Cuaca", e);
+            _failing = true;
             RetrySoon();
         }
-        finally { _busy = false; }
+        finally
+        {
+            _busy = false;
+            if (_again) { _again = false; _ = Refresh(); }
+        }
     }
 
     private static void RetrySoon()
     {
         Note = Current == null ? L.T("Cuaca belum bisa diambil. Byte Bar mencoba lagi sebentar lagi.", "Couldn't get the weather yet. Byte Bar will try again shortly.") : Note;
-        var t = new DispatcherTimer { Interval = TimeSpan.FromMinutes(5) };
-        t.Tick += (_, _) => { t.Stop(); _ = Refresh(); };
-        t.Start();
+        // Satu penghitung saja, supaya percobaan ulang tidak menumpuk selama internet mati berjam-jam.
+        if (_retry == null)
+        {
+            _retry = new DispatcherTimer { Interval = TimeSpan.FromMinutes(5) };
+            _retry.Tick += (_, _) => { _retry.Stop(); _ = Refresh(); };
+        }
+        _retry.Stop();
+        _retry.Start();
     }
 
     /// <summary>Tebak kota dari zona waktu Windows, misal SE Asia Standard Time di Indonesia jadi Jakarta.</summary>
@@ -153,8 +169,9 @@ public static class Weather
     {
         if (!root.TryGetProperty("results", out var res) || res.ValueKind != JsonValueKind.Array || res.GetArrayLength() == 0) return null;
         var r = res[0];
-        var name = r.GetProperty("name").GetString() ?? "";
-        return (name, r.GetProperty("latitude").GetDouble(), r.GetProperty("longitude").GetDouble());
+        if (r.ValueKind != JsonValueKind.Object || Num(r, "latitude") is not double lat || Num(r, "longitude") is not double lon) return null;
+        var name = r.TryGetProperty("name", out var nm) && nm.ValueKind == JsonValueKind.String ? nm.GetString() ?? "" : "";
+        return (name, lat, lon);
     }
 
     private static async Task<WeatherNow?> Forecast(double lat, double lon, string place)
@@ -169,29 +186,37 @@ public static class Weather
 
     public static WeatherNow? ParseForecast(JsonElement root, string place)
     {
-        if (!root.TryGetProperty("current", out var cur)) return null;
+        // Data dari internet dibaca dengan hati-hati: bagian yang hilang atau kosong dilewati, bukan membuat galat.
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("current", out var cur) || cur.ValueKind != JsonValueKind.Object) return null;
+        if (Num(cur, "temperature_2m") is not double temp || Num(cur, "weather_code") is not double code) return null;
         var days = new List<WeatherDay>();
-        if (root.TryGetProperty("daily", out var d))
+        if (root.TryGetProperty("daily", out var d) && d.ValueKind == JsonValueKind.Object
+            && Arr(d, "time") is { } t && Arr(d, "weather_code") is { } c && Arr(d, "temperature_2m_max") is { } mx && Arr(d, "temperature_2m_min") is { } mn)
         {
-            var t = d.GetProperty("time"); var c = d.GetProperty("weather_code");
-            var mx = d.GetProperty("temperature_2m_max"); var mn = d.GetProperty("temperature_2m_min");
-            for (int i = 0; i < t.GetArrayLength(); i++)
+            int n = Math.Min(Math.Min(t.GetArrayLength(), c.GetArrayLength()), Math.Min(mx.GetArrayLength(), mn.GetArrayLength()));
+            for (int i = 0; i < n; i++)
             {
                 if (c[i].ValueKind != JsonValueKind.Number || mx[i].ValueKind != JsonValueKind.Number || mn[i].ValueKind != JsonValueKind.Number) continue;
-                if (!DateTime.TryParse(t[i].GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)) continue;
-                days.Add(new WeatherDay(date, c[i].GetInt32(), mx[i].GetDouble(), mn[i].GetDouble()));
+                if (t[i].ValueKind != JsonValueKind.String || !DateTime.TryParse(t[i].GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)) continue;
+                days.Add(new WeatherDay(date, (int)c[i].GetDouble(), mx[i].GetDouble(), mn[i].GetDouble()));
             }
         }
         return new WeatherNow
         {
             Place = place,
-            Temp = cur.GetProperty("temperature_2m").GetDouble(),
-            Code = cur.GetProperty("weather_code").GetInt32(),
-            IsDay = !cur.TryGetProperty("is_day", out var day) || day.GetInt32() == 1,
+            Temp = temp,
+            Code = (int)code,
+            IsDay = Num(cur, "is_day") is not double day || day >= 0.5,
             Days = days,
             At = DateTime.Now,
         };
     }
+
+    private static double? Num(JsonElement o, string name) =>
+        o.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
+
+    private static JsonElement? Arr(JsonElement o, string name) =>
+        o.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array ? v : null;
 
     private static WeatherNow DemoData()
     {

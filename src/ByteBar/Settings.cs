@@ -96,19 +96,55 @@ public sealed class Settings
     public static void Reset()
     {
         var pins = Current.Pinned;
-        Current = new Settings { Pinned = pins, Launches = Current.Launches, PinsImported = true, FirstRunDone = true };
+        // Yang disematkan, isi Saku, dan riwayat Start tetap; hanya pilihan yang kembali ke awal.
+        Current = new Settings { Pinned = pins, Launches = Current.Launches, Shelf = Current.Shelf, PinsImported = true, FirstRunDone = true };
     }
+
+    private static string BackupPath => FilePath + ".bak";
 
     public static void Load()
     {
-        try
+        // File pengaturan bisa rusak kalau komputer mati saat menyimpan. Coba cadangan terakhir dulu
+        // sebelum mulai dari awal, supaya aplikasi yang disematkan tidak hilang.
+        var loaded = TryRead(FilePath);
+        if (loaded != null)
+        {
+            try { File.Copy(FilePath, BackupPath, true); } catch { }
+        }
+        else
         {
             if (File.Exists(FilePath))
-                Current = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
-            Current.Pinned ??= new();
-            Current.Launches ??= new();
+            {
+                try { File.Copy(FilePath, FilePath + ".rusak", true); } catch { }
+                Services.CrashLog.Write("Pengaturan rusak, memakai cadangan", null);
+            }
+            loaded = TryRead(BackupPath);
         }
-        catch { Current = new Settings(); }
+        Current = loaded ?? new Settings();
+        Current.Pinned ??= new();
+        Current.Pinned.RemoveAll(p => p == null || string.IsNullOrWhiteSpace(p.Path));
+        Current.Launches ??= new();
+        Current.Shelf ??= new();
+        Current.Shelf.RemoveAll(string.IsNullOrWhiteSpace);
+        Current.TrayShow ??= new();
+        Current.WeatherCity ??= "";
+        Current.WeatherPlace ??= "";
+        Current.UpdateTold ??= "";
+        var d = new Settings();
+        Current.Style ??= d.Style; Current.Align ??= d.Align; Current.IconSize ??= d.IconSize; Current.Accent ??= d.Accent;
+        Current.Motion ??= d.Motion; Current.Language ??= d.Language; Current.WeatherUnit ??= d.WeatherUnit;
+    }
+
+    private static Settings? TryRead(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return null;
+            var text = File.ReadAllText(path);
+            if (string.IsNullOrWhiteSpace(text)) return null;
+            return JsonSerializer.Deserialize<Settings>(text);
+        }
+        catch { return null; }
     }
 
     public static void Save() => Save(true);

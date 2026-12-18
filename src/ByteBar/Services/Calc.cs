@@ -10,11 +10,15 @@ public static class Calc
     {
         result = 0;
         var s = input.Replace(" ", "").Replace('x', '*').Replace('×', '*').Replace('÷', '/').Replace(':', '/');
-        if (s.Length < 2) return false;
+        // Batasi panjang dan kedalaman kurung: tulisan yang sangat panjang tidak boleh membuat Byte Bar berhenti.
+        if (s.Length < 2 || s.Length > 120) return false;
+        int depth = 0, maxDepth = 0;
+        foreach (var c in s) { if (c == '(') maxDepth = Math.Max(maxDepth, ++depth); else if (c == ')') depth--; }
+        if (maxDepth > 20) return false;
         bool hasDigit = false, hasOp = false;
         foreach (var c in s)
         {
-            if (char.IsDigit(c)) hasDigit = true;
+            if (c is >= '0' and <= '9') hasDigit = true;
             else if ("+-*/^%()".IndexOf(c) >= 0) hasOp = true;
             else if (c != '.' && c != ',') return false;
         }
@@ -99,7 +103,7 @@ public static class Calc
             return v;
         }
         int st = i;
-        while (i < s.Length && (char.IsDigit(s[i]) || s[i] == '.')) i++;
+        while (i < s.Length && (s[i] is >= '0' and <= '9' || s[i] == '.')) i++;
         if (st == i) throw new FormatException();
         return double.Parse(s.AsSpan(st, i - st), NumberStyles.Float, CultureInfo.InvariantCulture);
     }

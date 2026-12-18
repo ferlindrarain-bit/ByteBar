@@ -19,6 +19,7 @@ internal sealed class MediaWatcher : IDisposable
     private string _artKey = "";
     private Bitmap? _art;
     private bool _disposed;
+    private int _version;
 
     public MediaInfo? Current { get; private set; }
     public event Action<MediaInfo?>? Changed;
@@ -64,6 +65,9 @@ internal sealed class MediaWatcher : IDisposable
     private async Task Refresh()
     {
         if (_disposed) return;
+        // Kejadian media bisa datang beruntun dari beberapa utas. Hanya hasil pembacaan terakhir yang dipakai,
+        // supaya lagu lama tidak muncul lagi setelah lagu baru.
+        int ver = System.Threading.Interlocked.Increment(ref _version);
         GlobalSystemMediaTransportControlsSession? s;
         lock (_lock) s = _session;
         MediaInfo? info = null;
@@ -80,21 +84,23 @@ internal sealed class MediaWatcher : IDisposable
                     string key = s.SourceAppUserModelId + "|" + title + "|" + artist;
                     if (key != _artKey)
                     {
-                        _artKey = key;
-                        _art = null;
+                        Bitmap? art = null;
                         if (props.Thumbnail != null)
                         {
                             try
                             {
                                 using var ras = await props.Thumbnail.OpenReadAsync();
                                 using var st = ras.AsStreamForRead();
-                                var ms = new MemoryStream();
+                                using var ms = new MemoryStream();
                                 await st.CopyToAsync(ms);
                                 ms.Position = 0;
-                                _art = Bitmap.DecodeToWidth(ms, 128);
+                                art = Bitmap.DecodeToWidth(ms, 128);
                             }
-                            catch { _art = null; }
+                            catch { art = null; }
                         }
+                        if (ver != _version) return;
+                        _artKey = key;
+                        _art = art;
                     }
                     var c = pb?.Controls;
                     info = new MediaInfo(title, artist, s.SourceAppUserModelId ?? "",
@@ -104,6 +110,7 @@ internal sealed class MediaWatcher : IDisposable
             }
         }
         catch (Exception ex) { CrashLog.Write("Membaca media", ex); }
+        if (ver != _version || _disposed) return;
         if (Equals(info, Current)) return;
         Current = info;
         Changed?.Invoke(info);

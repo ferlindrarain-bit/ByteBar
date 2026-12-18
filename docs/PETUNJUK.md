@@ -1,6 +1,20 @@
-# Byte Bar 1.9.0
+# Byte Bar 1.9.1
 
 Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte ada di atas layar, Byte Bar di bawah, jadi keduanya tidak saling menutupi.
+
+## Yang baru di 1.9.1
+
+Versi perbaikan. Seluruh kode diperiksa ulang dan dicoba dengan ribuan klik acak, dan celah-celah ini sudah ditutup:
+
+- **Sembunyi otomatis:** saat ada jendela yang dimaksimalkan, bar kini tetap bisa dimunculkan lagi dengan mengarahkan kursor ke bawah layar. Sebelumnya jendela itu bisa dikira layar penuh, sehingga bar tidak mau muncul.
+- **Start lewat tombol pintas** sekarang ikut memunculkan bar yang sedang tersembunyi.
+- **Monitor:** saat layar sesaat padam atau kabel monitor dicabut dan dipasang lagi, bar tidak ikut hilang.
+- **Pengaturan aman:** Byte Bar menyimpan cadangan pengaturan. Kalau file pengaturan rusak (misalnya komputer mati mendadak), aplikasi yang disematkan dan isi Saku diambil dari cadangan, bukan hilang.
+- **Kalkulator di Start** tidak lagi bisa membuat Byte Bar tertutup saat diketik rumus yang sangat panjang.
+- **Ikon dan nama aplikasi** tetap benar saat Windows memakai ulang nomor proses lama.
+- **Lagu di bar** lebih stabil saat lagu berganti cepat, jadi judul lama tidak muncul lagi setelah judul baru.
+- **Cuaca** mencoba lagi dengan tenang saat internet putus, dan kota yang kamu ketik sendiri tidak ditimpa tebakan otomatis.
+- Pemakaian RAM tetap rendah: sekitar 58 MB saat diam dan sekitar 68 MB setelah panel dibuka, diukur dengan data contoh.
 
 ## Yang baru di 1.9.0
 

@@ -173,6 +173,7 @@ public sealed class WindowsSource : ISystemSource
     {
         var result = new List<WinInfo>();
         var alive = new HashSet<IntPtr>();
+        var pids = new HashSet<uint>();
         uint me = (uint)Environment.ProcessId;
         Native.EnumWindows((h, _) =>
         {
@@ -191,6 +192,7 @@ public sealed class WindowsSource : ISystemSource
                 Native.GetWindowThreadProcessId(h, out uint pid);
                 if (pid == me) return true;
                 alive.Add(h);
+                pids.Add(pid);
                 var exe = ExeFor(pid);
                 if (exe.EndsWith("ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase))
                 {
@@ -220,7 +222,8 @@ public sealed class WindowsSource : ISystemSource
             return true;
         }, IntPtr.Zero);
         foreach (var k in _aumidByHwnd.Keys.Where(k => !alive.Contains(k)).ToList()) _aumidByHwnd.Remove(k);
-        if (_exeByPid.Count > 500) _exeByPid.Clear();
+        // Nomor proses dipakai ulang Windows: buang yang sudah tidak punya jendela, supaya ikon dan nama tidak tertukar.
+        foreach (var k in _exeByPid.Keys.Where(k => !pids.Contains(k)).ToList()) _exeByPid.Remove(k);
         return result;
     }
 
@@ -254,7 +257,10 @@ public sealed class WindowsSource : ISystemSource
         var fg = Native.GetForegroundWindow();
         if (fg != IntPtr.Zero && !IsOwn(fg) && fg != Native.GetShellWindow() && fg != Native.GetDesktopWindow()
             && !SkipClasses.Contains(Native.ClassName(fg)) && !Native.IsIconic(fg) && Native.IsWindowVisible(fg)
-            && Native.GetWindowRect(fg, out var r))
+            && Native.GetWindowRect(fg, out var r)
+            // Jendela biasa yang dimaksimalkan (berbingkai) bukan layar penuh, walau ukurannya menutupi layar
+            // saat bar disembunyikan otomatis. Tanpa ini bar tidak bisa dimunculkan lagi dari tepi bawah.
+            && !(Native.IsZoomed(fg) && (Native.GetWindowLongPtr(fg, Native.GWL_STYLE).ToInt64() & 0x00C00000L) == 0x00C00000L))
         {
             Native.GetWindowThreadProcessId(fg, out uint pid);
             var mon = Native.MonitorFromWindow(fg, Native.MONITOR_DEFAULTTONEAREST);
@@ -371,7 +377,12 @@ public sealed class WindowsSource : ISystemSource
                 if (vol == null || tick % 60 == 0)
                 {
                     var (v, id) = OpenDefaultVolume();
-                    if (id != deviceId || vol == null) { vol = v; deviceId = id; }
+                    if (id != deviceId || vol == null)
+                    {
+                        Release(vol);
+                        vol = v; deviceId = id;
+                    }
+                    else Release(v);
                 }
                 double delta; double? set; bool toggle;
                 lock (_volLock)
@@ -401,7 +412,7 @@ public sealed class WindowsSource : ISystemSource
                     }
                 }
             }
-            catch { vol = null; }
+            catch { Release(vol); vol = null; }
 
             if (tick % 40 == 0)
             {
@@ -447,14 +458,25 @@ public sealed class WindowsSource : ISystemSource
         return kind;
     }
 
+    private static void Release(object? com)
+    {
+        try { if (com != null && Marshal.IsComObject(com)) Marshal.ReleaseComObject(com); } catch { }
+    }
+
     private static (IAudioEndpointVolume?, string?) OpenDefaultVolume()
     {
+        // Dibuka ulang setiap beberapa detik untuk mengikuti perangkat suara yang dipilih, jadi objek lama dilepas di sini.
         var en = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
-        if (en.GetDefaultAudioEndpoint(0, 1, out var dev) != 0 || dev == null) return (null, null);
-        dev.GetId(out var id);
-        var iid = typeof(IAudioEndpointVolume).GUID;
-        if (dev.Activate(ref iid, 23, IntPtr.Zero, out var o) != 0) return (null, id);
-        return ((IAudioEndpointVolume)o, id);
+        IMMDevice? dev = null;
+        try
+        {
+            if (en.GetDefaultAudioEndpoint(0, 1, out dev) != 0 || dev == null) return (null, null);
+            dev.GetId(out var id);
+            var iid = typeof(IAudioEndpointVolume).GUID;
+            if (dev.Activate(ref iid, 23, IntPtr.Zero, out var o) != 0) return (null, id);
+            return ((IAudioEndpointVolume)o, id);
+        }
+        finally { Release(dev); Release(en); }
     }
 
     private static (bool has, int pct, bool charging, int minutes) ReadBattery()
