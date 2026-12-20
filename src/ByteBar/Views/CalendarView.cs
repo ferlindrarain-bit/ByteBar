@@ -44,15 +44,16 @@ public sealed class CalendarView : StackPanel
         Children.Add(_grid);
         Children.Add(new Border { Height = 6 });
         Children.Add(_note);
+        Children.Add(_rem);
         Children.Add(new Border { Height = 10 });
         Children.Add(Ui.Line());
         Children.Add(new Border { Height = 10 });
         Children.Add(_focus);
 
         _tick = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _tick.Tick += (_, _) => { UpdateTime(); UpdateFocus(); };
-        AttachedToVisualTree += (_, _) => { _tick.Start(); UpdateTime(); BuildFocus(); BuildWeather(); Services.FocusTimer.Changed += BuildFocus; Services.Weather.Changed += OnWeather; };
-        DetachedFromVisualTree += (_, _) => { _tick.Stop(); Services.FocusTimer.Changed -= BuildFocus; Services.Weather.Changed -= OnWeather; };
+        _tick.Tick += (_, _) => { UpdateTime(); UpdateFocus(); if (DateTime.Now.Second == 0 && _rem.IsVisible) BuildReminders(); };
+        AttachedToVisualTree += (_, _) => { _tick.Start(); UpdateTime(); BuildFocus(); BuildWeather(); BuildReminders(); Services.FocusTimer.Changed += BuildFocus; Services.Weather.Changed += OnWeather; Services.Reminders.Changed += BuildReminders; };
+        DetachedFromVisualTree += (_, _) => { _tick.Stop(); Services.FocusTimer.Changed -= BuildFocus; Services.Weather.Changed -= OnWeather; Services.Reminders.Changed -= BuildReminders; };
         Reset();
     }
 
@@ -100,6 +101,42 @@ public sealed class CalendarView : StackPanel
         }
         Grid.SetColumn(days, 3);
         _weather.Children.Add(days);
+    }
+
+    // ---------- Pengingat ----------
+    private readonly StackPanel _rem = new() { Spacing = 2 };
+
+    private void BuildReminders()
+    {
+        _rem.Children.Clear();
+        var all = Services.Reminders.All;
+        _rem.IsVisible = all.Count > 0;
+        if (all.Count == 0) return;
+        _rem.Children.Add(new Border { Height = 10 });
+        _rem.Children.Add(Ui.Line());
+        _rem.Children.Add(new Border { Height = 8 });
+        var now = DateTime.Now;
+        foreach (var r in all.Take(3))
+        {
+            var rr = r;
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(0, 2, 0, 2) };
+            g.Children.Add(new GlyphIcon("bell", 16, Tone.Accent) { VerticalAlignment = VerticalAlignment.Center });
+            var t = new StackPanel { Margin = new Thickness(10, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+            var name = Ui.Text(r.Text.Length > 0 ? r.Text : L.T("Pengingat", "Reminder"), 13, FontWeight.SemiBold);
+            name.TextTrimming = TextTrimming.CharacterEllipsis;
+            t.Children.Add(name);
+            var when = r.When.ToLocalTime();
+            t.Children.Add(Ui.Text($"{Services.Reminders.WhenText(when, now)}, {Services.Reminders.InText(when - now)}", 11.5, null, Tone.Muted));
+            Grid.SetColumn(t, 1);
+            g.Children.Add(t);
+            var x = Ui.Flat("close", L.T("Batalkan pengingat", "Cancel reminder"), () => Services.Reminders.Remove(rr), 14);
+            x.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(x, 2);
+            g.Children.Add(x);
+            _rem.Children.Add(g);
+        }
+        if (all.Count > 3)
+            _rem.Children.Add(Ui.Text(L.T($"dan {all.Count - 3} pengingat lagi", $"and {all.Count - 3} more"), 11.5, null, Tone.Muted));
     }
 
     // ---------- Fokus ----------

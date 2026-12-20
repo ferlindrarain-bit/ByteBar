@@ -64,6 +64,7 @@ public sealed class Settings
     /// <summary>"Otomatis", "C", atau "F".</summary>
     public string WeatherUnit { get; set; } = "Otomatis";
     /// <summary>Cek sehari sekali apakah ada versi baru di GitHub.</summary>
+    public List<Services.Reminder> Reminders { get; set; } = new();
     public bool CheckUpdates { get; set; } = true;
     /// <summary>Versi baru terakhir yang sudah diberitahukan lewat tip di bar.</summary>
     public string UpdateTold { get; set; } = "";
@@ -97,7 +98,7 @@ public sealed class Settings
     {
         var pins = Current.Pinned;
         // Yang disematkan, isi Saku, dan riwayat Start tetap; hanya pilihan yang kembali ke awal.
-        Current = new Settings { Pinned = pins, Launches = Current.Launches, Shelf = Current.Shelf, PinsImported = true, FirstRunDone = true };
+        Current = new Settings { Pinned = pins, Launches = Current.Launches, Shelf = Current.Shelf, Reminders = Current.Reminders, PinsImported = true, FirstRunDone = true };
     }
 
     private static string BackupPath => FilePath + ".bak";
@@ -127,6 +128,9 @@ public sealed class Settings
         Current.Shelf ??= new();
         Current.Shelf.RemoveAll(string.IsNullOrWhiteSpace);
         Current.TrayShow ??= new();
+        Current.Reminders ??= new();
+        Current.Reminders.RemoveAll(r => r == null);
+        foreach (var r in Current.Reminders) r.Text ??= "";
         Current.WeatherCity ??= "";
         Current.WeatherPlace ??= "";
         Current.UpdateTold ??= "";

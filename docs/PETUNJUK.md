@@ -1,6 +1,18 @@
-# Byte Bar 1.9.1
+# Byte Bar 1.10.0
 
 Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte ada di atas layar, Byte Bar di bawah, jadi keduanya tidak saling menutupi.
+
+## Yang baru di 1.10.0
+
+Start kini paham kalimat pendek, jadi tiga hal sehari-hari bisa selesai tanpa membuka aplikasi lain. Buka Start (Ctrl + Alt + Spasi), ketik, lalu tekan Enter.
+
+- **Pengingat:** ketik `ingatkan 10 menit lagi angkat jemuran`, `ingatkan jam 7 malam telepon ibu`, `ingatkan besok jam 6 bayar listrik`, atau `timer 5 menit`. Pada waktunya bar berbunyi pelan dan kartu pengingat muncul di atas jam. Kartu itu tetap ada sampai kamu memilih **Selesai** atau **Tunda 10 menit**, jadi tidak terlewat walau kamu sedang jauh dari meja.
+  - Pengingat yang menunggu terlihat di kalender dan di menu klik kanan jam, dan bisa dibatalkan dari sana.
+  - Pengingat tetap tersimpan walau Byte Bar ditutup atau komputer dinyalakan ulang. Kalau waktunya lewat saat komputer mati, Byte Bar memberi tahu begitu dibuka lagi.
+  - `jam 5` di sore hari berarti jam 17.00. Tulis `jam 5 pagi` kalau maksudnya besok pagi. Bahasa Inggris juga bisa: `remind me in 20 min to call mom`.
+- **Ubah satuan:** `5 km ke mil`, `30 c ke f`, `2 kg ke lb`, `5 ons ke gram`, `1 gb ke mb`, `100 km/jam ke mph`, `1,5 jam ke menit`. Tekan Enter untuk menyalin hasilnya. Panjang, berat, isi, waktu, ukuran file, kecepatan, luas, dan suhu semuanya bisa.
+- **Jam dunia:** `jam tokyo`, `waktu di london`, atau `jam berapa di mekah` menunjukkan jam di sana, harinya, dan selisihnya dengan jam di komputermu. Ada lebih dari 30 kota dan negara, termasuk WIB, WITA, dan WIT.
+- Pemakaian RAM tetap rendah: sekitar 58 MB saat diam dan sekitar 68 MB setelah panel dibuka, diukur dengan data contoh.
 
 ## Yang baru di 1.9.1
 
@@ -99,7 +111,7 @@ Butuh Windows 10 versi 1809 ke atas atau Windows 11, 64-bit.
 - **Pratinjau langsung:** diam di atas ikon untuk melihat isi jendela yang terbuka, lalu klik untuk pindah atau klik X untuk menutup. Pratinjau tetap terbuka selama kursor masih di ikon atau di pratinjau.
 - **Seret file ke ikon** untuk membukanya dengan aplikasi itu, atau seret `.exe` dan pintasan ke bar untuk menyematkannya.
 - **Seret untuk mengatur urutan** aplikasi yang disematkan. Klik kanan untuk menyematkan, melepas, atau menutup jendela. Klik tengah atau Shift + klik membuka jendela baru.
-- **Start:** cari aplikasi, hitung langsung (misalnya `12*8+4` lalu Enter untuk menyalin hasilnya), buka halaman Pengaturan Windows, atau cari di web. Ada daftar semua aplikasi, folder cepat, dan tombol Kunci, Tidur, Keluar akun, Mulai ulang, Matikan (yang terakhir minta klik dua kali supaya tidak kepencet).
+- **Start:** cari aplikasi, hitung langsung (misalnya `12*8+4` lalu Enter untuk menyalin hasilnya), ubah satuan, lihat jam di kota lain, pasang pengingat, buka halaman Pengaturan Windows, atau cari di web. Ada daftar semua aplikasi, folder cepat, dan tombol Kunci, Tidur, Keluar akun, Mulai ulang, Matikan (yang terakhir minta klik dua kali supaya tidak kepencet).
 - **Ctrl + Alt + Spasi** membuka Start dari mana saja.
 - **Pusat cepat:** kontrol musik yang sedang diputar, Wi-Fi, Bluetooth, mode gelap, hemat daya, tangkap layar, tampilkan desktop, slider volume dan kecerahan, info jaringan dan baterai.
 - **Kalender:** jam dengan detik, kalender bulan dalam bahasa Indonesia, minggu ke berapa, dan hitungan hari menuju tahun baru.

@@ -60,7 +60,7 @@ public sealed class LauncherView : Grid
         Margin = new Thickness(18, 18, 18, 14);
         RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto");
 
-        _box = new TextBox { Watermark = L.T("Cari aplikasi, hitung, atau cari di web", "Search apps, do math, or search the web"), Classes = { "search" } };
+        _box = new TextBox { Watermark = L.T("Cari aplikasi, hitung, ubah satuan, atau pasang pengingat", "Search apps, do math, convert units, or set a reminder"), Classes = { "search" } };
         _box.PropertyChanged += (_, e) => { if (e.Property == TextBox.TextProperty) Refresh(); };
         _box.AddHandler(KeyDownEvent, OnBoxKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         var sg = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
@@ -219,7 +219,23 @@ public sealed class LauncherView : Grid
     {
         var lq = q.ToLowerInvariant();
         var items = new List<(int score, LaunchItem item)>();
-        if (Calc.TryEval(q, out var v))
+        var now = DateTime.Now;
+        if (ReminderParser.TryParse(q, now, out var when, out var what, out var isTimer))
+        {
+            var label = what.Length > 0 ? what : (isTimer ? L.T("Waktunya habis", "Time's up") : L.T("Pengingat", "Reminder"));
+            items.Add((1000, new LaunchItem
+            {
+                Name = L.T($"Ingatkan {Reminders.WhenText(when, now)}", $"Remind me {Reminders.WhenText(when, now)}"),
+                Kind = "remind",
+                Subtitle = L.T($"{label}, {Reminders.InText(when - now)}. Tekan Enter untuk memasang.", $"{label}, {Reminders.InText(when - now)}. Press Enter to set it."),
+                Path = what, Data = when,
+            }));
+        }
+        else if (Units.TryConvert(q, out var conv, out var convFrom))
+            items.Add((1000, new LaunchItem { Name = "= " + conv, Kind = "convert", Subtitle = L.T($"{convFrom}. Tekan Enter untuk menyalin hasilnya.", $"{convFrom}. Press Enter to copy the result."), Path = conv }));
+        else if (WorldClock.TryAnswer(q, DateTime.UtcNow, out var city, out var cityTime, out var cityDetail))
+            items.Add((1000, new LaunchItem { Name = L.T($"{cityTime} di {city}", $"{cityTime} in {city}"), Kind = "clock", Subtitle = cityDetail, Path = L.T($"{cityTime} di {city}", $"{cityTime} in {city}") }));
+        else if (Calc.TryEval(q, out var v))
             items.Add((1000, new LaunchItem { Name = "= " + Calc.Format(v), Kind = "calc", Subtitle = L.T("Tekan Enter untuk menyalin hasilnya", "Press Enter to copy the result"), Path = Calc.Format(v) }));
         foreach (var a in _apps)
         {
@@ -238,7 +254,7 @@ public sealed class LauncherView : Grid
         var top = items.OrderByDescending(x => x.score).ThenBy(x => x.item.Name, StringComparer.OrdinalIgnoreCase).Take(9).Select(x => x.item).ToList();
         if (top.Count > 0)
         {
-            _body.Children.Add(Ui.Head(top[0].Kind == "calc" ? L.T("Hasil", "Result") : L.T("Paling cocok", "Best match")));
+            _body.Children.Add(Ui.Head(top[0].Kind switch { "calc" or "convert" => L.T("Hasil", "Result"), "remind" => L.T("Pengingat", "Reminder"), "clock" => L.T("Jam dunia", "World clock"), _ => L.T("Paling cocok", "Best match") }));
             _body.Children.Add(Row(top[0], true));
             foreach (var grp in top.Skip(1).GroupBy(x => x.Kind == "setting" ? L.T("Pengaturan", "Settings") : L.T("Aplikasi", "Apps")).OrderBy(g => g.Key == L.T("Aplikasi", "Apps") ? 0 : 1))
             {
@@ -283,13 +299,17 @@ public sealed class LauncherView : Grid
         Control icon = it.Kind switch
         {
             "calc" => Badge("calc"),
+            "convert" => Badge("ruler"),
+            "remind" => Badge("bell"),
+            "clock" => Badge("clock"),
             "setting" => Badge(it.Path.StartsWith("ms-settings") ? "gear" : "window"),
             "web" => Badge("globe"),
             _ => new Image { Source = _src.GetIcon(it.IconSource), Width = 28, Height = 28 },
         };
         g.Children.Add(icon);
         var t = new StackPanel { Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-        t.Children.Add(Ui.Text(it.Name, it.Kind == "calc" ? 17 : 13.5, it.Kind == "calc" ? FontWeight.Bold : FontWeight.Medium));
+        bool big = it.Kind is "calc" or "convert" or "clock" or "remind";
+        t.Children.Add(Ui.Text(it.Name, big ? 17 : 13.5, big ? FontWeight.Bold : FontWeight.Medium));
         if (it.Subtitle != null) t.Children.Add(Ui.Text(it.Subtitle, 11.5, null, Tone.Muted));
         Grid.SetColumn(t, 1);
         g.Children.Add(t);
@@ -345,6 +365,12 @@ public sealed class LauncherView : Grid
     {
         switch (it.Kind)
         {
+            case "remind":
+                Close?.Invoke();
+                if (it.Data is DateTime when) Reminders.Add(when, it.Path);
+                break;
+            case "clock":
+            case "convert":
             case "calc":
                 _src.CopyText(it.Path);
                 Close?.Invoke();

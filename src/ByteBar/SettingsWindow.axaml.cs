@@ -16,7 +16,7 @@ namespace ByteBar;
 /// </summary>
 public partial class SettingsWindow : Window
 {
-    public const string Version = "1.9.1";
+    public const string Version = "1.10.0";
 
     /// <summary>Sumber sistem, untuk daftar ikon tray di halaman Tampilan.</summary>
     public static ByteBar.Services.ISystemSource? Source { get; set; }
@@ -116,7 +116,7 @@ public partial class SettingsWindow : Window
         text.Children.Add(new TextBlock { Text = "Byte Bar", FontSize = 24, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Tone.Bone), Margin = new Thickness(0, 0, 0, 6) });
         text.Children.Add(new TextBlock
         {
-            Text = L.T("Taskbar hitam yang tenang untuk Windows. Aplikasi, lagu yang sedang diputar, kalender, dan ikon tray ada di satu bar. Saku menyimpan file yang sedang kamu pindahkan, dan Fokus menghitung mundur waktu kerjamu.", "A calm black taskbar for Windows. Your apps, the song that's playing, a calendar and tray icons share one bar. The Shelf holds files while you move them, and Focus counts down your work time."),
+            Text = L.T("Taskbar hitam yang tenang untuk Windows. Aplikasi, lagu yang sedang diputar, kalender, dan ikon tray ada di satu bar. Saku menyimpan file yang sedang kamu pindahkan, Fokus menghitung mundur waktu kerjamu, dan Start bisa memasang pengingat.", "A calm black taskbar for Windows. Your apps, the song that's playing, a calendar and tray icons share one bar. The Shelf holds files while you move them, Focus counts down your work time, and Start can set reminders."),
             FontSize = 13.5, Foreground = new SolidColorBrush(Tone.Ash), TextWrapping = TextWrapping.Wrap, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left, LineHeight = 20,
         });
         var btns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 18, 0, 0) };
@@ -140,7 +140,7 @@ public partial class SettingsWindow : Window
         AddTip(grid, 0, 0, "mouse", L.T("Diam di atas ikon", "Hover an icon"), L.T("Lihat isi jendela yang terbuka dan pilih yang mau dibuka.", "See what's in each open window and pick one."));
         AddTip(grid, 0, 2, "drag", L.T("Seret ikon", "Drag icons"), L.T("Atur urutan aplikasi yang disematkan sesukamu.", "Put your pinned apps in any order."));
         AddTip(grid, 0, 4, "keyboard", "Ctrl + Alt + Spasi", L.T("Buka Start lalu langsung ketik nama aplikasi atau hitungan.", "Open Start and type an app name or a sum."));
-        AddTip(grid, 2, 0, "calc", L.T("Hitung di Start", "Math in Start"), L.T("Ketik 12*8 atau 15% * 200, tekan Enter untuk menyalin hasilnya.", "Type 12*8 or 15% * 200 and press Enter to copy the answer."));
+        AddTip(grid, 2, 0, "bell", L.T("Ketik di Start", "Type in Start"), L.T("Coba \"ingatkan 10 menit lagi angkat jemuran\", \"5 km ke mil\", \"jam tokyo\", atau 12*8.", "Try \"remind me in 10 min to call mom\", \"5 km to mi\", \"time in tokyo\" or 12*8."));
         AddTip(grid, 2, 2, "sliders", L.T("Klik ikon status", "Click the status icons"), L.T("Wi-Fi, volume, kecerahan, mode gelap, dan tangkap layar.", "Wi-Fi, volume, brightness, dark mode and screenshots."));
         AddTip(grid, 2, 4, "pin", L.T("Klik kanan", "Right-click"), L.T("Sematkan atau lepas aplikasi, tutup jendela, dan menu lainnya.", "Pin or unpin apps, close windows and more."));
         AddTip(grid, 4, 0, "tray", L.T("Seret file ke bar", "Drop files on the bar"), L.T("File dititipkan di Saku, lalu bisa diseret keluar ke folder atau chat.", "They wait on the Shelf until you drag them to a folder or chat."));
@@ -369,6 +369,7 @@ public partial class SettingsWindow : Window
             Row(L.T("Titip file di Saku", "Keep a file on the Shelf"), L.T("Seret file lain ke bagian kosong bar atau ke ikon Saku.", "Drop any other file on an empty part of the bar or on the Shelf icon."), Key(L.T("Seret", "Drag"))),
             Row(L.T("Jeda atau ganti lagu", "Pause or skip a song"), L.T("Arahkan kursor ke lagu di bar, lalu klik tombol putar, sebelumnya, atau berikutnya.", "Hover the song on the bar, then click play, previous or next."), Key(L.T("Arahkan kursor", "Hover"))),
             Row(L.T("Mulai fokus", "Start a focus session"), L.T("Klik kanan jam, atau buka kalender lalu pilih lama fokus.", "Right-click the clock, or open the calendar and pick a length."), Key(L.T("Klik kanan jam", "Right-click the clock"))),
+            Row(L.T("Pasang pengingat", "Set a reminder"), L.T("Di Start, ketik ingatkan lalu waktu dan isinya, misalnya \"ingatkan jam 3 rapat\" atau \"timer 5 menit\". Batalkan lewat kalender atau klik kanan jam.", "In Start, type remind me, a time and what it's for, like \"remind me at 3pm meeting\" or \"timer 5 min\". Cancel it in the calendar or by right-clicking the clock."), Key(L.T("Ketik di Start", "Type in Start"))),
             Row(L.T("Ubah volume", "Change volume"), L.T("Putar roda mouse di atas ikon status.", "Scroll over the status icons."), Key(L.T("Roda mouse", "Scroll wheel"))),
             Row(L.T("Pilih hasil pencarian", "Pick a search result"), L.T("Di Start, pindah dengan panah lalu tekan Enter.", "In Start, move with the arrow keys and press Enter."), Key("↑ ↓ Enter"))));
 

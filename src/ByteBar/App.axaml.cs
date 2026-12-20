@@ -46,6 +46,7 @@ public partial class App : Application
 #endif
             Services.Weather.Start();
             Services.Updates.Start();
+            Avalonia.Threading.DispatcherTimer.RunOnce(Services.Reminders.Start, TimeSpan.FromSeconds(3));
             Services.MemoryTrim.Start(() => Shell?.AnyPanelOpen == true || _settings != null);
             if (Environment.GetEnvironmentVariable("BYTEBAR_MEMLOG") == "1")
                 DispatcherTimer.Run(() => { var i = GC.GetGCMemoryInfo(); Console.WriteLine($"heap={i.HeapSizeBytes/1048576.0:F1} committed={i.TotalCommittedBytes/1048576.0:F1} total={GC.GetTotalMemory(false)/1048576.0:F1} ws={Environment.WorkingSet/1048576.0:F1}"); return true; }, TimeSpan.FromSeconds(5));

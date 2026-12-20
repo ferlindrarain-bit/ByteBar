@@ -25,7 +25,7 @@ public sealed class Shell
     private readonly FlyoutWindow _launcherWin = new(true), _quickWin = new(true), _calWin = new(true), _menuWin = new(true), _trayWin = new(true), _shelfWin = new(true);
     private readonly TrayView _trayView = new();
     private ShelfView _shelfView = null!;
-    private readonly FlyoutWindow _previewWin = new(false), _tipWin = new(false);
+    private readonly FlyoutWindow _previewWin = new(false), _tipWin = new(false), _alertWin = new(false);
     public LauncherView Launcher { get; }
     public QuickView Quick { get; }
     public CalendarView Calendar { get; }
@@ -50,12 +50,14 @@ public sealed class Shell
     /// <summary>Buka Pengaturan di halaman tertentu.</summary>
     public Action<string>? OpenSettingsAt { get; set; }
     public Action? Quit { get; set; }
-    public FlyoutWindow[] Flyouts => new[] { _launcherWin, _quickWin, _calWin, _menuWin, _trayWin, _shelfWin, _previewWin, _tipWin };
+    public FlyoutWindow[] Flyouts => new[] { _launcherWin, _quickWin, _calWin, _menuWin, _trayWin, _shelfWin, _previewWin, _tipWin, _alertWin };
 
     public Shell(ISystemSource src)
     {
         Src = src;
         FocusTimer.Finished += OnFocusFinished;
+        Services.Reminders.Added += OnReminderAdded;
+        Services.Reminders.Due += OnReminderDue;
         Services.Updates.Changed += OnUpdateFound;
         Model = new TaskModel(src);
         FlyoutWindow.OwnHandle = h => src.AddOwnWindow(h);
@@ -403,7 +405,7 @@ public sealed class Shell
         _previewOpen.Stop();
         CancelTip();
         foreach (var f in Flyouts)
-            if (f != except && f.IsOpen) f.Dismiss();
+            if (f != except && f != _alertWin && f.IsOpen) f.Dismiss();
     }
 
     public bool AnyPanelOpen => _launcherWin.IsOpen || _quickWin.IsOpen || _calWin.IsOpen || _menuWin.IsOpen || _trayWin.IsOpen || _shelfWin.IsOpen;
@@ -521,6 +523,47 @@ public sealed class Shell
         _tipHide.Start();
     }
 
+    private void OnReminderAdded(Services.Reminder r)
+    {
+        var bw = PrimaryBar;
+        if (bw == null) return;
+        var when = r.When.ToLocalTime();
+        _tipWin.Body = new TipView(L.T($"Pengingat dipasang untuk {Services.Reminders.WhenText(when, DateTime.Now)}, {Services.Reminders.InText(when - DateTime.Now)}.", $"Reminder set for {Services.Reminders.WhenText(when, DateTime.Now)}, {Services.Reminders.InText(when - DateTime.Now)}."));
+        _tipWin.Owner2 = bw.View.Clock;
+        _tipWin.ShowAbove(Anchor(bw, bw.View.Clock), 8);
+        _tipHide.Stop();
+        _tipHide.Interval = TimeSpan.FromSeconds(3.5);
+        _tipHide.Start();
+    }
+
+    private void OnReminderDue(IReadOnlyList<Services.Reminder> due, bool late)
+    {
+#if WINDOWS
+        Native.MessageBeep(0x30);
+#endif
+        var bw = PrimaryBar;
+        if (bw == null) return;
+        // Bar yang sedang tersembunyi dimunculkan supaya pengingatnya terlihat.
+        if (bw.Hidden && !bw.FullscreenHere) bw.SetHidden(false);
+        if (AnyPanelOpen) CloseAll();
+        var parts = due.Select(r => r.Text.Length > 0 ? r.Text : L.T("Waktunya habis", "Time's up")).Distinct().ToList();
+        var what = string.Join(L.T(", lalu ", ", then "), parts);
+        var head = late
+            ? L.T($"Pengingat yang terlewat, {Services.Reminders.WhenText(due[0].When.ToLocalTime(), DateTime.Now)}", $"Missed reminder, {Services.Reminders.WhenText(due[0].When.ToLocalTime(), DateTime.Now)}")
+            : L.T("Pengingat", "Reminder");
+        if (_tipWin.IsOpen) _tipWin.HideNow();
+        var view = new AlertView(head, what);
+        view.Snooze += () =>
+        {
+            _alertWin.Dismiss();
+            var at = DateTime.Now.AddMinutes(10);
+            foreach (var r in due) Services.Reminders.Add(at, r.Text);
+        };
+        view.Done += () => _alertWin.Dismiss();
+        _alertWin.Body = view;
+        _alertWin.ShowAbove(Anchor(bw, bw.View.Clock), 10);
+    }
+
     private void OnFocusFinished(int minutes)
     {
 #if WINDOWS
@@ -605,6 +648,19 @@ public sealed class Shell
                 f.Add(new("close", L.T("Hentikan fokus", "Stop focus"), FocusTimer.Stop, true));
             }
             else foreach (var m in FocusTimer.Choices) { int mm = m; f.Add(new("timer", L.T($"Fokus {m} menit", $"Focus for {m} minutes"), () => FocusTimer.Start(mm))); }
+            var rems = Services.Reminders.All;
+            if (rems.Count > 0)
+            {
+                f.Add(MenuView.Sep);
+                var now = DateTime.Now;
+                foreach (var r in rems.Take(4))
+                {
+                    var rr = r;
+                    var what = r.Text.Length > 0 ? r.Text : L.T("Pengingat", "Reminder");
+                    if (what.Length > 28) what = what[..27].TrimEnd() + "…";
+                    f.Add(new("close", L.T($"Batalkan {Services.Reminders.WhenText(r.When.ToLocalTime(), now)}: {what}", $"Cancel {Services.Reminders.WhenText(r.When.ToLocalTime(), now)}: {what}"), () => Services.Reminders.Remove(rr), true));
+                }
+            }
             f.Add(MenuView.Sep);
             f.Add(new("calendar", L.T("Pengaturan tanggal dan waktu", "Date and time settings"), () => Src.OpenUri("ms-settings:dateandtime")));
             ShowMenu(bw, anchor, FocusTimer.Running ? L.T("Fokus " + FocusTimer.LeftText + " lagi", "Focus, " + FocusTimer.LeftText + " left") : L.T("Jam", "Clock"), f);

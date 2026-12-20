@@ -12,7 +12,7 @@
 - **Saku untuk file.** Seret file ke bar untuk menitipkannya, pindah ke jendela lain, lalu seret keluar ke folder, browser, atau chat. Tidak perlu lagi menata dua jendela berdampingan.
 - **Fokus di jam.** Klik kanan jam, pilih 25 menit. Jam berubah jadi hitung mundur, dan aplikasi yang minta perhatian baru ditandai setelah waktunya habis.
 - **Aplikasi aktif ditandai namanya**, pratinjau jendela yang tetap terbuka selama kursor di atasnya, dan ikon tray (Discord, OneDrive, antivirus) langsung di bar.
-- **Start yang cepat.** Ctrl + Alt + Spasi dari mana saja, ketik nama aplikasi, atau hitung langsung seperti `15% * 200`.
+- **Start yang paham kalimat.** Ctrl + Alt + Spasi dari mana saja, lalu ketik nama aplikasi, `15% * 200`, `5 km ke mil`, `jam tokyo`, atau `ingatkan jam 7 malam telepon ibu`. Pengingat muncul di atas jam pada waktunya, bisa ditunda 10 menit, dan tidak hilang walau komputer dinyalakan ulang.
 - **Cuaca di samping jam.** Suhu sekarang di bar dan perkiraan tiga hari di kalender. Kotanya ditebak dari zona waktu Windows dan bisa diganti, tanpa akun.
 - **Ringan.** Sejak 1.8.1 memakai kurang dari separuh RAM versi sebelumnya, dan memori panel dikembalikan ke Windows setelah panel ditutup.
 - **Dua bahasa.** Tampilan otomatis mengikuti bahasa Windows, dan bisa diganti kapan saja di Pengaturan, Tampilan.
@@ -21,6 +21,10 @@
 ![Byte Bar di desktop](docs/gambar/hero.png)
 
 ![Lagu di bar](docs/gambar/lagu.png)
+
+| Pengingat dari Start | Muncul tepat waktu |
+| --- | --- |
+| ![Pengingat dari Start](docs/gambar/start-asisten.png) | ![Kartu pengingat](docs/gambar/pengingat.png) |
 
 | Saku | Fokus |
 | --- | --- |
@@ -45,7 +49,8 @@ Byte Bar is a free replacement taskbar for Windows 10 and 11 (64-bit). It runs a
 - **Now playing in the bar:** cover, title and a live equalizer. Hover and the title turns into play, pause and skip buttons.
 - **Shelf for files:** drop files on the bar, switch windows, then drag them out wherever you need them.
 - **Focus timer in the clock:** right-click the clock for a 15, 25 or 50 minute countdown. Attention alerts from other apps wait until it ends.
-- Active app labels, window previews, tray icons in the bar, and a fast Start with a built-in calculator.
+- **Start that understands short sentences:** type an app name, `15% * 200`, `5 km to mi`, `time in tokyo` or `remind me at 7pm to call mom`. Reminders pop up above the clock, can be snoozed for 10 minutes and survive a restart.
+- Active app labels, window previews and tray icons in the bar.
 - **Weather next to the clock:** the temperature on the bar and a three-day forecast in the calendar. The city is guessed from your Windows time zone and can be changed, no account needed.
 - Light on memory: since 1.8.1 it uses less than half the RAM of earlier versions.
 

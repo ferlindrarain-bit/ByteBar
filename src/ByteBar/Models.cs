@@ -30,6 +30,8 @@ public sealed class LaunchItem
     /// <summary>Jenis: "app", "setting", "calc", "web".</summary>
     public string Kind { get; init; } = "app";
     public string? Subtitle { get; init; }
+    /// <summary>Data tambahan untuk hasil khusus, misalnya waktu pengingat.</summary>
+    public object? Data { get; init; }
 
     public PinnedApp ToPin() => new() { Name = Name, Path = Path, Exe = Exe, Aumid = Aumid };
 }
