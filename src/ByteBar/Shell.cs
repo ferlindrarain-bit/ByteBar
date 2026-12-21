@@ -70,11 +70,24 @@ public sealed class Shell
             foreach (var g in Model.Groups.Where(g => g.Pin != null && string.Equals(g.Pin.Path, it.Path, StringComparison.OrdinalIgnoreCase)))
                 bar.View.ButtonFor(g)?.Launched();
         };
+        Launcher.Noted += _ =>
+        {
+            var bw = PrimaryBar;
+            if (bw == null) return;
+            _tipWin.Body = new TipView(L.T("Catatan disimpan. Lihat di kalender.", "Note saved. You'll find it in the calendar."));
+            _tipWin.Owner2 = bw.View.Clock;
+            _tipWin.ShowAbove(Anchor(bw, bw.View.Clock), 8);
+            _tipHide.Stop();
+            _tipHide.Interval = TimeSpan.FromSeconds(3);
+            _tipHide.Start();
+        };
         _launcherWin.Body = Launcher;
         Quick = new QuickView(src) { Close = () => _quickWin.Dismiss(), OpenSettings = () => OpenSettings?.Invoke() };
         _quickWin.Body = Quick;
         Calendar = new CalendarView();
-        _calWin.Body = Calendar;
+        // Di layar pendek (misalnya laptop 1366 x 768) kalender bisa lebih tinggi dari layar: isinya bisa digulir.
+        _calScroll = new ScrollViewer { Content = Calendar, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
+        _calWin.Body = _calScroll;
 
         _shelfView = new ShelfView(src) { Close = () => _shelfWin.Dismiss() };
         _shelfWin.Body = _shelfView;
@@ -382,8 +395,17 @@ public sealed class Shell
         return p;
     }
 
+    private ScrollViewer _calScroll = null!;
+
     private void Toggle(FlyoutWindow f, BarWindow bw, Control owner, Action prepare)
     {
+        if (f == _calWin)
+        {
+            var wa = bw.Screen.WorkingArea;
+            double sc = bw.Screen.Scaling <= 0 ? 1 : bw.Screen.Scaling;
+            _calScroll.MaxHeight = Math.Max(360, wa.Height / sc - Settings.Current.BarHeight - 70);
+            _calScroll.Offset = default;
+        }
         bool same = f.Owner2 == owner;
         if (f.IsOpen && same) { f.Dismiss(); return; }
         // Panel baru saja tertutup karena klik ke tombol yang sama: jangan buka lagi.

@@ -1,0 +1,223 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using Avalonia.Threading;
+
+namespace ByteBar.Services;
+
+/// <summary>
+/// Riwayat teks yang baru disalin, untuk ditempel lagi dari Start. Hanya disimpan di memori selama Byte Bar
+/// berjalan, tidak pernah ke disk, dan isi yang ditandai rahasia oleh pengelola kata sandi dilewati.
+/// </summary>
+public static class Clips
+{
+    public const int Max = 15;
+    private const int MaxChars = 4000;
+    private static readonly List<string> _items = new();
+#if WINDOWS
+    private static DispatcherTimer? _timer;
+    private static uint _seq;
+#endif
+
+    public static event Action? Changed;
+    public static IReadOnlyList<string> Items => _items;
+
+    public static void Start()
+    {
+#if WINDOWS
+        _seq = Native.GetClipboardSequenceNumber();
+        _timer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(800), DispatcherPriority.Background, (_, _) => Poll());
+        if (Settings.Current.ClipHistory) _timer.Start();
+        Settings.Changed += () => { if (Settings.Current.ClipHistory) _timer.Start(); else { _timer.Stop(); Clear(); } };
+#else
+        // Data contoh supaya Start bisa dicoba di luar Windows.
+        if (Environment.GetEnvironmentVariable("BYTEBAR_TEST_CURSOR") != null)
+        {
+            Add("Jl. Merdeka No. 17, Bandung 40115");
+            Add("https://github.com/ferlindrarain-bit/ByteBar");
+            Add("Rapat tim dipindah ke Kamis jam 10, ruang Cendana.");
+        }
+#endif
+    }
+
+    public static void Add(string? text)
+    {
+        if (!Settings.Current.ClipHistory || string.IsNullOrWhiteSpace(text)) return;
+        if (text.Length > MaxChars) text = text[..MaxChars];
+        int i = _items.IndexOf(text);
+        if (i == 0) return;
+        if (i > 0) _items.RemoveAt(i);
+        _items.Insert(0, text);
+        while (_items.Count > Max) _items.RemoveAt(_items.Count - 1);
+        Changed?.Invoke();
+    }
+
+    public static void Remove(string text) { if (_items.Remove(text)) Changed?.Invoke(); }
+
+    public static void Clear() { if (_items.Count == 0) return; _items.Clear(); Changed?.Invoke(); }
+
+    /// <summary>Satu baris pendek untuk ditampilkan.</summary>
+    public static string Preview(string text, int max = 70)
+    {
+        var s = Regex.Replace(text, @"\s+", " ").Trim();
+        return s.Length > max ? s[..(max - 1)].TrimEnd() + "…" : s;
+    }
+
+#if WINDOWS
+    private static uint _fmtExclude, _fmtHistory, _fmtIgnore;
+
+    private static void Poll()
+    {
+        uint seq = Native.GetClipboardSequenceNumber();
+        if (seq == _seq) return;
+        _seq = seq;
+        try
+        {
+            if (_fmtExclude == 0)
+            {
+                _fmtExclude = Native.RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing");
+                _fmtHistory = Native.RegisterClipboardFormat("CanIncludeInClipboardHistory");
+                _fmtIgnore = Native.RegisterClipboardFormat("Clipboard Viewer Ignore");
+            }
+            // Pengelola kata sandi menandai salinan rahasia; yang begitu tidak disimpan.
+            if (Native.IsClipboardFormatAvailable(_fmtExclude) || Native.IsClipboardFormatAvailable(_fmtIgnore)) return;
+            if (!Native.IsClipboardFormatAvailable(13)) return;
+            if (!Native.OpenClipboard(IntPtr.Zero)) return;
+            string? text = null;
+            try
+            {
+                if (Native.IsClipboardFormatAvailable(_fmtHistory))
+                {
+                    var hh = Native.GetClipboardData(_fmtHistory);
+                    if (hh != IntPtr.Zero)
+                    {
+                        var p = Native.GlobalLock(hh);
+                        try { if (p != IntPtr.Zero && Marshal.ReadInt32(p) == 0) return; }
+                        finally { Native.GlobalUnlock(hh); }
+                    }
+                }
+                var h = Native.GetClipboardData(13);
+                if (h != IntPtr.Zero)
+                {
+                    var p = Native.GlobalLock(h);
+                    try
+                    {
+                        if (p != IntPtr.Zero)
+                        {
+                            long size = (long)Native.GlobalSize(h);
+                            int chars = (int)Math.Min(size / 2, MaxChars + 1);
+                            text = Marshal.PtrToStringUni(p, chars);
+                            int z = text.IndexOf('\0');
+                            if (z >= 0) text = text[..z];
+                        }
+                    }
+                    finally { Native.GlobalUnlock(h); }
+                }
+            }
+            finally { Native.CloseClipboard(); }
+            if (text != null) Add(text);
+        }
+        catch (Exception e) { CrashLog.Write("Riwayat salinan", e); }
+    }
+#endif
+}
+
+/// <summary>Satu catatan cepat.</summary>
+public sealed class Note
+{
+    public string Text { get; set; } = "";
+    public DateTime Made { get; set; }
+}
+
+/// <summary>Catatan cepat dari Start ("catat beli telur") yang tampil di kalender.</summary>
+public static class Notes
+{
+    public const int Max = 30;
+    public static event Action? Changed;
+    public static IReadOnlyList<Note> All => Settings.Current.Notes.OrderByDescending(n => n.Made).ToList();
+
+    private static readonly Regex Prefix = new(@"^\s*(?:catat|catatan:|note|jot)\s+(?<t>.+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    public static bool TryParse(string q, out string text)
+    {
+        text = "";
+        var m = Prefix.Match(q ?? "");
+        if (!m.Success) return false;
+        text = Regex.Replace(m.Groups["t"].Value, @"\s+", " ").Trim().TrimStart(':', '-', ' ');
+        if (text.Length == 0 || text.Length > 200) return false;
+        text = char.ToUpper(text[0], CultureInfo.CurrentCulture) + text[1..];
+        return true;
+    }
+
+    public static void Add(string text)
+    {
+        var list = Settings.Current.Notes;
+        list.RemoveAll(n => string.Equals(n.Text, text, StringComparison.OrdinalIgnoreCase));
+        list.Add(new Note { Text = text, Made = DateTime.UtcNow });
+        while (list.Count > Max) list.Remove(list.OrderBy(n => n.Made).First());
+        Settings.Save(false);
+        Changed?.Invoke();
+    }
+
+    public static void Remove(Note n)
+    {
+        if (!Settings.Current.Notes.Remove(n)) return;
+        Settings.Save(false);
+        Changed?.Invoke();
+    }
+}
+
+/// <summary>Pemakaian prosesor, memori, dan disk sistem, untuk Pusat cepat.</summary>
+public static class SysMeter
+{
+    public readonly record struct Reading(double Cpu, double Ram, double RamUsedGb, double RamTotalGb, double DiskFreeGb, double DiskTotalGb, string Drive);
+
+#if WINDOWS
+    private static ulong _idle, _kernel, _user;
+#else
+    private static int _demo;
+#endif
+
+    public static Reading Read()
+    {
+        double cpu = 0, ram = 0, used = 0, total = 0;
+#if WINDOWS
+        if (Native.GetSystemTimes(out var idle, out var kernel, out var user))
+        {
+            ulong di = idle - _idle, dk = kernel - _kernel, du = user - _user;
+            if (_kernel != 0 && dk + du > 0) cpu = Math.Clamp((double)(dk + du - di) / (dk + du) * 100, 0, 100);
+            _idle = idle; _kernel = kernel; _user = user;
+        }
+        var ms = new Native.MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<Native.MEMORYSTATUSEX>() };
+        if (Native.GlobalMemoryStatusEx(ref ms) && ms.ullTotalPhys > 0)
+        {
+            total = ms.ullTotalPhys / 1073741824.0;
+            used = (ms.ullTotalPhys - ms.ullAvailPhys) / 1073741824.0;
+            ram = used / total * 100;
+        }
+#else
+        _demo++;
+        cpu = 18 + 9 * Math.Sin(_demo * 0.7);
+        total = 16; used = 9.4 + 0.2 * Math.Sin(_demo * 0.3); ram = used / total * 100;
+#endif
+        double free = 0, size = 0;
+        string drive = "";
+        try
+        {
+            var root = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.System));
+            if (string.IsNullOrEmpty(root)) root = Path.GetPathRoot(Environment.CurrentDirectory) ?? "/";
+            var d = new DriveInfo(root);
+            if (d.IsReady) { free = d.AvailableFreeSpace / 1073741824.0; size = d.TotalSize / 1073741824.0; }
+            drive = root.TrimEnd('\\', '/');
+        }
+        catch { }
+#if !WINDOWS
+        size = 476; free = 128.4; drive = "C:";
+#endif
+        return new Reading(cpu, ram, used, total, free, size, drive.Length == 0 ? "C:" : drive);
+    }
+}

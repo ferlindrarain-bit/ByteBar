@@ -71,6 +71,11 @@ public sealed class QuickView : StackPanel
             _brightText.Text = $"{(int)Math.Round(_bright.Value)}%";
         };
 
+        Children.Add(_meters);
+        _meterTick.Tick += (_, _) => UpdateMeters();
+        AttachedToVisualTree += (_, _) => { BuildMeters(); if (_meters.IsVisible) { UpdateMeters(); Avalonia.Threading.DispatcherTimer.RunOnce(UpdateMeters, TimeSpan.FromMilliseconds(350)); _meterTick.Start(); } };
+        DetachedFromVisualTree += (_, _) => _meterTick.Stop();
+
         var info = new StackPanel { Spacing = 4, Margin = new Thickness(6, 0) };
         info.Children.Add(_netLine);
         info.Children.Add(_battLine);
@@ -87,6 +92,63 @@ public sealed class QuickView : StackPanel
 
         _src.StatusChanged += _ => Avalonia.Threading.Dispatcher.UIThread.Post(Refresh);
         Refresh();
+    }
+
+    // ---------- Pemakaian sistem ----------
+    private readonly Grid _meters = new() { ColumnDefinitions = new ColumnDefinitions("*,6,*,6,*") };
+    private readonly Avalonia.Threading.DispatcherTimer _meterTick = new() { Interval = TimeSpan.FromSeconds(1.5) };
+    private (TextBlock val, TextBlock sub, Border fill, double width)[] _m = Array.Empty<(TextBlock, TextBlock, Border, double)>();
+
+    private void BuildMeters()
+    {
+        _meters.IsVisible = Settings.Current.ShowSysMeter;
+        if (!_meters.IsVisible || _m.Length > 0) return;
+        var names = new[] { L.T("Prosesor", "CPU"), L.T("Memori", "Memory"), L.T("Disk", "Disk") };
+        _m = new (TextBlock, TextBlock, Border, double)[3];
+        for (int i = 0; i < 3; i++)
+        {
+            var sp = new StackPanel { Spacing = 3 };
+            sp.Children.Add(Ui.Text(names[i], 11, FontWeight.Medium, Tone.Muted));
+            var val = Ui.Text("0%", 15, FontWeight.SemiBold);
+            sp.Children.Add(val);
+            var track = new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = new SolidColorBrush(Tone.Hair(0.1)), Margin = new Thickness(0, 2, 0, 0) };
+            var fill = new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = new SolidColorBrush(Tone.Accent), HorizontalAlignment = HorizontalAlignment.Left, Width = 0 };
+            track.Child = fill;
+            sp.Children.Add(track);
+            var sub = Ui.Text("", 10.5, null, Tone.Muted);
+            sub.TextTrimming = TextTrimming.CharacterEllipsis;
+            sp.Children.Add(sub);
+            var b = new Border { Classes = { "row" }, Padding = new Thickness(10, 8), CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(Tone.Hair(0.05)), Child = sp, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) };
+            ToolTip.SetTip(b, L.T("Buka Pengelola Tugas", "Open Task Manager"));
+            b.PointerReleased += (_, e) => { if (e.InitialPressMouseButton == Avalonia.Input.MouseButton.Left) { Close?.Invoke(); _src.Launch("taskmgr.exe"); } };
+            Grid.SetColumn(b, i * 2);
+            _meters.Children.Add(b);
+            _m[i] = (val, sub, fill, 0);
+        }
+        _meters.Margin = new Thickness(3, 2, 3, 2);
+    }
+
+    private void UpdateMeters()
+    {
+        if (_m.Length == 0) return;
+        var r = Services.SysMeter.Read();
+        double diskUsed = r.DiskTotalGb > 0 ? (1 - r.DiskFreeGb / r.DiskTotalGb) * 100 : 0;
+        Set(0, r.Cpu, L.T("dipakai sekarang", "in use now"));
+        Set(1, r.Ram, r.RamTotalGb > 0 ? $"{Gb(r.RamUsedGb)} / {Gb(r.RamTotalGb)} GB" : "");
+        Set(2, diskUsed, r.DiskTotalGb > 0 ? L.T($"{r.Drive} sisa {Gb(r.DiskFreeGb)} GB", $"{r.Drive} {Gb(r.DiskFreeGb)} GB free") : "");
+    }
+
+    private static string Gb(double v) => v >= 100 ? Math.Round(v).ToString(L.Culture) : v.ToString("0.0", L.Culture);
+
+    private void Set(int i, double pct, string sub)
+    {
+        var (val, s, fill, _) = _m[i];
+        pct = Math.Clamp(double.IsNaN(pct) ? 0 : pct, 0, 100);
+        val.Text = $"{Math.Round(pct)}%";
+        s.Text = sub;
+        double w = (fill.Parent as Border)?.Bounds.Width ?? 0;
+        fill.Width = Math.Max(3, w * pct / 100);
+        fill.Background = new SolidColorBrush(pct >= 90 ? Color.Parse("#FF6B5E") : Tone.Accent);
     }
 
     private void Go(string uri)

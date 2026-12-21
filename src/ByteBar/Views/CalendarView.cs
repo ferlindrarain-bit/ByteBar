@@ -45,6 +45,7 @@ public sealed class CalendarView : StackPanel
         Children.Add(new Border { Height = 6 });
         Children.Add(_note);
         Children.Add(_rem);
+        Children.Add(_notes);
         Children.Add(new Border { Height = 10 });
         Children.Add(Ui.Line());
         Children.Add(new Border { Height = 10 });
@@ -52,8 +53,8 @@ public sealed class CalendarView : StackPanel
 
         _tick = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _tick.Tick += (_, _) => { UpdateTime(); UpdateFocus(); if (DateTime.Now.Second == 0 && _rem.IsVisible) BuildReminders(); };
-        AttachedToVisualTree += (_, _) => { _tick.Start(); UpdateTime(); BuildFocus(); BuildWeather(); BuildReminders(); Services.FocusTimer.Changed += BuildFocus; Services.Weather.Changed += OnWeather; Services.Reminders.Changed += BuildReminders; };
-        DetachedFromVisualTree += (_, _) => { _tick.Stop(); Services.FocusTimer.Changed -= BuildFocus; Services.Weather.Changed -= OnWeather; Services.Reminders.Changed -= BuildReminders; };
+        AttachedToVisualTree += (_, _) => { _tick.Start(); UpdateTime(); BuildFocus(); BuildWeather(); BuildReminders(); BuildNotes(); Services.FocusTimer.Changed += BuildFocus; Services.Weather.Changed += OnWeather; Services.Reminders.Changed += BuildReminders; Services.Notes.Changed += BuildNotes; };
+        DetachedFromVisualTree += (_, _) => { _tick.Stop(); Services.FocusTimer.Changed -= BuildFocus; Services.Weather.Changed -= OnWeather; Services.Reminders.Changed -= BuildReminders; Services.Notes.Changed -= BuildNotes; };
         Reset();
     }
 
@@ -137,6 +138,53 @@ public sealed class CalendarView : StackPanel
         }
         if (all.Count > 3)
             _rem.Children.Add(Ui.Text(L.T($"dan {all.Count - 3} pengingat lagi", $"and {all.Count - 3} more"), 11.5, null, Tone.Muted));
+    }
+
+    // ---------- Catatan ----------
+    private readonly StackPanel _notes = new() { Spacing = 2 };
+
+    private void BuildNotes()
+    {
+        _notes.Children.Clear();
+        var all = Services.Notes.All;
+        _notes.IsVisible = all.Count > 0;
+        if (all.Count == 0) return;
+        _notes.Children.Add(new Border { Height = 10 });
+        _notes.Children.Add(Ui.Line());
+        _notes.Children.Add(new Border { Height = 8 });
+        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 0, 0, 2) };
+        head.Children.Add(Ui.Text(L.T("Catatan", "Notes"), 13, FontWeight.SemiBold));
+        var hint = Ui.Text(L.T("Klik bulatan kalau sudah beres", "Tick the circle when it's done"), 11, null, Tone.Muted);
+        hint.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(hint, 1);
+        head.Children.Add(hint);
+        _notes.Children.Add(head);
+        foreach (var n in all.Take(3))
+        {
+            var nn = n;
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(0, 3, 0, 3) };
+            var dot = new Border
+            {
+                Width = 16, Height = 16, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1.5),
+                BorderBrush = new SolidColorBrush(Tone.Ash), Background = Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center,
+                Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
+            };
+            ToolTip.SetTip(dot, L.T("Tandai beres dan hapus", "Mark done and remove"));
+            dot.PointerEntered += (_, _) => dot.Background = new SolidColorBrush(Tone.WithAlpha(Tone.Accent, 0.35));
+            dot.PointerExited += (_, _) => dot.Background = Brushes.Transparent;
+            dot.PointerReleased += (_, e) => { if (e.InitialPressMouseButton == Avalonia.Input.MouseButton.Left) Services.Notes.Remove(nn); };
+            g.Children.Add(dot);
+            var t = Ui.Text(n.Text, 13, null, Tone.Text);
+            t.TextTrimming = TextTrimming.CharacterEllipsis;
+            t.Margin = new Thickness(10, 0, 0, 0);
+            t.VerticalAlignment = VerticalAlignment.Center;
+            ToolTip.SetTip(t, n.Text);
+            Grid.SetColumn(t, 1);
+            g.Children.Add(t);
+            _notes.Children.Add(g);
+        }
+        if (all.Count > 3)
+            _notes.Children.Add(Ui.Text(L.T($"dan {all.Count - 3} catatan lagi. Ketik \"catatan\" di Start untuk melihat semua.", $"and {all.Count - 3} more. Type \"notes\" in Start to see them all."), 11.5, null, Tone.Muted));
     }
 
     // ---------- Fokus ----------

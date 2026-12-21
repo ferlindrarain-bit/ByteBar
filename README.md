@@ -13,6 +13,8 @@
 - **Fokus di jam.** Klik kanan jam, pilih 25 menit. Jam berubah jadi hitung mundur, dan aplikasi yang minta perhatian baru ditandai setelah waktunya habis.
 - **Aplikasi aktif ditandai namanya**, pratinjau jendela yang tetap terbuka selama kursor di atasnya, dan ikon tray (Discord, OneDrive, antivirus) langsung di bar.
 - **Start yang paham kalimat.** Ctrl + Alt + Spasi dari mana saja, lalu ketik nama aplikasi, `15% * 200`, `5 km ke mil`, `jam tokyo`, atau `ingatkan jam 7 malam telepon ibu`. Pengingat muncul di atas jam pada waktunya, bisa ditunda 10 menit, dan tidak hilang walau komputer dinyalakan ulang.
+- **Riwayat salinan dan catatan.** Teks yang baru disalin menunggu di Start untuk disalin lagi. Ketik `catat beli kado ibu`, dan catatannya muncul di kalender sampai dicentang.
+- **Pemakaian komputer sekilas.** Pusat cepat menunjukkan prosesor, memori, dan sisa disk. Klik untuk membuka Pengelola Tugas.
 - **Cuaca di samping jam.** Suhu sekarang di bar dan perkiraan tiga hari di kalender. Kotanya ditebak dari zona waktu Windows dan bisa diganti, tanpa akun.
 - **Ringan.** Sejak 1.8.1 memakai kurang dari separuh RAM versi sebelumnya, dan memori panel dikembalikan ke Windows setelah panel ditutup.
 - **Dua bahasa.** Tampilan otomatis mengikuti bahasa Windows, dan bisa diganti kapan saja di Pengaturan, Tampilan.
@@ -50,6 +52,8 @@ Byte Bar is a free replacement taskbar for Windows 10 and 11 (64-bit). It runs a
 - **Shelf for files:** drop files on the bar, switch windows, then drag them out wherever you need them.
 - **Focus timer in the clock:** right-click the clock for a 15, 25 or 50 minute countdown. Attention alerts from other apps wait until it ends.
 - **Start that understands short sentences:** type an app name, `15% * 200`, `5 km to mi`, `time in tokyo` or `remind me at 7pm to call mom`. Reminders pop up above the clock, can be snoozed for 10 minutes and survive a restart.
+- **Copy history and quick notes:** recent copies wait in Start, and `note buy milk` puts a note in the calendar until you tick it off.
+- **System usage at a glance:** CPU, memory and free disk space in Quick settings.
 - Active app labels, window previews and tray icons in the bar.
 - **Weather next to the clock:** the temperature on the bar and a three-day forecast in the calendar. The city is guessed from your Windows time zone and can be changed, no account needed.
 - Light on memory: since 1.8.1 it uses less than half the RAM of earlier versions.

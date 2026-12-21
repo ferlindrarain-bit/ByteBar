@@ -138,6 +138,21 @@ internal static class Native
     [DllImport("kernel32.dll")] public static extern IntPtr GlobalAlloc(uint flags, UIntPtr bytes);
     [DllImport("kernel32.dll")] public static extern IntPtr GlobalLock(IntPtr h);
     [DllImport("kernel32.dll")] public static extern bool GlobalUnlock(IntPtr h);
+    [DllImport("kernel32.dll")] public static extern UIntPtr GlobalSize(IntPtr h);
+    [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
+    [DllImport("user32.dll")] public static extern bool IsClipboardFormatAvailable(uint fmt);
+    [DllImport("user32.dll")] public static extern IntPtr GetClipboardData(uint fmt);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern uint RegisterClipboardFormat(string name);
+
+    // ---- Pemakaian sistem ----
+    [DllImport("kernel32.dll")] public static extern bool GetSystemTimes(out ulong idle, out ulong kernel, out ulong user);
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MEMORYSTATUSEX
+    {
+        public uint dwLength, dwMemoryLoad;
+        public ulong ullTotalPhys, ullAvailPhys, ullTotalPageFile, ullAvailPageFile, ullTotalVirtual, ullAvailVirtual, ullAvailExtendedVirtual;
+    }
+    [DllImport("kernel32.dll")] public static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX m);
 
     // ---- Konstanta ----
     public const int GWL_STYLE = -16, GWL_EXSTYLE = -20;

@@ -168,6 +168,13 @@ public sealed class LauncherView : Grid
             foreach (var a in often) wrap.Children.Add(Tile(a));
             _body.Children.Add(wrap);
         }
+        if (Clips.Items.Count > 0)
+        {
+            var h = Ui.Head(L.T("Baru disalin", "Recently copied"));
+            _body.Children.Add(h);
+            foreach (var c in Clips.Items.Take(3)) _body.Children.Add(Row(ClipItem(c), false));
+            _body.Children.Add(new Border { Height = 14 });
+        }
         _body.Children.Add(Ui.Head(_apps.Count == 0 ? L.T("Memuat aplikasi…", "Loading apps…") : L.T($"Semua aplikasi ({_apps.Count})", $"All apps ({_apps.Count})")));
         char last = '\0';
         foreach (var a in _apps)
@@ -231,6 +238,8 @@ public sealed class LauncherView : Grid
                 Path = what, Data = when,
             }));
         }
+        else if (Notes.TryParse(q, out var noteText))
+            items.Add((1000, new LaunchItem { Name = L.T("Catat: ", "Note: ") + noteText, Kind = "note", Subtitle = L.T("Tekan Enter untuk menyimpan. Catatan tampil di kalender.", "Press Enter to save it. Notes show in the calendar."), Path = noteText }));
         else if (Units.TryConvert(q, out var conv, out var convFrom))
             items.Add((1000, new LaunchItem { Name = "= " + conv, Kind = "convert", Subtitle = L.T($"{convFrom}. Tekan Enter untuk menyalin hasilnya.", $"{convFrom}. Press Enter to copy the result."), Path = conv }));
         else if (WorldClock.TryAnswer(q, DateTime.UtcNow, out var city, out var cityTime, out var cityDetail))
@@ -243,6 +252,20 @@ public sealed class LauncherView : Grid
             // Aplikasi yang sering dibuka naik sedikit, tapi tidak mengalahkan nama yang persis cocok.
             if (s > 0) items.Add((s + 10 + Math.Min(Uses(a), 12) * 2, a));
         }
+        bool askClips = lq is "salin" or "salinan" or "clip" or "clipboard" or "papan klip" or "tempel" or "paste";
+        int ci = 0;
+        foreach (var c in Clips.Items)
+        {
+            ci++;
+            if (askClips) items.Add((90 - ci, ClipItem(c)));
+            else if (lq.Length >= 3 && c.Contains(q, StringComparison.OrdinalIgnoreCase)) items.Add((28 - ci, ClipItem(c)));
+        }
+        bool askNotes = lq is "catatan" or "catat" or "notes" or "note";
+        if (askNotes)
+        {
+            int ni = 0;
+            foreach (var n in Notes.All) items.Add((90 - ++ni, new LaunchItem { Name = n.Text, Kind = "noteitem", Subtitle = L.T("Catatan. Enter untuk menyalin.", "Note. Enter to copy."), Path = n.Text }));
+        }
         foreach (var (name, uri, keys) in WinSettings)
         {
             int s = Score(name, keys, lq);
@@ -254,12 +277,16 @@ public sealed class LauncherView : Grid
         var top = items.OrderByDescending(x => x.score).ThenBy(x => x.item.Name, StringComparer.OrdinalIgnoreCase).Take(9).Select(x => x.item).ToList();
         if (top.Count > 0)
         {
-            _body.Children.Add(Ui.Head(top[0].Kind switch { "calc" or "convert" => L.T("Hasil", "Result"), "remind" => L.T("Pengingat", "Reminder"), "clock" => L.T("Jam dunia", "World clock"), _ => L.T("Paling cocok", "Best match") }));
+            var firstHead = top[0].Kind switch { "calc" or "convert" => L.T("Hasil", "Result"), "remind" => L.T("Pengingat", "Reminder"), "clock" => L.T("Jam dunia", "World clock"), "note" or "noteitem" => L.T("Catatan", "Notes"), "clip" when askClips => L.T("Baru disalin", "Recently copied"), _ => L.T("Paling cocok", "Best match") };
+            _body.Children.Add(Ui.Head(firstHead));
             _body.Children.Add(Row(top[0], true));
-            foreach (var grp in top.Skip(1).GroupBy(x => x.Kind == "setting" ? L.T("Pengaturan", "Settings") : L.T("Aplikasi", "Apps")).OrderBy(g => g.Key == L.T("Aplikasi", "Apps") ? 0 : 1))
+            foreach (var grp in top.Skip(1).GroupBy(GroupName).OrderBy(g => g.Key == firstHead ? -1 : g.Key == L.T("Aplikasi", "Apps") ? 0 : 1))
             {
-                var h = Ui.Head(grp.Key); h.Margin = new Thickness(6, 12, 0, 6);
-                _body.Children.Add(h);
+                if (grp.Key != firstHead)
+                {
+                    var h = Ui.Head(grp.Key); h.Margin = new Thickness(6, 12, 0, 6);
+                    _body.Children.Add(h);
+                }
                 foreach (var it in grp) _body.Children.Add(Row(it, true));
             }
         }
@@ -278,6 +305,20 @@ public sealed class LauncherView : Grid
             FontSize = 11.5, Foreground = new SolidColorBrush(Tone.WithAlpha(Tone.Ash, 0.75)), Margin = new Thickness(12, 18, 0, 0), TextWrapping = TextWrapping.Wrap,
         });
     }
+
+    private static string GroupName(LaunchItem x) => x.Kind switch
+    {
+        "setting" => L.T("Pengaturan", "Settings"),
+        "clip" => L.T("Baru disalin", "Recently copied"),
+        "noteitem" => L.T("Catatan", "Notes"),
+        _ => L.T("Aplikasi", "Apps"),
+    };
+
+    private static LaunchItem ClipItem(string c) => new()
+    {
+        Name = Clips.Preview(c), Kind = "clip", Path = c,
+        Subtitle = c.Length > 70 || c.Contains('\n') ? L.T($"{c.Length} karakter. Klik untuk menyalin lagi.", $"{c.Length} characters. Click to copy it again.") : L.T("Klik untuk menyalin lagi", "Click to copy it again"),
+    };
 
     private Control Tile(LaunchItem it)
     {
@@ -301,6 +342,8 @@ public sealed class LauncherView : Grid
             "calc" => Badge("calc"),
             "convert" => Badge("ruler"),
             "remind" => Badge("bell"),
+            "clip" => Badge("copy"),
+            "note" or "noteitem" => Badge("doc"),
             "clock" => Badge("clock"),
             "setting" => Badge(it.Path.StartsWith("ms-settings") ? "gear" : "window"),
             "web" => Badge("globe"),
@@ -365,6 +408,16 @@ public sealed class LauncherView : Grid
     {
         switch (it.Kind)
         {
+            case "note":
+                Close?.Invoke();
+                Notes.Add(it.Path);
+                Noted?.Invoke(it.Path);
+                break;
+            case "clip":
+            case "noteitem":
+                _src.CopyText(it.Path);
+                Close?.Invoke();
+                break;
             case "remind":
                 Close?.Invoke();
                 if (it.Data is DateTime when) Reminders.Add(when, it.Path);
@@ -391,6 +444,8 @@ public sealed class LauncherView : Grid
 
     /// <summary>Aplikasi dijalankan dari panel (supaya tombolnya di bar bisa melompat).</summary>
     public event Action<LaunchItem>? Launched;
+    /// <summary>Catatan baru disimpan dari Start.</summary>
+    public event Action<string>? Noted;
 
     private void Highlight()
     {

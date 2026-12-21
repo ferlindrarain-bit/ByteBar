@@ -1,6 +1,14 @@
-# Byte Bar 1.10.0
+# Byte Bar 1.11.0
 
 Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte ada di atas layar, Byte Bar di bawah, jadi keduanya tidak saling menutupi.
+
+## Yang baru di 1.11.0
+
+- **Riwayat salinan:** teks yang baru kamu salin (Ctrl + C) muncul di Start bagian **Baru disalin**. Klik salah satunya untuk menyalinnya lagi, lalu tempel seperti biasa. Ketik `salin` di Start untuk melihat 15 salinan terakhir, atau ketik sepotong isinya untuk mencarinya. Riwayat ini hanya ada di memori selama Byte Bar berjalan, tidak disimpan ke disk, dan salinan yang ditandai rahasia oleh pengelola kata sandi dilewati. Bisa dimatikan di Pengaturan > Perilaku > **Riwayat salinan di Start**.
+- **Catatan cepat:** ketik `catat beli kado ibu` di Start lalu Enter. Catatan muncul di kalender. Klik bulatan di sampingnya kalau sudah beres. Ketik `catatan` di Start untuk melihat semuanya dan menyalin isinya.
+- **Pemakaian komputer:** Pusat cepat kini menunjukkan pemakaian prosesor, memori, dan disk, diperbarui setiap 1,5 detik selama panel terbuka. Klik salah satunya untuk membuka Pengelola Tugas. Bisa disembunyikan di Pengaturan > Perilaku.
+- **Layar laptop kecil:** di layar pendek seperti 1366 x 768, kalender yang panjang bisa digulir dan tidak lagi terpotong di atas layar.
+- Pemakaian RAM tetap rendah: sekitar 58 MB saat diam dan sekitar 71 MB setelah panel dibuka, diukur dengan data contoh.
 
 ## Yang baru di 1.10.0
 
