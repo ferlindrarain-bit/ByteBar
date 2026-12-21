@@ -16,7 +16,7 @@ public sealed class AlertView : StackPanel
     public event Action? Snooze;
     public event Action? Done;
 
-    public AlertView(string head, string text)
+    public AlertView(string head, string text, bool snooze = true, string glyph = "bell")
     {
         Width = 300;
         Margin = new Thickness(16, 14, 16, 14);
@@ -27,7 +27,7 @@ public sealed class AlertView : StackPanel
         {
             Width = 34, Height = 34, CornerRadius = new CornerRadius(17),
             Background = new SolidColorBrush(Tone.WithAlpha(Tone.Accent, 0.16)),
-            Child = new GlyphIcon("bell", 18, Tone.Accent) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            Child = new GlyphIcon(glyph, 18, Tone.Accent) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             VerticalAlignment = VerticalAlignment.Top,
         };
         top.Children.Add(ring);
@@ -43,8 +43,8 @@ public sealed class AlertView : StackPanel
         Children.Add(top);
 
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
-        row.Children.Add(Pill(L.T("Tunda 10 menit", "Snooze 10 min"), false, () => Snooze?.Invoke()));
-        row.Children.Add(Pill(L.T("Selesai", "Done"), true, () => Done?.Invoke()));
+        if (snooze) row.Children.Add(Pill(L.T("Tunda 10 menit", "Snooze 10 min"), false, () => Snooze?.Invoke()));
+        row.Children.Add(Pill(snooze ? L.T("Selesai", "Done") : L.T("Oke", "OK"), true, () => Done?.Invoke()));
         Children.Add(row);
     }
 

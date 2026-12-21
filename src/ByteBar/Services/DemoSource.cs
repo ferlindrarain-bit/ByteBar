@@ -61,7 +61,7 @@ public sealed class DemoSource : ISystemSource
         return w;
     }
 
-    public void Start() { }
+    public void Start() { DrainForTest(); }
     public void AddOwnWindow(IntPtr h) { }
 
     private void Changed() { WindowsChanged?.Invoke(_wins); }
@@ -332,6 +332,21 @@ public sealed class DemoSource : ISystemSource
 
     // Untuk uji: pura-pura ada aplikasi layar penuh / status berubah.
     public void RaiseFullscreen(PixelPoint? p) => FullscreenChanged?.Invoke(p);
+    /// <summary>Hanya untuk uji: BYTEBAR_TEST_BATTERY=1 membuat baterai turun cepat sampai 9%, lalu diisi sampai penuh.</summary>
+    private void DrainForTest()
+    {
+        if (Environment.GetEnvironmentVariable("BYTEBAR_TEST_BATTERY") != "1") return;
+        Status = Status with { Battery = 23, Charging = false, BatteryMinutes = 48 };
+        Avalonia.Threading.DispatcherTimer.Run(() =>
+        {
+            var st = Status;
+            if (!st.Charging) st = st.Battery <= 9 ? st with { Charging = true } : st with { Battery = st.Battery - 1, BatteryMinutes = Math.Max(5, st.BatteryMinutes - 3) };
+            else st = st with { Battery = Math.Min(100, st.Battery + 13) };
+            RaiseStatus(st);
+            return st.Battery < 100 || !st.Charging;
+        }, TimeSpan.FromSeconds(1.5));
+    }
+
     public void RaiseStatus(SysStatus s) { Status = s; StatusChanged?.Invoke(s); }
 
     public void Dispose() { }

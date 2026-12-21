@@ -1,6 +1,14 @@
-# Byte Bar 1.11.0
+# Byte Bar 1.12.0
 
 Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte ada di atas layar, Byte Bar di bawah, jadi keduanya tidak saling menutupi.
+
+## Yang baru di 1.12.0
+
+- **File terbaru di Start:** file yang baru kamu buka (dokumen, PDF, lembar kerja, gambar) tampil di Start bagian **File terbaru**. Ketik sebagian namanya, misalnya `anggaran`, lalu Enter untuk membukanya lagi. Daftarnya diambil dari catatan file terbaru milik Windows sendiri. Bisa dimatikan di Pengaturan > Perilaku > **File terbaru di Start**.
+- **Jam kota lain di kalender:** ketik `jam tokyo` atau `waktu di london` di Start lalu Enter. Jam kota itu tampil di bawah tanggal di kalender, lengkap dengan selisihnya. Paling banyak tiga kota. Untuk melepasnya, ketik lagi lalu Enter, atau klik kanan jamnya di kalender.
+- **Peringatan baterai:** di laptop, kartu muncul di atas ikon baterai saat baterai tinggal 20% dan 10%, lengkap dengan perkiraan sisa waktunya, lalu hilang sendiri begitu charger dicolok. Saat baterai penuh sambil diisi, Byte Bar memberi tahu bahwa charger sudah bisa dicabut. Bisa dimatikan di Pengaturan > Perilaku > **Peringatan baterai**.
+- Kotak cari di Start kini menyebut file juga: "Cari aplikasi dan file, hitung, atau pasang pengingat".
+- Pemakaian RAM tetap rendah: sekitar 58 MB saat diam dan sekitar 70 MB setelah panel dibuka, diukur dengan data contoh.
 
 ## Yang baru di 1.11.0
 

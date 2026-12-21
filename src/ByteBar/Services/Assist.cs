@@ -373,17 +373,31 @@ public static class WorldClock
         var key = Regex.Replace(m.Groups["c"].Value.Trim().ToLowerInvariant(), @"\s+", " ");
         var city = Cities.FirstOrDefault(c => c.names.Contains(key));
         if (city.tz == null) return false;
-        var tz = Find(city.tz);
+        if (!Compute(city.tz, utcNow, out time, out var day, out var gap)) return false;
+        label = city.label;
+        detail = $"{day}, {gap}";
+        return true;
+    }
+
+    /// <summary>Jam sekarang di kota yang sudah dikenal (nama seperti di daftar, misalnya "Tokyo").</summary>
+    public static bool At(string label, DateTime utcNow, out string time, out string day, out string gap)
+    {
+        time = day = gap = "";
+        var city = Cities.FirstOrDefault(c => string.Equals(c.label, label, StringComparison.OrdinalIgnoreCase));
+        return city.tz != null && Compute(city.tz, utcNow, out time, out day, out gap);
+    }
+
+    private static bool Compute(string iana, DateTime utcNow, out string time, out string day, out string gap)
+    {
+        time = day = gap = "";
+        var tz = Find(iana);
         if (tz == null) return false;
         var there = TimeZoneInfo.ConvertTimeFromUtc(utcNow, tz);
         var here = TimeZoneInfo.ConvertTimeFromUtc(utcNow, TimeZoneInfo.Local);
-        label = city.label;
         time = there.ToString("HH:mm", L.Culture);
-        var day = there.ToString("dddd", L.Culture);
+        day = there.ToString("dddd", L.Culture);
         day = day.Length > 0 ? char.ToUpper(day[0], L.Culture) + day[1..] : day;
-        var diff = there - here;
-        int mins = (int)Math.Round(diff.TotalMinutes);
-        string gap;
+        int mins = (int)Math.Round((there - here).TotalMinutes);
         if (mins == 0) gap = L.T("sama dengan di sini", "same as here");
         else
         {
@@ -391,8 +405,16 @@ public static class WorldClock
             var span = mi == 0 ? L.T($"{h} jam", $"{h} h") : h == 0 ? L.T($"{mi} menit", $"{mi} min") : L.T($"{h} jam {mi} menit", $"{h} h {mi} min");
             gap = mins > 0 ? L.T($"{span} lebih cepat dari sini", $"{span} ahead of here") : L.T($"{span} lebih lambat dari sini", $"{span} behind here");
         }
-        detail = $"{day}, {gap}";
         return true;
+    }
+
+    /// <summary>Selisih singkat untuk kalender, misalnya "+2 j" atau "-5 j 30 m".</summary>
+    public static int OffsetMinutes(string label, DateTime utcNow)
+    {
+        var city = Cities.FirstOrDefault(c => string.Equals(c.label, label, StringComparison.OrdinalIgnoreCase));
+        var tz = city.tz == null ? null : Find(city.tz);
+        if (tz == null) return 0;
+        return (int)Math.Round((TimeZoneInfo.ConvertTimeFromUtc(utcNow, tz) - TimeZoneInfo.ConvertTimeFromUtc(utcNow, TimeZoneInfo.Local)).TotalMinutes);
     }
 
     private static TimeZoneInfo? Find(string iana)

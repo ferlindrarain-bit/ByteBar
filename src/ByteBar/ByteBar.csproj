@@ -8,7 +8,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>ByteBar</AssemblyName>
     <RootNamespace>ByteBar</RootNamespace>
-    <Version>1.11.0</Version>
+    <Version>1.12.0</Version>
     <Product>Byte Bar</Product>
     <Company>Byte</Company>
     <Description>Byte Bar - taskbar yang rapi untuk Windows</Description>

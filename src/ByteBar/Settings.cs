@@ -69,6 +69,10 @@ public sealed class Settings
     /// <summary>Riwayat salinan di Start (hanya di memori).</summary>
     public bool ClipHistory { get; set; } = true;
     public bool ShowSysMeter { get; set; } = true;
+    public bool ShowRecentFiles { get; set; } = true;
+    public bool BatteryAlerts { get; set; } = true;
+    /// <summary>Kota yang jamnya tampil di kalender.</summary>
+    public List<string> WorldClocks { get; set; } = new();
     public bool CheckUpdates { get; set; } = true;
     /// <summary>Versi baru terakhir yang sudah diberitahukan lewat tip di bar.</summary>
     public string UpdateTold { get; set; } = "";
@@ -102,7 +106,7 @@ public sealed class Settings
     {
         var pins = Current.Pinned;
         // Yang disematkan, isi Saku, dan riwayat Start tetap; hanya pilihan yang kembali ke awal.
-        Current = new Settings { Pinned = pins, Launches = Current.Launches, Shelf = Current.Shelf, Reminders = Current.Reminders, Notes = Current.Notes, PinsImported = true, FirstRunDone = true };
+        Current = new Settings { Pinned = pins, Launches = Current.Launches, Shelf = Current.Shelf, Reminders = Current.Reminders, Notes = Current.Notes, WorldClocks = Current.WorldClocks, PinsImported = true, FirstRunDone = true };
     }
 
     private static string BackupPath => FilePath + ".bak";
@@ -135,6 +139,8 @@ public sealed class Settings
         Current.Reminders ??= new();
         Current.Reminders.RemoveAll(r => r == null);
         foreach (var r in Current.Reminders) r.Text ??= "";
+        Current.WorldClocks ??= new();
+        Current.WorldClocks.RemoveAll(string.IsNullOrWhiteSpace);
         Current.Notes ??= new();
         Current.Notes.RemoveAll(n => n == null || string.IsNullOrWhiteSpace(n.Text));
         Current.WeatherCity ??= "";

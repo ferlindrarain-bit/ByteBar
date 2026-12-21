@@ -221,3 +221,121 @@ public static class SysMeter
         return new Reading(cpu, ram, used, total, free, size, drive.Length == 0 ? "C:" : drive);
     }
 }
+
+/// <summary>File yang baru dibuka di Windows (folder Recent), untuk dicari dari Start.</summary>
+public static class RecentFiles
+{
+    public sealed record Item(string Name, string Path, DateTime When);
+
+    private static List<Item> _cache = new();
+    private static DateTime _read;
+
+    public static IReadOnlyList<Item> Get()
+    {
+        if (!Settings.Current.ShowRecentFiles) return Array.Empty<Item>();
+        if ((DateTime.UtcNow - _read).TotalSeconds < 5) return _cache;
+        _read = DateTime.UtcNow;
+        try { _cache = Read(); }
+        catch (Exception e) { CrashLog.Write("File terbaru", e); _cache = new(); }
+        return _cache;
+    }
+
+    private static List<Item> Read()
+    {
+#if WINDOWS
+        var dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Microsoft", "Windows", "Recent");
+        if (!Directory.Exists(dir)) return new();
+        return new DirectoryInfo(dir).EnumerateFiles("*.lnk")
+            .OrderByDescending(f => f.LastWriteTimeUtc).Take(150)
+            .Select(f => new Item(System.IO.Path.GetFileNameWithoutExtension(f.Name), f.FullName, f.LastWriteTime))
+            // Folder dan drive juga tercatat di Recent; yang dicari di sini file yang punya ekstensi.
+            .Where(i => System.IO.Path.HasExtension(i.Name) && !i.Name.EndsWith(":", StringComparison.Ordinal))
+            .ToList();
+#else
+        if (Environment.GetEnvironmentVariable("BYTEBAR_TEST_CURSOR") == null) return new();
+        var now = DateTime.Now;
+        return new List<Item>
+        {
+            new("Proposal Klien Aetheria.pdf", "/tmp/Proposal Klien Aetheria.pdf", now.AddMinutes(-12)),
+            new("Anggaran 2027.xlsx", "/tmp/Anggaran 2027.xlsx", now.AddHours(-2)),
+            new("Foto tim di Bandung.jpg", "/tmp/Foto tim di Bandung.jpg", now.AddHours(-5)),
+            new("Catatan rapat Senin.docx", "/tmp/Catatan rapat Senin.docx", now.AddDays(-1)),
+            new("Laporan bulanan November.pdf", "/tmp/Laporan bulanan November.pdf", now.AddDays(-3)),
+        };
+#endif
+    }
+
+    /// <summary>"12 menit lalu", "kemarin", "3 hari lalu".</summary>
+    public static string Ago(DateTime when, DateTime now)
+    {
+        var d = now - when;
+        if (d.TotalMinutes < 1) return L.T("baru saja", "just now");
+        if (d.TotalMinutes < 60) return L.T($"{(int)d.TotalMinutes} menit lalu", $"{(int)d.TotalMinutes} min ago");
+        if (when.Date == now.Date) return L.T($"{(int)d.TotalHours} jam lalu", $"{(int)d.TotalHours} h ago");
+        if (when.Date == now.Date.AddDays(-1)) return L.T("kemarin", "yesterday");
+        if (d.TotalDays < 7) return L.T($"{(int)Math.Ceiling(d.TotalDays)} hari lalu", $"{(int)Math.Ceiling(d.TotalDays)} days ago");
+        return when.ToString("d MMM", L.Culture);
+    }
+
+    /// <summary>Jenis file dalam kata biasa, dari ekstensinya.</summary>
+    public static string Kind(string name)
+    {
+        var e = System.IO.Path.GetExtension(name).ToLowerInvariant();
+        return e switch
+        {
+            ".pdf" => "PDF",
+            ".doc" or ".docx" or ".odt" or ".rtf" => L.T("Dokumen", "Document"),
+            ".xls" or ".xlsx" or ".csv" or ".ods" => L.T("Lembar kerja", "Spreadsheet"),
+            ".ppt" or ".pptx" or ".odp" => L.T("Presentasi", "Presentation"),
+            ".jpg" or ".jpeg" or ".png" or ".gif" or ".webp" or ".heic" or ".bmp" => L.T("Gambar", "Image"),
+            ".mp4" or ".mkv" or ".mov" or ".avi" => "Video",
+            ".mp3" or ".wav" or ".flac" or ".m4a" => L.T("Audio", "Audio"),
+            ".zip" or ".rar" or ".7z" => L.T("Arsip", "Archive"),
+            ".txt" or ".md" => L.T("Teks", "Text"),
+            _ => e.Length > 1 ? e[1..].ToUpperInvariant() : L.T("File", "File"),
+        };
+    }
+}
+
+/// <summary>Kapan memberi tahu soal baterai: sekali saat turun ke 20% dan 10%, dan sekali saat penuh sambil diisi.</summary>
+public static class BatteryAlert
+{
+    public enum Kind { None, Low, VeryLow, Full }
+
+    public static Kind Check(SysStatus? prev, SysStatus cur)
+    {
+        if (!cur.HasBattery || prev is not { HasBattery: true } p) return Kind.None;
+        if (!cur.Charging)
+        {
+            if (cur.Battery <= 10 && (p.Battery > 10 || p.Charging)) return Kind.VeryLow;
+            if (cur.Battery <= 20 && cur.Battery > 10 && (p.Battery > 20 || p.Charging)) return Kind.Low;
+        }
+        else if (cur.Battery >= 100 && p.Battery < 100) return Kind.Full;
+        return Kind.None;
+    }
+}
+
+/// <summary>Kota yang jamnya disematkan di kalender (paling banyak 3).</summary>
+public static class WorldClockPins
+{
+    public const int Max = 3;
+    public static event Action<string, bool>? Toggled;
+    public static event Action? Changed;
+
+    public static void Toggle(string label)
+    {
+        var list = Settings.Current.WorldClocks;
+        int i = list.FindIndex(x => string.Equals(x, label, StringComparison.OrdinalIgnoreCase));
+        bool added;
+        if (i >= 0) { list.RemoveAt(i); added = false; }
+        else
+        {
+            list.Add(label);
+            while (list.Count > Max) list.RemoveAt(0);
+            added = true;
+        }
+        Settings.Save(false);
+        Changed?.Invoke();
+        Toggled?.Invoke(label, added);
+    }
+}

@@ -60,7 +60,7 @@ public sealed class LauncherView : Grid
         Margin = new Thickness(18, 18, 18, 14);
         RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto");
 
-        _box = new TextBox { Watermark = L.T("Cari aplikasi, hitung, ubah satuan, atau pasang pengingat", "Search apps, do math, convert units, or set a reminder"), Classes = { "search" } };
+        _box = new TextBox { Watermark = L.T("Cari aplikasi dan file, hitung, atau pasang pengingat", "Search apps and files, do math, or set a reminder"), Classes = { "search" } };
         _box.PropertyChanged += (_, e) => { if (e.Property == TextBox.TextProperty) Refresh(); };
         _box.AddHandler(KeyDownEvent, OnBoxKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         var sg = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
@@ -168,6 +168,14 @@ public sealed class LauncherView : Grid
             foreach (var a in often) wrap.Children.Add(Tile(a));
             _body.Children.Add(wrap);
         }
+        var recent = RecentFiles.Get();
+        if (recent.Count > 0)
+        {
+            _body.Children.Add(Ui.Head(L.T("File terbaru", "Recent files")));
+            var now = DateTime.Now;
+            foreach (var f in recent.Take(4)) _body.Children.Add(Row(FileItem(f, now), false));
+            _body.Children.Add(new Border { Height = 14 });
+        }
         if (Clips.Items.Count > 0)
         {
             var h = Ui.Head(L.T("Baru disalin", "Recently copied"));
@@ -243,7 +251,11 @@ public sealed class LauncherView : Grid
         else if (Units.TryConvert(q, out var conv, out var convFrom))
             items.Add((1000, new LaunchItem { Name = "= " + conv, Kind = "convert", Subtitle = L.T($"{convFrom}. Tekan Enter untuk menyalin hasilnya.", $"{convFrom}. Press Enter to copy the result."), Path = conv }));
         else if (WorldClock.TryAnswer(q, DateTime.UtcNow, out var city, out var cityTime, out var cityDetail))
-            items.Add((1000, new LaunchItem { Name = L.T($"{cityTime} di {city}", $"{cityTime} in {city}"), Kind = "clock", Subtitle = cityDetail, Path = L.T($"{cityTime} di {city}", $"{cityTime} in {city}") }));
+        {
+            bool pinned = Settings.Current.WorldClocks.Contains(city, StringComparer.OrdinalIgnoreCase);
+            var hint = pinned ? L.T(" Sudah ada di kalender, Enter untuk melepasnya.", " It's in the calendar, Enter removes it.") : L.T(" Enter untuk menampilkannya di kalender.", " Enter shows it in the calendar.");
+            items.Add((1000, new LaunchItem { Name = L.T($"{cityTime} di {city}", $"{cityTime} in {city}"), Kind = "clock", Subtitle = cityDetail + "." + hint, Path = city }));
+        }
         else if (Calc.TryEval(q, out var v))
             items.Add((1000, new LaunchItem { Name = "= " + Calc.Format(v), Kind = "calc", Subtitle = L.T("Tekan Enter untuk menyalin hasilnya", "Press Enter to copy the result"), Path = Calc.Format(v) }));
         foreach (var a in _apps)
@@ -259,6 +271,18 @@ public sealed class LauncherView : Grid
             ci++;
             if (askClips) items.Add((90 - ci, ClipItem(c)));
             else if (lq.Length >= 3 && c.Contains(q, StringComparison.OrdinalIgnoreCase)) items.Add((28 - ci, ClipItem(c)));
+        }
+        if (lq.Length >= 2)
+        {
+            var fnow = DateTime.Now;
+            int fi = 0;
+            foreach (var f in RecentFiles.Get())
+            {
+                fi++;
+                int s = Score(System.IO.Path.GetFileNameWithoutExtension(f.Name), System.IO.Path.GetExtension(f.Name).TrimStart('.'), lq);
+                // File yang lebih baru sedikit lebih atas, tapi aplikasi dengan nama yang sama tetap menang.
+                if (s > 0) items.Add((s - 4 - Math.Min(fi, 20) / 5, FileItem(f, fnow)));
+            }
         }
         bool askNotes = lq is "catatan" or "catat" or "notes" or "note";
         if (askNotes)
@@ -311,7 +335,14 @@ public sealed class LauncherView : Grid
         "setting" => L.T("Pengaturan", "Settings"),
         "clip" => L.T("Baru disalin", "Recently copied"),
         "noteitem" => L.T("Catatan", "Notes"),
+        "file" => L.T("File terbaru", "Recent files"),
         _ => L.T("Aplikasi", "Apps"),
+    };
+
+    private static LaunchItem FileItem(RecentFiles.Item f, DateTime now) => new()
+    {
+        Name = f.Name, Kind = "file", Path = f.Path,
+        Subtitle = $"{RecentFiles.Kind(f.Name)}, {L.T("dibuka", "opened")} {RecentFiles.Ago(f.When, now)}",
     };
 
     private static LaunchItem ClipItem(string c) => new()
@@ -343,6 +374,7 @@ public sealed class LauncherView : Grid
             "convert" => Badge("ruler"),
             "remind" => Badge("bell"),
             "clip" => Badge("copy"),
+            "file" => Badge(RecentFiles.Kind(it.Name) == L.T("Gambar", "Image") ? "image" : "doc"),
             "note" or "noteitem" => Badge("doc"),
             "clock" => Badge("clock"),
             "setting" => Badge(it.Path.StartsWith("ms-settings") ? "gear" : "window"),
@@ -413,6 +445,10 @@ public sealed class LauncherView : Grid
                 Notes.Add(it.Path);
                 Noted?.Invoke(it.Path);
                 break;
+            case "file":
+                Close?.Invoke();
+                _src.Launch(it.Path);
+                break;
             case "clip":
             case "noteitem":
                 _src.CopyText(it.Path);
@@ -423,6 +459,9 @@ public sealed class LauncherView : Grid
                 if (it.Data is DateTime when) Reminders.Add(when, it.Path);
                 break;
             case "clock":
+                Close?.Invoke();
+                WorldClockPins.Toggle(it.Path);
+                break;
             case "convert":
             case "calc":
                 _src.CopyText(it.Path);

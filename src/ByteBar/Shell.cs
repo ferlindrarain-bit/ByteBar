@@ -58,6 +58,10 @@ public sealed class Shell
         FocusTimer.Finished += OnFocusFinished;
         Services.Reminders.Added += OnReminderAdded;
         Services.Reminders.Due += OnReminderDue;
+        Services.WorldClockPins.Toggled += (label, added) => ShortTip(added
+            ? L.T($"Jam {label} kini tampil di kalender.", $"{label} time now shows in the calendar.")
+            : L.T($"Jam {label} dilepas dari kalender.", $"{label} time removed from the calendar."));
+        src.StatusChanged += st => Dispatcher.UIThread.Post(() => OnBattery(st));
         Services.Updates.Changed += OnUpdateFound;
         Model = new TaskModel(src);
         FlyoutWindow.OwnHandle = h => src.AddOwnWindow(h);
@@ -556,6 +560,68 @@ public sealed class Shell
         _tipHide.Stop();
         _tipHide.Interval = TimeSpan.FromSeconds(3.5);
         _tipHide.Start();
+    }
+
+    /// <summary>Tip singkat di atas jam yang hilang sendiri.</summary>
+    private void ShortTip(string text, double seconds = 3.5)
+    {
+        var bw = PrimaryBar;
+        if (bw == null) return;
+        _tipWin.Body = new TipView(text);
+        _tipWin.Owner2 = bw.View.Clock;
+        _tipWin.ShowAbove(Anchor(bw, bw.View.Clock), 8);
+        _tipHide.Stop();
+        _tipHide.Interval = TimeSpan.FromSeconds(seconds);
+        _tipHide.Start();
+    }
+
+    private static string Span(int minutes)
+    {
+        int h = minutes / 60, m = minutes % 60;
+        if (h == 0) return L.T($"{m} menit", $"{m} min");
+        return m == 0 ? L.T($"{h} jam", $"{h} h") : L.T($"{h} jam {m} menit", $"{h} h {m} min");
+    }
+
+    private SysStatus? _lastBattery;
+    private BatteryAlert.Kind _batteryShown;
+
+    private void OnBattery(SysStatus st)
+    {
+        var prev = _lastBattery;
+        _lastBattery = st;
+        // Kartu baterai lemah ditutup sendiri begitu charger dicolok.
+        if (st.Charging && _batteryShown is BatteryAlert.Kind.Low or BatteryAlert.Kind.VeryLow && _alertWin.IsOpen) { _alertWin.Dismiss(); _batteryShown = BatteryAlert.Kind.None; }
+        if (!Settings.Current.BatteryAlerts) return;
+        var kind = BatteryAlert.Check(prev, st);
+        if (kind == BatteryAlert.Kind.None) return;
+        var bw = PrimaryBar;
+        if (bw == null) return;
+        string head, text;
+        switch (kind)
+        {
+            case BatteryAlert.Kind.Full:
+                head = L.T("Baterai penuh", "Battery full");
+                text = L.T("Kamu bisa mencabut charger sekarang.", "You can unplug the charger now.");
+                break;
+            case BatteryAlert.Kind.VeryLow:
+                head = L.T("Baterai hampir habis", "Battery almost empty");
+                text = L.T($"Tinggal {st.Battery}%. Colokkan charger sekarang supaya pekerjaanmu tidak hilang.", $"{st.Battery}% left. Plug in now so you don't lose your work.");
+                break;
+            default:
+                head = L.T("Baterai lemah", "Battery low");
+                text = L.T($"Tinggal {st.Battery}%" + (st.BatteryMinutes > 0 ? $", cukup untuk sekitar {Span(st.BatteryMinutes)}." : ".") + " Saatnya mencari colokan.", $"{st.Battery}% left" + (st.BatteryMinutes > 0 ? $", enough for about {Span(st.BatteryMinutes)}." : ".") + " Time to find a charger.");
+                break;
+        }
+#if WINDOWS
+        Native.MessageBeep(0x30);
+#endif
+        if (bw.Hidden && !bw.FullscreenHere) bw.SetHidden(false);
+        if (AnyPanelOpen) CloseAll();
+        var view = new AlertView(head, text, snooze: false, glyph: "bolt");
+        view.Done += () => _alertWin.Dismiss();
+        _alertWin.Body = view;
+        _alertWin.ShowAbove(Anchor(bw, bw.View.Status), 10);
+        _batteryShown = kind;
     }
 
     private void OnReminderDue(IReadOnlyList<Services.Reminder> due, bool late)

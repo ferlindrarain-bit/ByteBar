@@ -16,7 +16,7 @@ namespace ByteBar;
 /// </summary>
 public partial class SettingsWindow : Window
 {
-    public const string Version = "1.11.0";
+    public const string Version = "1.12.0";
 
     /// <summary>Sumber sistem, untuk daftar ikon tray di halaman Tampilan.</summary>
     public static ByteBar.Services.ISystemSource? Source { get; set; }
@@ -275,6 +275,10 @@ public partial class SettingsWindow : Window
                 () => Settings.Current.ClipHistory, v => Settings.Current.ClipHistory = v),
             ToggleRow(L.T("Pemakaian komputer di Pusat cepat", "System usage in Quick settings"), L.T("Prosesor, memori, dan disk. Klik untuk membuka Pengelola Tugas.", "CPU, memory and disk. Click to open Task Manager."),
                 () => Settings.Current.ShowSysMeter, v => Settings.Current.ShowSysMeter = v),
+            ToggleRow(L.T("File terbaru di Start", "Recent files in Start"), L.T("File yang baru kamu buka tampil di Start dan ikut dicari.", "Files you opened recently show in Start and come up in search."),
+                () => Settings.Current.ShowRecentFiles, v => Settings.Current.ShowRecentFiles = v),
+            ToggleRow(L.T("Peringatan baterai", "Battery alerts"), L.T("Kabar saat baterai tinggal 20% dan 10%, dan saat sudah penuh waktu diisi.", "A heads-up at 20% and 10%, and when it's full while charging."),
+                () => Settings.Current.BatteryAlerts, v => Settings.Current.BatteryAlerts = v),
             ToggleRow(L.T("Pratinjau langsung", "Live previews"), L.T("Saat kursor diam di atas ikon, isi jendela ikut tampil.", "Hovering an icon shows what's in its windows."),
                 () => Settings.Current.LivePreview, v => Settings.Current.LivePreview = v),
             ToggleRow(L.T("Ubah volume dengan roda mouse", "Scroll to change volume"), L.T("Putar roda mouse di atas ikon status.", "Scroll over the status icons."),
@@ -375,6 +379,8 @@ public partial class SettingsWindow : Window
             Row(L.T("Mulai fokus", "Start a focus session"), L.T("Klik kanan jam, atau buka kalender lalu pilih lama fokus.", "Right-click the clock, or open the calendar and pick a length."), Key(L.T("Klik kanan jam", "Right-click the clock"))),
             Row(L.T("Pasang pengingat", "Set a reminder"), L.T("Di Start, ketik ingatkan lalu waktu dan isinya, misalnya \"ingatkan jam 3 rapat\" atau \"timer 5 menit\". Batalkan lewat kalender atau klik kanan jam.", "In Start, type remind me, a time and what it's for, like \"remind me at 3pm meeting\" or \"timer 5 min\". Cancel it in the calendar or by right-clicking the clock."), Key(L.T("Ketik di Start", "Type in Start"))),
             Row(L.T("Catat sesuatu", "Jot something down"), L.T("Di Start, ketik catat lalu isinya, misalnya \"catat beli kado ibu\". Catatan tampil di kalender.", "In Start, type note and what to remember, like \"note buy mom a gift\". Notes show in the calendar."), Key(L.T("Ketik di Start", "Type in Start"))),
+            Row(L.T("Jam kota lain di kalender", "Another city's time in the calendar"), L.T("Di Start, ketik \"jam tokyo\" lalu Enter. Ulangi untuk melepasnya. Paling banyak tiga kota.", "In Start, type \"time in tokyo\" and press Enter. Do it again to remove it. Up to three cities."), Key(L.T("Ketik di Start", "Type in Start"))),
+            Row(L.T("Buka file yang tadi", "Open a recent file"), L.T("Di Start, ketik sebagian nama file yang baru kamu buka.", "In Start, type part of the name of a file you opened recently."), Key(L.T("Ketik di Start", "Type in Start"))),
             Row(L.T("Salin lagi yang tadi", "Copy something again"), L.T("Buka Start: teks yang baru disalin ada di sana. Ketik salin untuk melihat semuanya.", "Open Start: recent copies are there. Type clip to see them all."), Key(L.T("Ketik salin", "Type clip"))),
             Row(L.T("Ubah volume", "Change volume"), L.T("Putar roda mouse di atas ikon status.", "Scroll over the status icons."), Key(L.T("Roda mouse", "Scroll wheel"))),
             Row(L.T("Pilih hasil pencarian", "Pick a search result"), L.T("Di Start, pindah dengan panah lalu tekan Enter.", "In Start, move with the arrow keys and press Enter."), Key("↑ ↓ Enter"))));

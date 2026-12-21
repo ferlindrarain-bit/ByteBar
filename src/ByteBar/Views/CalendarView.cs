@@ -27,6 +27,7 @@ public sealed class CalendarView : StackPanel
         Spacing = 4;
         Children.Add(_time);
         Children.Add(_date);
+        Children.Add(_clocks);
         Children.Add(_weather);
         Children.Add(new Border { Height = 10 });
         Children.Add(Ui.Line());
@@ -52,9 +53,9 @@ public sealed class CalendarView : StackPanel
         Children.Add(_focus);
 
         _tick = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _tick.Tick += (_, _) => { UpdateTime(); UpdateFocus(); if (DateTime.Now.Second == 0 && _rem.IsVisible) BuildReminders(); };
-        AttachedToVisualTree += (_, _) => { _tick.Start(); UpdateTime(); BuildFocus(); BuildWeather(); BuildReminders(); BuildNotes(); Services.FocusTimer.Changed += BuildFocus; Services.Weather.Changed += OnWeather; Services.Reminders.Changed += BuildReminders; Services.Notes.Changed += BuildNotes; };
-        DetachedFromVisualTree += (_, _) => { _tick.Stop(); Services.FocusTimer.Changed -= BuildFocus; Services.Weather.Changed -= OnWeather; Services.Reminders.Changed -= BuildReminders; Services.Notes.Changed -= BuildNotes; };
+        _tick.Tick += (_, _) => { UpdateTime(); UpdateFocus(); if (DateTime.Now.Second == 0) { if (_rem.IsVisible) BuildReminders(); if (_clocks.IsVisible) BuildClocks(); } };
+        AttachedToVisualTree += (_, _) => { _tick.Start(); UpdateTime(); BuildFocus(); BuildWeather(); BuildReminders(); BuildNotes(); BuildClocks(); Services.WorldClockPins.Changed += BuildClocks; Services.FocusTimer.Changed += BuildFocus; Services.Weather.Changed += OnWeather; Services.Reminders.Changed += BuildReminders; Services.Notes.Changed += BuildNotes; };
+        DetachedFromVisualTree += (_, _) => { _tick.Stop(); Services.FocusTimer.Changed -= BuildFocus; Services.Weather.Changed -= OnWeather; Services.Reminders.Changed -= BuildReminders; Services.Notes.Changed -= BuildNotes; Services.WorldClockPins.Changed -= BuildClocks; };
         Reset();
     }
 
@@ -138,6 +139,42 @@ public sealed class CalendarView : StackPanel
         }
         if (all.Count > 3)
             _rem.Children.Add(Ui.Text(L.T($"dan {all.Count - 3} pengingat lagi", $"and {all.Count - 3} more"), 11.5, null, Tone.Muted));
+    }
+
+    // ---------- Jam kota lain ----------
+    private readonly StackPanel _clocks = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 12, 0, 0) };
+
+    private void BuildClocks()
+    {
+        _clocks.Children.Clear();
+        var list = Settings.Current.WorldClocks;
+        var utc = DateTime.UtcNow;
+        foreach (var label in list)
+        {
+            if (!Services.WorldClock.At(label, utc, out var time, out var day, out var gap)) continue;
+            int off = Services.WorldClock.OffsetMinutes(label, utc);
+            int a = Math.Abs(off);
+            var offText = off == 0 ? L.T("sama", "same") : (off > 0 ? "+" : "−") + (a % 60 == 0 ? L.T($"{a / 60} jam", $"{a / 60} h") : L.T($"{a / 60}.{a % 60:00} jam", $"{a / 60}:{a % 60:00} h"));
+            var sp = new StackPanel { Spacing = 1 };
+            sp.Children.Add(Ui.Text(label, 11, FontWeight.Medium, Tone.Muted));
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            row.Children.Add(Ui.Text(time, 15, FontWeight.SemiBold));
+            var o = Ui.Text(offText, 10.5, null, Tone.Muted);
+            o.VerticalAlignment = VerticalAlignment.Bottom;
+            o.Margin = new Thickness(0, 0, 0, 2);
+            row.Children.Add(o);
+            sp.Children.Add(row);
+            var b = new Border { Padding = new Thickness(10, 6), CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(Tone.Hair(0.06)), Child = sp };
+            ToolTip.SetTip(b, L.T($"{label}: {day}, {gap}. Ketik \"jam {label.ToLowerInvariant()}\" di Start lalu Enter untuk melepasnya.", $"{label}: {day}, {gap}. Type \"time in {label.ToLowerInvariant()}\" in Start and press Enter to remove it."));
+            var lbl = label;
+            var menu = new ContextMenu();
+            var rm = new MenuItem { Header = L.T("Lepas dari kalender", "Remove from calendar") };
+            rm.Click += (_, _) => Services.WorldClockPins.Toggle(lbl);
+            menu.ItemsSource = new[] { rm };
+            b.ContextMenu = menu;
+            _clocks.Children.Add(b);
+        }
+        _clocks.IsVisible = _clocks.Children.Count > 0;
     }
 
     // ---------- Catatan ----------

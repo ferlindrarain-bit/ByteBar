@@ -14,6 +14,8 @@
 - **Aplikasi aktif ditandai namanya**, pratinjau jendela yang tetap terbuka selama kursor di atasnya, dan ikon tray (Discord, OneDrive, antivirus) langsung di bar.
 - **Start yang paham kalimat.** Ctrl + Alt + Spasi dari mana saja, lalu ketik nama aplikasi, `15% * 200`, `5 km ke mil`, `jam tokyo`, atau `ingatkan jam 7 malam telepon ibu`. Pengingat muncul di atas jam pada waktunya, bisa ditunda 10 menit, dan tidak hilang walau komputer dinyalakan ulang.
 - **Riwayat salinan dan catatan.** Teks yang baru disalin menunggu di Start untuk disalin lagi. Ketik `catat beli kado ibu`, dan catatannya muncul di kalender sampai dicentang.
+- **File terbaru di Start.** File yang baru kamu buka ada di Start, dan cukup ketik sebagian namanya untuk membukanya lagi.
+- **Jam kota lain di kalender** (ketik `jam tokyo` lalu Enter) dan **peringatan baterai** saat tinggal 20% dan 10%, juga saat sudah penuh.
 - **Pemakaian komputer sekilas.** Pusat cepat menunjukkan prosesor, memori, dan sisa disk. Klik untuk membuka Pengelola Tugas.
 - **Cuaca di samping jam.** Suhu sekarang di bar dan perkiraan tiga hari di kalender. Kotanya ditebak dari zona waktu Windows dan bisa diganti, tanpa akun.
 - **Ringan.** Sejak 1.8.1 memakai kurang dari separuh RAM versi sebelumnya, dan memori panel dikembalikan ke Windows setelah panel ditutup.
@@ -27,6 +29,8 @@
 | Pengingat dari Start | Muncul tepat waktu |
 | --- | --- |
 | ![Pengingat dari Start](docs/gambar/start-asisten.png) | ![Kartu pengingat](docs/gambar/pengingat.png) |
+| **File terbaru di Start** | **Peringatan baterai** |
+| ![File terbaru di Start](docs/gambar/start-file.png) | ![Peringatan baterai](docs/gambar/baterai.png) |
 | **Riwayat salinan** | **Catatan di kalender** |
 | ![Riwayat salinan di Start](docs/gambar/start-salinan.png) | ![Catatan di kalender](docs/gambar/catatan.png) |
 
@@ -55,6 +59,7 @@ Byte Bar is a free replacement taskbar for Windows 10 and 11 (64-bit). It runs a
 - **Focus timer in the clock:** right-click the clock for a 15, 25 or 50 minute countdown. Attention alerts from other apps wait until it ends.
 - **Start that understands short sentences:** type an app name, `15% * 200`, `5 km to mi`, `time in tokyo` or `remind me at 7pm to call mom`. Reminders pop up above the clock, can be snoozed for 10 minutes and survive a restart.
 - **Copy history and quick notes:** recent copies wait in Start, and `note buy milk` puts a note in the calendar until you tick it off.
+- **Recent files in Start**, other cities' clocks pinned in the calendar, and **battery alerts** at 20%, 10% and full.
 - **System usage at a glance:** CPU, memory and free disk space in Quick settings.
 - Active app labels, window previews and tray icons in the bar.
 - **Weather next to the clock:** the temperature on the bar and a three-day forecast in the calendar. The city is guessed from your Windows time zone and can be changed, no account needed.
