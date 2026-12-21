@@ -27,6 +27,8 @@
 | Pengingat dari Start | Muncul tepat waktu |
 | --- | --- |
 | ![Pengingat dari Start](docs/gambar/start-asisten.png) | ![Kartu pengingat](docs/gambar/pengingat.png) |
+| **Riwayat salinan** | **Catatan di kalender** |
+| ![Riwayat salinan di Start](docs/gambar/start-salinan.png) | ![Catatan di kalender](docs/gambar/catatan.png) |
 
 | Saku | Fokus |
 | --- | --- |
