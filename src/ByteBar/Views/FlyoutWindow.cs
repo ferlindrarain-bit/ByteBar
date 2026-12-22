@@ -131,6 +131,13 @@ public class FlyoutWindow : Window
         int y = _anchor.Y - (int)(_gap * sc) - h + sh;
         y = Math.Max(b.Y - sh + (int)(6 * sc), y);
         Position = new PixelPoint(x, y);
+        // Kartu tumbuh dari arah tombol yang membukanya, bukan selalu dari tengah.
+        int cardW = w - 2 * sh;
+        if (cardW > 0)
+        {
+            double ox = Math.Clamp((_anchor.X - (x + sh)) / (double)cardW, 0.12, 0.88);
+            Card.RenderTransformOrigin = new RelativePoint(ox, 1, RelativeUnit.Relative);
+        }
     }
 
     private void Begin()
@@ -208,6 +215,8 @@ public class FlyoutWindow : Window
         else if (!_closing) Shown?.Invoke();
     }
 
+    private readonly TranslateTransform _bodyShift = new();
+
     private void Apply()
     {
         double v = _t.Value;
@@ -215,6 +224,14 @@ public class FlyoutWindow : Window
         double s = 0.94 + 0.06 * v;
         var m = Matrix.CreateScale(s, s) * Matrix.CreateTranslation(0, (1 - v) * 14);
         Card.RenderTransform = new MatrixTransform(m);
+        // Isinya menyusul sedikit sesudah kartunya, jadi panel terasa terbuka, bukan sekadar muncul.
+        if (Card.Child is Control body && (body.RenderTransform == null || body.RenderTransform == _bodyShift))
+        {
+            double c = _closing ? v : Math.Clamp((v - 0.18) / 0.82, 0, 1);
+            body.Opacity = Math.Clamp(c * 1.2, 0, 1);
+            _bodyShift.Y = (1 - c) * 6;
+            body.RenderTransform = _bodyShift;
+        }
     }
 
     public double Progress => _t.Value;

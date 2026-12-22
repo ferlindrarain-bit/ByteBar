@@ -9,8 +9,36 @@ namespace ByteBar.Views;
 /// </summary>
 public abstract class AnimControl : Control
 {
-    /// <summary>False untuk alat pratinjau: semua gerak langsung sampai tujuan.</summary>
-    public static bool AnimationsEnabled { get; set; } = true;
+    private static bool _enabled = true;
+    private static bool _winOff;
+    private static DateTime _winAt;
+
+    /// <summary>
+    /// False untuk alat pratinjau, saat gerak dimatikan di Pengaturan Byte Bar, atau saat Windows diatur
+    /// tanpa efek animasi (Aksesibilitas > Efek visual). Semua gerak lalu langsung sampai tujuan.
+    /// </summary>
+    public static bool AnimationsEnabled
+    {
+        get => _enabled && Settings.Current.Motion != "Mati" && !WindowsAnimationsOff();
+        set => _enabled = value;
+    }
+
+    private static bool WindowsAnimationsOff()
+    {
+#if WINDOWS
+        if ((DateTime.UtcNow - _winAt).TotalSeconds > 10)
+        {
+            _winAt = DateTime.UtcNow;
+            try { _winOff = SystemParametersInfo(0x1042, 0, out int on, 0) && on == 0; } catch { _winOff = false; }
+        }
+#endif
+        return _winOff;
+    }
+
+#if WINDOWS
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SystemParametersInfo(uint action, uint param, out int value, uint winIni);
+#endif
 
     private bool _running;
     private TimeSpan _last;

@@ -26,6 +26,7 @@ public sealed class LauncherView : Grid
     private List<LaunchItem> _apps = new();
     private readonly List<(Border row, LaunchItem item)> _results = new();
     private int _sel;
+    private bool? _wasHome;
     private string? _armed;
 
     public Action? Close { get; set; }
@@ -115,6 +116,7 @@ public sealed class LauncherView : Grid
     /// <summary>Dipanggil setiap kali panel dibuka.</summary>
     public void Reset()
     {
+        _wasHome = null;
         _box.Text = "";
         _powerRow.IsVisible = false;
         _armed = null;
@@ -138,9 +140,13 @@ public sealed class LauncherView : Grid
         _body.Children.Clear();
         _results.Clear();
         var q = (_box.Text ?? "").Trim();
-        if (q.Length == 0) BuildHome();
+        bool home = q.Length == 0;
+        if (home) BuildHome();
         else if (q is "?" or "bantuan" or "help" or "tolong") BuildHelp();
         else BuildResults(q);
+        // Saat beralih antara beranda dan hasil pencarian, isi baru naik pelan. Saat mengetik biasa tidak.
+        if (_wasHome != null && _wasHome != home) Motion.Rise(_body, 6, 150);
+        _wasHome = home;
         // Di beranda belum ada yang terpilih, supaya Enter di kotak kosong tidak membuka apa pun.
         _sel = q.Length == 0 ? -1 : 0;
         Highlight();

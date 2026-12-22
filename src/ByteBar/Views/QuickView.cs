@@ -114,6 +114,7 @@ public sealed class QuickView : StackPanel
             var track = new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = new SolidColorBrush(Tone.Hair(0.1)), Margin = new Thickness(0, 2, 0, 0) };
             var fill = new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = new SolidColorBrush(Tone.Accent), HorizontalAlignment = HorizontalAlignment.Left, Width = 0 };
             track.Child = fill;
+            Motion.SmoothWidth(fill);
             sp.Children.Add(track);
             var sub = Ui.Text("", 10.5, null, Tone.Muted);
             sub.TextTrimming = TextTrimming.CharacterEllipsis;

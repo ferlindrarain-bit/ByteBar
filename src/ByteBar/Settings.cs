@@ -28,7 +28,7 @@ public sealed class Settings
     public string IconSize { get; set; } = "Normal";
     /// <summary>Warna aksen: Violet, Biru, Mint, Jingga, Merah muda.</summary>
     public string Accent { get; set; } = Tone.FollowWindows;
-    /// <summary>Gaya gerak: "Lembut", "Normal" atau "Cepat".</summary>
+    /// <summary>Gaya gerak: "Lembut", "Normal", "Cepat" atau "Mati".</summary>
     public string Motion { get; set; } = "Lembut";
     /// <summary>Bahasa tampilan: "Otomatis" (ikut Windows), "Indonesia" atau "English".</summary>
     public string Language { get; set; } = L.Auto;

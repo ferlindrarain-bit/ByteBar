@@ -16,7 +16,7 @@ namespace ByteBar;
 /// </summary>
 public partial class SettingsWindow : Window
 {
-    public const string Version = "1.13.0";
+    public const string Version = "1.14.0";
 
     /// <summary>Sumber sistem, untuk daftar ikon tray di halaman Tampilan.</summary>
     public static ByteBar.Services.ISystemSource? Source { get; set; }
@@ -296,7 +296,7 @@ public partial class SettingsWindow : Window
         p.Children.Add(Section(L.T("Gerak dan sistem", "Motion and system")));
         p.Children.Add(Card(
             ChoiceRow(L.T("Gaya gerak", "Motion"), L.T("Seberapa cepat ikon dan panel bergerak.", "How fast icons and panels move."),
-                new[] { ("Lembut", L.T("Lembut", "Gentle")), ("Normal", "Normal"), ("Cepat", L.T("Cepat", "Quick")) },
+                new[] { ("Lembut", L.T("Lembut", "Gentle")), ("Normal", "Normal"), ("Cepat", L.T("Cepat", "Quick")), ("Mati", L.T("Tanpa gerak", "Off")) },
                 () => Settings.Current.Motion, v => Settings.Current.Motion = v),
             ToggleRow(L.T("Mulai bersama Windows", "Start with Windows"), L.T("Byte Bar langsung aktif setiap kali komputer menyala.", "Byte Bar is ready every time your PC turns on."),
                 () => StartupManager.IsEnabled, v => StartupManager.Set(v), StartupManager.Supported)));

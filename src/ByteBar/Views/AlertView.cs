@@ -23,14 +23,25 @@ public sealed class AlertView : StackPanel
         Spacing = 12;
 
         var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+        var icon = new GlyphIcon(glyph, 18, Tone.Accent) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var ring = new Border
         {
             Width = 34, Height = 34, CornerRadius = new CornerRadius(17),
             Background = new SolidColorBrush(Tone.WithAlpha(Tone.Accent, 0.16)),
-            Child = new GlyphIcon(glyph, 18, Tone.Accent) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-            VerticalAlignment = VerticalAlignment.Top,
+            Child = icon,
         };
-        top.Children.Add(ring);
+        // Lingkaran yang mengembang di belakang ikon, dua kali, saat kartu muncul.
+        var pulse = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(17), Background = new SolidColorBrush(Tone.WithAlpha(Tone.Accent, 0.5)), Opacity = 0, IsHitTestVisible = false };
+        var holder = new Panel { Width = 34, Height = 34, VerticalAlignment = VerticalAlignment.Top, Children = { pulse, ring } };
+        top.Children.Add(holder);
+        AttachedToVisualTree += (_, _) =>
+        {
+            Avalonia.Threading.DispatcherTimer.RunOnce(() =>
+            {
+                Motion.Pulse(pulse);
+                if (glyph == "bell") Motion.Ring(icon);
+            }, TimeSpan.FromMilliseconds(220));
+        };
         var t = new StackPanel { Margin = new Thickness(12, 0, 0, 0), Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         t.Children.Add(Ui.Text(head, 11.5, FontWeight.Medium, Tone.Muted));
         var body = Ui.Text(text, 15, FontWeight.SemiBold);

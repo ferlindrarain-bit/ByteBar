@@ -35,9 +35,15 @@ public sealed class CalendarView : StackPanel
 
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto") };
         head.Children.Add(_month);
-        var today = Ui.FlatText("calendar", L.T("Hari ini", "Today"), () => { _shown = Now; Build(); });
-        var prev = Ui.Flat("chevron-left", L.T("Bulan sebelumnya", "Previous month"), () => { _shown = _shown.AddMonths(-1); Build(); }, 16);
-        var next = Ui.Flat("chevron-right", L.T("Bulan berikutnya", "Next month"), () => { _shown = _shown.AddMonths(1); Build(); }, 16);
+        var today = Ui.FlatText("calendar", L.T("Hari ini", "Today"), () =>
+        {
+            var n = Now;
+            int dir = (n.Year * 12 + n.Month).CompareTo(_shown.Year * 12 + _shown.Month);
+            _shown = n; Build();
+            if (dir != 0) { Motion.SlideIn(_grid, dir); Motion.SlideIn(_month, dir, 10); }
+        });
+        var prev = Ui.Flat("chevron-left", L.T("Bulan sebelumnya", "Previous month"), () => { _shown = _shown.AddMonths(-1); Build(); Motion.SlideIn(_grid, -1); Motion.SlideIn(_month, -1, 10); }, 16);
+        var next = Ui.Flat("chevron-right", L.T("Bulan berikutnya", "Next month"), () => { _shown = _shown.AddMonths(1); Build(); Motion.SlideIn(_grid, 1); Motion.SlideIn(_month, 1, 10); }, 16);
         Grid.SetColumn(today, 1); Grid.SetColumn(prev, 2); Grid.SetColumn(next, 3);
         head.Children.Add(today); head.Children.Add(prev); head.Children.Add(next);
         Children.Add(head);
@@ -209,9 +215,22 @@ public sealed class CalendarView : StackPanel
             ToolTip.SetTip(dot, L.T("Tandai beres dan hapus", "Mark done and remove"));
             dot.PointerEntered += (_, _) => dot.Background = new SolidColorBrush(Tone.WithAlpha(Tone.Accent, 0.35));
             dot.PointerExited += (_, _) => dot.Background = Brushes.Transparent;
-            dot.PointerReleased += (_, e) => { if (e.InitialPressMouseButton == Avalonia.Input.MouseButton.Left) Services.Notes.Remove(nn); };
-            g.Children.Add(dot);
             var t = Ui.Text(n.Text, 13, null, Tone.Text);
+            bool ticked = false;
+            dot.PointerReleased += (_, e) =>
+            {
+                if (e.InitialPressMouseButton != Avalonia.Input.MouseButton.Left || ticked) return;
+                ticked = true;
+                // Bulatan terisi dan dicentang, tulisan dicoret, lalu barisnya pelan-pelan menghilang.
+                dot.Background = new SolidColorBrush(Tone.Accent);
+                dot.BorderBrush = new SolidColorBrush(Tone.Accent);
+                dot.Child = new GlyphIcon("check", 11, Tone.OnAccent) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                t.TextDecorations = TextDecorations.Strikethrough;
+                t.Foreground = new SolidColorBrush(Tone.Muted);
+                Motion.FadeAway(g, () => Services.Notes.Remove(nn));
+            };
+            dot.PointerExited += (_, _) => { if (ticked) dot.Background = new SolidColorBrush(Tone.Accent); };
+            g.Children.Add(dot);
             t.TextTrimming = TextTrimming.CharacterEllipsis;
             t.Margin = new Thickness(10, 0, 0, 0);
             t.VerticalAlignment = VerticalAlignment.Center;

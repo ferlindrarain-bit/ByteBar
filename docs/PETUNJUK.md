@@ -1,6 +1,18 @@
-# Byte Bar 1.13.0
+# Byte Bar 1.14.0
 
 Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte ada di atas layar, Byte Bar di bawah, jadi keduanya tidak saling menutupi.
+
+## Yang baru di 1.14.0
+
+Semua gerak di Byte Bar dihaluskan:
+
+- **Panel tumbuh dari tombolnya:** Start, Pusat cepat, dan kalender kini membesar dari arah tombol yang kamu klik, dan isinya menyusul sepersekian detik kemudian.
+- **Kalender bergeser** ke kiri atau kanan saat kamu pindah bulan.
+- **Batang prosesor, memori, dan disk** di Pusat cepat bergerak halus, tidak melompat.
+- **Kartu pengingat** muncul dengan lonceng yang bergoyang dan lingkaran yang berdenyut dua kali, supaya terlihat walau sekilas.
+- **Catatan yang beres:** bulatannya terisi dan dicentang, tulisannya dicoret, lalu barisnya menghilang pelan.
+- **Start:** saat beralih dari beranda ke hasil pencarian, isinya naik pelan.
+- **Tanpa gerak:** Pengaturan > Tampilan > Gaya gerak kini punya pilihan **Tanpa gerak**. Byte Bar juga ikut mati gerak kalau efek animasi dimatikan di Windows (Aksesibilitas > Efek visual).
 
 ## Yang baru di 1.13.0
 
