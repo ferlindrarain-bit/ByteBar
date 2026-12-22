@@ -54,6 +54,16 @@ jobs:
             [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
             [StructLayout(LayoutKind.Sequential)] public struct ABD { public int cb; public IntPtr h; public uint msg; public uint edge; public int l, t, r, b; public IntPtr lp; }
             [DllImport("shell32.dll")] public static extern UIntPtr SHAppBarMessage(uint m, ref ABD d);
+            public static bool ExplorerVisible() {
+              IntPtr prev = IntPtr.Zero;
+              for (int i = 0; i < 8; i++) {
+                prev = FindWindowEx(IntPtr.Zero, prev, "Shell_TrayWnd", null);
+                if (prev == IntPtr.Zero) return false;
+                uint pid; GetWindowThreadProcessId(prev, out pid);
+                try { if (System.Diagnostics.Process.GetProcessById((int)pid).ProcessName == "explorer") return IsWindowVisible(prev); } catch { }
+              }
+              return false;
+            }
             public static string Trays() {
               var sb = new System.Text.StringBuilder(); IntPtr prev = IntPtr.Zero;
               for (int i = 0; i < 8; i++) {
@@ -69,8 +79,7 @@ jobs:
           }
           "@
           $out0 = "Jendela taskbar sebelum dibuka: $([W]::Trays())"
-          $tray0 = [W]::FindWindow("Shell_TrayWnd", $null)
-          $before = ($tray0 -ne [IntPtr]::Zero) -and [W]::IsWindowVisible($tray0)
+          $before = [W]::ExplorerVisible()
           $p = Start-Process publish/ByteBar.exe -PassThru
           Start-Sleep -Seconds 20
           # Buka Start lewat Ctrl + Alt + Spasi, ketik sesuatu, lalu tutup.
@@ -85,13 +94,12 @@ jobs:
           [System.Windows.Forms.SendKeys]::SendWait("{ESC}{ESC}")
           Start-Sleep -Seconds 40
           $alive = -not $p.HasExited
-          $tray = [W]::FindWindow("Shell_TrayWnd", $null)
           $out = @($out0, "Taskbar Windows terlihat sebelum Byte Bar dibuka: $before", "Masih berjalan setelah 1 menit: $alive", "Jendela taskbar selama berjalan: $([W]::Trays())")
           if ($alive) {
             $q = Get-Process -Id $p.Id
             $out += "Memori pribadi: $([math]::Round($q.PrivateMemorySize64 / 1MB)) MB, working set: $([math]::Round($q.WorkingSet64 / 1MB)) MB"
           }
-          if ($tray -ne [IntPtr]::Zero) { $out += "Taskbar Windows terlihat selama Byte Bar berjalan: $([W]::IsWindowVisible($tray))" }
+          $out += "Taskbar Windows terlihat selama Byte Bar berjalan: $([W]::ExplorerVisible())"
           $marker = Join-Path $env:BYTEBAR_CONFIG_DIR "taskbar-disembunyikan.txt"
           $out += "Penanda taskbar ada selama berjalan: $(Test-Path $marker)"
           $out += "Proses ByteBar selama berjalan: $((Get-Process ByteBar -ErrorAction SilentlyContinue | Measure-Object).Count)"
@@ -102,11 +110,13 @@ jobs:
           $out += "Jendela taskbar setelah berhenti paksa: $([W]::Trays())"
           Start-Process publish/ByteBar.exe -ArgumentList "--restore-taskbar" -Wait
           $out += "Jendela taskbar setelah --restore-taskbar: $([W]::Trays())"
-          if ($tray -ne [IntPtr]::Zero) { $out += "Taskbar Windows kembali setelah Byte Bar dihentikan paksa: $([W]::IsWindowVisible($tray))" }
+          $back = [W]::ExplorerVisible()
+          $out += "Taskbar Windows kembali setelah Byte Bar dihentikan paksa: $back"
           $log = Join-Path $env:BYTEBAR_CONFIG_DIR "log.txt"
           if (Test-Path $log) { $out += "--- log.txt ---"; $out += Get-Content $log } else { $out += "log.txt kosong: tidak ada galat tercatat" }
           $out | Tee-Object -FilePath uji-windows.txt
           if (-not $alive) { exit 1 }
+          if ($before -and -not $back) { Write-Error "Taskbar Windows tidak kembali setelah Byte Bar dihentikan paksa"; exit 1 }
 
       - uses: actions/upload-artifact@v4
         if: always()
