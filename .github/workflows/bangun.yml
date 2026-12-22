@@ -52,6 +52,8 @@ jobs:
             [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
           }
           "@
+          $tray0 = [W]::FindWindow("Shell_TrayWnd", $null)
+          $before = ($tray0 -ne [IntPtr]::Zero) -and [W]::IsWindowVisible($tray0)
           $p = Start-Process publish/ByteBar.exe -PassThru
           Start-Sleep -Seconds 20
           # Buka Start lewat Ctrl + Alt + Spasi, ketik sesuatu, lalu tutup.
@@ -67,14 +69,19 @@ jobs:
           Start-Sleep -Seconds 40
           $alive = -not $p.HasExited
           $tray = [W]::FindWindow("Shell_TrayWnd", $null)
-          $out = @("Masih berjalan setelah 1 menit: $alive")
+          $out = @("Taskbar Windows terlihat sebelum Byte Bar dibuka: $before", "Masih berjalan setelah 1 menit: $alive")
           if ($alive) {
             $q = Get-Process -Id $p.Id
             $out += "Memori pribadi: $([math]::Round($q.PrivateMemorySize64 / 1MB)) MB, working set: $([math]::Round($q.WorkingSet64 / 1MB)) MB"
           }
           if ($tray -ne [IntPtr]::Zero) { $out += "Taskbar Windows terlihat selama Byte Bar berjalan: $([W]::IsWindowVisible($tray))" }
+          $marker = Join-Path $env:BYTEBAR_CONFIG_DIR "taskbar-disembunyikan.txt"
+          $out += "Penanda taskbar ada selama berjalan: $(Test-Path $marker)"
+          $out += "Proses ByteBar selama berjalan: $((Get-Process ByteBar -ErrorAction SilentlyContinue | Measure-Object).Count)"
           if ($alive) { Stop-Process -Id $p.Id -Force }
           Start-Sleep -Seconds 8
+          $out += "Penanda taskbar masih ada setelah berhenti paksa: $(Test-Path $marker)"
+          $out += "Proses ByteBar tersisa: $((Get-Process ByteBar -ErrorAction SilentlyContinue | Measure-Object).Count)"
           if ($tray -ne [IntPtr]::Zero) { $out += "Taskbar Windows kembali setelah Byte Bar dihentikan paksa: $([W]::IsWindowVisible($tray))" }
           $log = Join-Path $env:BYTEBAR_CONFIG_DIR "log.txt"
           if (Test-Path $log) { $out += "--- log.txt ---"; $out += Get-Content $log } else { $out += "log.txt kosong: tidak ada galat tercatat" }
