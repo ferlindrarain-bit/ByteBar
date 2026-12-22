@@ -98,7 +98,9 @@ public sealed class Settings
     /// <summary>Minta semua tampilan menggambar ulang tanpa menyimpan apa pun (misalnya warna aksen Windows berubah).</summary>
     public static void Notify() => Changed?.Invoke();
 
+    // BYTEBAR_CONFIG_DIR hanya untuk uji, supaya pengaturan asli tidak tersentuh.
     public static string Folder =>
+        Environment.GetEnvironmentVariable("BYTEBAR_CONFIG_DIR") is { Length: > 0 } test ? test :
         System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "ByteBar");
     private static string FilePath => System.IO.Path.Combine(Folder, "settings.json");
 

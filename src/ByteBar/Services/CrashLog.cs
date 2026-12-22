@@ -11,8 +11,7 @@ namespace ByteBar.Services;
 public static class CrashLog
 {
     private static readonly object Gate = new();
-    public static string PathName => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "ByteBar", "log.txt");
+    public static string PathName => Path.Combine(ByteBar.Settings.Folder, "log.txt");
 
     public static void Install()
     {

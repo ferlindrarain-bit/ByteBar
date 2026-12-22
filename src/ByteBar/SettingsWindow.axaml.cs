@@ -16,7 +16,7 @@ namespace ByteBar;
 /// </summary>
 public partial class SettingsWindow : Window
 {
-    public const string Version = "1.12.0";
+    public const string Version = "1.13.0";
 
     /// <summary>Sumber sistem, untuk daftar ikon tray di halaman Tampilan.</summary>
     public static ByteBar.Services.ISystemSource? Source { get; set; }
@@ -140,7 +140,7 @@ public partial class SettingsWindow : Window
         AddTip(grid, 0, 0, "mouse", L.T("Diam di atas ikon", "Hover an icon"), L.T("Lihat isi jendela yang terbuka dan pilih yang mau dibuka.", "See what's in each open window and pick one."));
         AddTip(grid, 0, 2, "drag", L.T("Seret ikon", "Drag icons"), L.T("Atur urutan aplikasi yang disematkan sesukamu.", "Put your pinned apps in any order."));
         AddTip(grid, 0, 4, "keyboard", "Ctrl + Alt + Spasi", L.T("Buka Start lalu langsung ketik nama aplikasi atau hitungan.", "Open Start and type an app name or a sum."));
-        AddTip(grid, 2, 0, "bell", L.T("Ketik di Start", "Type in Start"), L.T("Coba \"ingatkan 10 menit lagi angkat jemuran\", \"5 km ke mil\", \"jam tokyo\", atau 12*8.", "Try \"remind me in 10 min to call mom\", \"5 km to mi\", \"time in tokyo\" or 12*8."));
+        AddTip(grid, 2, 0, "bell", L.T("Ketik di Start", "Type in Start"), L.T("Coba \"ingatkan 10 menit lagi angkat jemuran\" atau \"5 km ke mil\". Ketik ? untuk contoh lainnya.", "Try \"remind me in 10 min to call mom\" or \"5 km to mi\". Type ? for more."));
         AddTip(grid, 2, 2, "sliders", L.T("Klik ikon status", "Click the status icons"), L.T("Wi-Fi, volume, kecerahan, mode gelap, dan tangkap layar.", "Wi-Fi, volume, brightness, dark mode and screenshots."));
         AddTip(grid, 2, 4, "pin", L.T("Klik kanan", "Right-click"), L.T("Sematkan atau lepas aplikasi, tutup jendela, dan menu lainnya.", "Pin or unpin apps, close windows and more."));
         AddTip(grid, 4, 0, "tray", L.T("Seret file ke bar", "Drop files on the bar"), L.T("File dititipkan di Saku, lalu bisa diseret keluar ke folder atau chat.", "They wait on the Shelf until you drag them to a folder or chat."));

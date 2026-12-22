@@ -1,6 +1,13 @@
-# Byte Bar 1.12.0
+# Byte Bar 1.13.0
 
 Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte ada di atas layar, Byte Bar di bawah, jadi keduanya tidak saling menutupi.
+
+## Yang baru di 1.13.0
+
+- **Sapaan di Start:** Start kini membuka dengan sapaan sesuai waktu, misalnya "Selamat pagi, Rain", lalu satu baris ringkas tentang harimu: cuaca, pengingat berikutnya, catatan yang menunggu, atau sisa waktu fokus.
+- **Ketik ? di Start:** muncul daftar semua yang bisa kamu ketik, dari pengingat sampai ubah satuan. Pilih salah satu untuk langsung mencobanya.
+- **Start sepenuhnya lewat keyboard:** di beranda Start, panah bawah dan atas kini berpindah ke file terbaru, riwayat salinan, dan daftar aplikasi, lalu Enter membukanya. Enter di kotak yang masih kosong tidak membuka apa pun.
+- **Dibangun dan diuji otomatis:** setiap perubahan kini dibangun dan diuji di Windows oleh GitHub, termasuk mencoba menjalankan Byte Bar di Windows sungguhan. Saat rilis baru diterbitkan, file unduhannya dilampirkan otomatis.
 
 ## Yang baru di 1.12.0
 

@@ -1,0 +1,80 @@
+# Membangun dan menguji Byte Bar di Windows setiap ada perubahan.
+# Saat sebuah rilis diterbitkan di GitHub, ByteBar-windows-x64.zip hasil bangunan ini dilampirkan ke rilis itu.
+name: Bangun
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Uji
+        run: dotnet run -c Release --project tests/ByteBar.Checks
+
+      - name: Bangun exe
+        run: dotnet publish src/ByteBar/ByteBar.csproj -c Release -f net8.0-windows10.0.19041.0 -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+
+      - name: Kemas
+        shell: pwsh
+        run: |
+          Copy-Item docs/PETUNJUK.md publish/
+          Compress-Archive -Path publish/ByteBar.exe, publish/PETUNJUK.md -DestinationPath ByteBar-windows-x64.zip
+          (Get-FileHash ByteBar-windows-x64.zip -Algorithm SHA256).Hash.ToLower() | Tee-Object -FilePath ByteBar-windows-x64.zip.sha256
+
+      - name: Coba jalankan di Windows
+        shell: pwsh
+        env:
+          BYTEBAR_CONFIG_DIR: ${{ runner.temp }}\bbcfg
+        run: |
+          $p = Start-Process publish/ByteBar.exe -PassThru
+          Start-Sleep -Seconds 30
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("layar-windows.png")
+          $alive = -not $p.HasExited
+          $mb = 0
+          if ($alive) { $mb = [math]::Round((Get-Process -Id $p.Id).PrivateMemorySize64 / 1MB) }
+          "Masih berjalan: $alive, memori pribadi: $mb MB" | Tee-Object -FilePath uji-windows.txt
+          $log = Join-Path $env:BYTEBAR_CONFIG_DIR "log.txt"
+          if (Test-Path $log) { "--- log.txt ---" | Add-Content uji-windows.txt; Get-Content $log | Add-Content uji-windows.txt; Get-Content $log }
+          if ($alive) { Stop-Process -Id $p.Id -Force }
+          if (-not $alive) { exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: uji-windows
+          path: |
+            layar-windows.png
+            uji-windows.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ByteBar-windows-x64
+          path: |
+            ByteBar-windows-x64.zip
+            ByteBar-windows-x64.zip.sha256
+
+      - name: Lampirkan ke rilis
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" ByteBar-windows-x64.zip --clobber

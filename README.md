@@ -81,3 +81,11 @@ dotnet publish -c Release -f net8.0-windows10.0.19041.0 -r win-x64 --self-contai
 ```
 
 Hasilnya `publish/ByteBar.exe`. Target `net8.0` memakai data contoh dan bisa dijalankan di luar Windows untuk mencoba tampilan. `src/ByteBar.Preview` membuat gambar pratinjau tanpa layar.
+
+Uji cepat tanpa layar (kalkulator, pengingat, satuan, jam dunia, pengaturan rusak, data cuaca, dan lainnya):
+
+```
+dotnet run -c Release --project tests/ByteBar.Checks
+```
+
+Setiap perubahan di `main` dibangun dan diuji di Windows oleh GitHub Actions. Saat sebuah rilis diterbitkan, `ByteBar-windows-x64.zip` hasil bangunan itu otomatis dilampirkan ke rilisnya.

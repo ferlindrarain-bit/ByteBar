@@ -139,13 +139,16 @@ public sealed class LauncherView : Grid
         _results.Clear();
         var q = (_box.Text ?? "").Trim();
         if (q.Length == 0) BuildHome();
+        else if (q is "?" or "bantuan" or "help" or "tolong") BuildHelp();
         else BuildResults(q);
-        _sel = 0;
+        // Di beranda belum ada yang terpilih, supaya Enter di kotak kosong tidak membuka apa pun.
+        _sel = q.Length == 0 ? -1 : 0;
         Highlight();
     }
 
     private void BuildHome()
     {
+        _body.Children.Add(Greeting());
         var pins = Settings.Current.Pinned;
         if (pins.Count > 0)
         {
@@ -173,14 +176,14 @@ public sealed class LauncherView : Grid
         {
             _body.Children.Add(Ui.Head(L.T("File terbaru", "Recent files")));
             var now = DateTime.Now;
-            foreach (var f in recent.Take(4)) _body.Children.Add(Row(FileItem(f, now), false));
+            foreach (var f in recent.Take(4)) _body.Children.Add(Row(FileItem(f, now), true));
             _body.Children.Add(new Border { Height = 14 });
         }
         if (Clips.Items.Count > 0)
         {
             var h = Ui.Head(L.T("Baru disalin", "Recently copied"));
             _body.Children.Add(h);
-            foreach (var c in Clips.Items.Take(3)) _body.Children.Add(Row(ClipItem(c), false));
+            foreach (var c in Clips.Items.Take(3)) _body.Children.Add(Row(ClipItem(c), true));
             _body.Children.Add(new Border { Height = 14 });
         }
         _body.Children.Add(Ui.Head(_apps.Count == 0 ? L.T("Memuat aplikasi…", "Loading apps…") : L.T($"Semua aplikasi ({_apps.Count})", $"All apps ({_apps.Count})")));
@@ -194,8 +197,14 @@ public sealed class LauncherView : Grid
                 last = c;
                 _body.Children.Add(new TextBlock { Text = c.ToString(), FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Tone.Ash), Margin = new Thickness(12, 8, 0, 2) });
             }
-            _body.Children.Add(Row(a, false));
+            _body.Children.Add(Row(a, true));
         }
+        var tip = new TextBlock
+        {
+            Text = L.T("Ketik ? untuk melihat semua yang bisa kamu ketik di sini.", "Type ? to see everything you can type here."),
+            FontSize = 11.5, Foreground = new SolidColorBrush(Tone.WithAlpha(Tone.Ash, 0.75)), Margin = new Thickness(12, 18, 0, 4), TextWrapping = TextWrapping.Wrap,
+        };
+        _body.Children.Add(tip);
     }
 
     private static string UseKey(LaunchItem it) => (it.Path ?? "").ToLowerInvariant();
@@ -330,6 +339,80 @@ public sealed class LauncherView : Grid
         });
     }
 
+    /// <summary>Sapaan dan ringkasan singkat hari ini di atas beranda Start.</summary>
+    private Control Greeting()
+    {
+        var now = DateTime.Now;
+        int h = now.Hour;
+        var part = h is >= 4 and < 11 ? L.T("pagi", "morning") : h is >= 11 and < 15 ? L.T("siang", "afternoon") : h is >= 15 and < 18 ? L.T("sore", "afternoon") : L.T("malam", "evening");
+        var name = (_src.UserName ?? "").Trim();
+        int sp = name.IndexOf(' ');
+        if (sp > 0) name = name[..sp];
+        var hello = name.Length > 0 ? L.T($"Selamat {part}, {name}", $"Good {part}, {name}") : L.T($"Selamat {part}", $"Good {part}");
+        var bits = new List<string>();
+        var w = Weather.Current;
+        if (w != null && Settings.Current.WeatherOn)
+            bits.Add($"{Weather.Deg(w.Temp)} {Weather.Label(w.Code).ToLower(L.Culture)}" + (w.Place.Length > 0 ? L.T($" di {w.Place}", $" in {w.Place}") : ""));
+        var next = Reminders.All.FirstOrDefault();
+        if (next != null)
+            bits.Add(L.T($"pengingat berikutnya {Reminders.WhenText(next.When.ToLocalTime(), now)}", $"next reminder {Reminders.WhenText(next.When.ToLocalTime(), now)}") + (next.Text.Length > 0 ? ": " + next.Text : ""));
+        else if (Notes.All.Count > 0)
+            bits.Add(L.T($"{Notes.All.Count} catatan menunggu", $"{Notes.All.Count} notes waiting"));
+        if (FocusTimer.Running) bits.Add(L.T($"fokus {FocusTimer.LeftText} lagi", $"focus, {FocusTimer.LeftText} left"));
+        var sub = bits.Count == 0 ? now.ToString("dddd, d MMMM", L.Culture) : string.Join(L.T(", ", ", "), bits);
+        if (sub.Length > 0) sub = char.ToUpper(sub[0], L.Culture) + sub[1..] + ".";
+        var st = new StackPanel { Spacing = 2, Margin = new Thickness(6, 0, 0, 16) };
+        st.Children.Add(Ui.Text(hello, 19, FontWeight.SemiBold));
+        var subT = Ui.Text(sub, 12.5, null, Tone.Muted);
+        subT.TextTrimming = TextTrimming.CharacterEllipsis;
+        st.Children.Add(subT);
+        return st;
+    }
+
+    private static readonly (string q, string id, string en)[] Examples =
+    {
+        ("ingatkan 10 menit lagi angkat jemuran", "Pengingat yang muncul di atas jam", "A reminder that pops up above the clock"),
+        ("timer 5 menit", "Hitung mundur singkat", "A short countdown"),
+        ("catat beli kado ibu", "Catatan yang tampil di kalender", "A note that shows in the calendar"),
+        ("5 km ke mil", "Ubah satuan, juga suhu, berat, dan ukuran file", "Convert units, also temperature, weight and file size"),
+        ("jam tokyo", "Jam di kota lain. Enter menyematkannya di kalender", "Another city's time. Enter pins it to the calendar"),
+        ("15% * 200", "Hitung, lalu Enter untuk menyalin hasilnya", "Do math, then Enter copies the answer"),
+        ("salin", "Teks yang baru kamu salin", "Text you copied recently"),
+        ("catatan", "Semua catatanmu", "All your notes"),
+        ("bluetooth", "Langsung ke halaman Pengaturan Windows", "Jump to a Windows settings page"),
+    };
+
+    private void BuildHelp()
+    {
+        _body.Children.Add(Ui.Head(L.T("Yang bisa kamu ketik di Start", "What you can type in Start")));
+        foreach (var (q, id, en) in Examples)
+        {
+            var it = new LaunchItem
+            {
+                Name = L.English ? EnglishExample(q) : q, Kind = "example", Subtitle = L.T(id, en),
+                Path = L.English ? EnglishExample(q) : q,
+            };
+            _body.Children.Add(Row(it, true));
+        }
+        _body.Children.Add(new TextBlock
+        {
+            Text = L.T("Pilih salah satu untuk mencobanya. Nama aplikasi dan file juga bisa langsung diketik.", "Pick one to try it. You can also type any app or file name."),
+            FontSize = 11.5, Foreground = new SolidColorBrush(Tone.WithAlpha(Tone.Ash, 0.75)), Margin = new Thickness(12, 18, 0, 0), TextWrapping = TextWrapping.Wrap,
+        });
+    }
+
+    private static string EnglishExample(string q) => q switch
+    {
+        "ingatkan 10 menit lagi angkat jemuran" => "remind me in 10 min to bring in the laundry",
+        "timer 5 menit" => "timer 5 min",
+        "catat beli kado ibu" => "note buy mom a gift",
+        "5 km ke mil" => "5 km to mi",
+        "jam tokyo" => "time in tokyo",
+        "salin" => "clip",
+        "catatan" => "notes",
+        _ => q,
+    };
+
     private static string GroupName(LaunchItem x) => x.Kind switch
     {
         "setting" => L.T("Pengaturan", "Settings"),
@@ -374,6 +457,7 @@ public sealed class LauncherView : Grid
             "convert" => Badge("ruler"),
             "remind" => Badge("bell"),
             "clip" => Badge("copy"),
+            "example" => Badge("sparkle"),
             "file" => Badge(RecentFiles.Kind(it.Name) == L.T("Gambar", "Image") ? "image" : "doc"),
             "note" or "noteitem" => Badge("doc"),
             "clock" => Badge("clock"),
@@ -445,6 +529,11 @@ public sealed class LauncherView : Grid
                 Notes.Add(it.Path);
                 Noted?.Invoke(it.Path);
                 break;
+            case "example":
+                SetQuery(it.Path);
+                _box.CaretIndex = it.Path.Length;
+                _box.Focus();
+                break;
             case "file":
                 Close?.Invoke();
                 _src.Launch(it.Path);
@@ -502,9 +591,9 @@ public sealed class LauncherView : Grid
         // Esc pertama menghapus pencarian, Esc kedua baru menutup Start.
         if (e.Key == Key.Escape && !string.IsNullOrEmpty(_box.Text)) { _box.Text = ""; e.Handled = true; return; }
         if (_results.Count == 0) return;
-        if (e.Key == Key.Down) { _sel = (_sel + 1) % _results.Count; Highlight(); _results[_sel].row.BringIntoView(); e.Handled = true; }
-        else if (e.Key == Key.Up) { _sel = (_sel - 1 + _results.Count) % _results.Count; Highlight(); _results[_sel].row.BringIntoView(); e.Handled = true; }
-        else if (e.Key == Key.Enter) { Run(_results[_sel].item); e.Handled = true; }
+        if (e.Key == Key.Down) { _sel = _sel < 0 ? 0 : (_sel + 1) % _results.Count; Highlight(); _results[_sel].row.BringIntoView(); e.Handled = true; }
+        else if (e.Key == Key.Up) { _sel = _sel <= 0 ? _results.Count - 1 : _sel - 1; Highlight(); _results[_sel].row.BringIntoView(); e.Handled = true; }
+        else if (e.Key == Key.Enter && _sel >= 0 && _sel < _results.Count) { Run(_results[_sel].item); e.Handled = true; }
     }
 
     // ---------------- Daya ----------------
