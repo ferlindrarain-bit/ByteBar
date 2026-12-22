@@ -12,7 +12,7 @@ Semua gerak di Byte Bar dihaluskan:
 - **Kartu pengingat** muncul dengan lonceng yang bergoyang dan lingkaran yang berdenyut dua kali, supaya terlihat walau sekilas.
 - **Catatan yang beres:** bulatannya terisi dan dicentang, tulisannya dicoret, lalu barisnya menghilang pelan.
 - **Start:** saat beralih dari beranda ke hasil pencarian, isinya naik pelan.
-- **Tanpa gerak:** Pengaturan > Tampilan > Gaya gerak kini punya pilihan **Tanpa gerak**. Byte Bar juga ikut mati gerak kalau efek animasi dimatikan di Windows (Aksesibilitas > Efek visual).
+- **Tanpa gerak:** Pengaturan > Perilaku > Gaya gerak kini punya pilihan **Tanpa gerak**. Byte Bar juga ikut mati gerak kalau efek animasi dimatikan di Windows (Aksesibilitas > Efek visual).
 
 ## Yang baru di 1.13.0
 
