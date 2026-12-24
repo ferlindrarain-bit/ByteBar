@@ -65,6 +65,12 @@ public interface ISystemSource : IDisposable
     event Action<MediaInfo?>? MediaChanged;
     void SendMedia(MediaCmd cmd);
     void CopyText(string text);
+    /// <summary>Menyalin teks rahasia (sandi): tidak masuk riwayat salinan, dan dihapus dari papan klip setelah satu menit.</summary>
+    void CopySecret(string text) => CopyText(text);
+    /// <summary>Menjalankan aplikasi sebagai administrator (Windows menanyakannya dulu).</summary>
+    void LaunchAdmin(string path) => Launch(path);
+    /// <summary>Membuka folder tempat file itu berada, dengan file itu terpilih.</summary>
+    void Reveal(string path) { }
 
     /// <summary>Buka file-file dengan aplikasi tertentu (path .exe, pintasan .lnk, atau shell:AppsFolder\ID).</summary>
     void OpenWith(string app, IReadOnlyList<string> files);

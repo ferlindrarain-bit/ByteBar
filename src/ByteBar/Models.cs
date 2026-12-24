@@ -32,6 +32,8 @@ public sealed class LaunchItem
     public string? Subtitle { get; init; }
     /// <summary>Data tambahan untuk hasil khusus, misalnya waktu pengingat.</summary>
     public object? Data { get; init; }
+    /// <summary>Ikon gambar untuk hasil tanpa ikon aplikasi, atau "color:#RRGGBB" untuk contoh warna.</summary>
+    public string? Glyph { get; init; }
 
     public PinnedApp ToPin() => new() { Name = Name, Path = Path, Exe = Exe, Aumid = Aumid };
 }

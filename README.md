@@ -12,7 +12,8 @@
 - **Saku untuk file.** Seret file ke bar untuk menitipkannya, pindah ke jendela lain, lalu seret keluar ke folder, browser, atau chat. Tidak perlu lagi menata dua jendela berdampingan.
 - **Fokus di jam.** Klik kanan jam, pilih 25 menit. Jam berubah jadi hitung mundur, dan aplikasi yang minta perhatian baru ditandai setelah waktunya habis.
 - **Aplikasi aktif ditandai namanya**, pratinjau jendela yang tetap terbuka selama kursor di atasnya, dan ikon tray (Discord, OneDrive, antivirus) langsung di bar.
-- **Start yang paham kalimat.** Ctrl + Alt + Spasi dari mana saja, lalu ketik nama aplikasi, `15% * 200`, `5 km ke mil`, `jam tokyo`, atau `ingatkan jam 7 malam telepon ibu`. Pengingat muncul di atas jam pada waktunya, bisa ditunda 10 menit, dan tidak hilang walau komputer dinyalakan ulang.
+- **Baru di 2.0: lebih dari 70 tambahan.** Pengingat berulang (`ingatkan setiap hari jam 7 minum obat`) dan bertanggal (`ingatkan 25 desember jam 9`), hitung hari (`berapa hari lagi 17 agustus`), sandi acak yang tidak masuk riwayat salinan, warna dari kode heksa, `yt` dan `w` untuk YouTube dan Wikipedia, perintah `kunci` dan `matikan`, hari libur dan nomor minggu di kalender, cadangan pengaturan, dan banyak lagi. Ketik `?` di Start untuk melihat semuanya.
+- **Start yang paham kalimat.** Ctrl + Alt + Spasi dari mana saja, lalu ketik nama aplikasi, `15% * 200`, `5 km ke mil`, `jam tokyo`, atau `ingatkan jam 7 malam telepon ibu`. Pengingat muncul di atas jam pada waktunya, bisa ditunda 10 menit atau 1 jam, dan tidak hilang walau komputer dinyalakan ulang.
 - **Riwayat salinan dan catatan.** Teks yang baru disalin menunggu di Start untuk disalin lagi. Ketik `catat beli kado ibu`, dan catatannya muncul di kalender sampai dicentang.
 - **File terbaru di Start.** File yang baru kamu buka ada di Start, dan cukup ketik sebagian namanya untuk membukanya lagi.
 - **Jam kota lain di kalender** (ketik `jam tokyo` lalu Enter) dan **peringatan baterai** saat tinggal 20% dan 10%, juga saat sudah penuh.
@@ -57,7 +58,8 @@ Byte Bar is a free replacement taskbar for Windows 10 and 11 (64-bit). It runs a
 - **Now playing in the bar:** cover, title and a live equalizer. Hover and the title turns into play, pause and skip buttons.
 - **Shelf for files:** drop files on the bar, switch windows, then drag them out wherever you need them.
 - **Focus timer in the clock:** right-click the clock for a 15, 25 or 50 minute countdown. Attention alerts from other apps wait until it ends.
-- **Start that understands short sentences:** type an app name, `15% * 200`, `5 km to mi`, `time in tokyo` or `remind me at 7pm to call mom`. Reminders pop up above the clock, can be snoozed for 10 minutes and survive a restart.
+- **New in 2.0, over 70 additions:** repeating and dated reminders (`remind me every day at 7am take medicine`), day counts (`days until 17 august`), random passwords kept out of copy history, colour previews from hex codes, `yt` and `w` for YouTube and Wikipedia, `lock` and `shut down` commands, holidays and week numbers in the calendar, settings backup and more. Type `?` in Start to see it all.
+- **Start that understands short sentences:** type an app name, `15% * 200`, `5 km to mi`, `time in tokyo` or `remind me at 7pm to call mom`. Reminders pop up above the clock, can be snoozed for 10 minutes or an hour and survive a restart.
 - **Copy history and quick notes:** recent copies wait in Start, and `note buy milk` puts a note in the calendar until you tick it off.
 - **Recent files in Start**, other cities' clocks pinned in the calendar, and **battery alerts** at 20%, 10% and full.
 - **System usage at a glance:** CPU, memory and free disk space in Quick settings.

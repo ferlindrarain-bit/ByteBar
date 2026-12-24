@@ -48,6 +48,11 @@ public static class Updates
             if (url != null && url.StartsWith("https://github.com/" + Repo + "/", StringComparison.OrdinalIgnoreCase)) Page = url;
             Failed = false;
         }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            // Tanpa internet, atau GitHub sedang membatasi permintaan: bukan kerusakan, jadi tidak dicatat di log.
+            Failed = true;
+        }
         catch (Exception e)
         {
             Failed = true;

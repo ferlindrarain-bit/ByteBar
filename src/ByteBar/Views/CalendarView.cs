@@ -18,6 +18,11 @@ public sealed class CalendarView : StackPanel
     private readonly UniformGrid _grid = new() { Columns = 7 };
     private readonly TextBlock _note = Ui.Text("", 12, null, Tone.Muted);
     private DateTime _shown;
+    /// <summary>Tanggal yang diklik (kosong: hari ini).</summary>
+    private DateTime? _picked;
+    private DateTime _wheelAt;
+    /// <summary>Klik kanan tanggal: pasang pengingat untuk hari itu.</summary>
+    public event Action<DateTime>? RemindOn;
     private readonly Avalonia.Threading.DispatcherTimer _tick;
 
     public CalendarView()
@@ -49,6 +54,17 @@ public sealed class CalendarView : StackPanel
         Children.Add(head);
         Children.Add(new Border { Height = 4 });
         Children.Add(_grid);
+        // Roda mouse di atas kalender mengganti bulan, dengan jeda kecil supaya satu putaran tidak melompat jauh.
+        _grid.Background = Brushes.Transparent;
+        _grid.PointerWheelChanged += (_, e) =>
+        {
+            if (DateTime.UtcNow - _wheelAt < TimeSpan.FromMilliseconds(180) || e.Delta.Y == 0) { e.Handled = true; return; }
+            _wheelAt = DateTime.UtcNow;
+            int dir = e.Delta.Y < 0 ? 1 : -1;
+            _shown = _shown.AddMonths(dir); Build();
+            Motion.SlideIn(_grid, dir); Motion.SlideIn(_month, dir, 10);
+            e.Handled = true;
+        };
         Children.Add(new Border { Height = 6 });
         Children.Add(_note);
         Children.Add(_rem);
@@ -60,8 +76,8 @@ public sealed class CalendarView : StackPanel
 
         _tick = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _tick.Tick += (_, _) => { UpdateTime(); UpdateFocus(); if (DateTime.Now.Second == 0) { if (_rem.IsVisible) BuildReminders(); if (_clocks.IsVisible) BuildClocks(); } };
-        AttachedToVisualTree += (_, _) => { _tick.Start(); UpdateTime(); BuildFocus(); BuildWeather(); BuildReminders(); BuildNotes(); BuildClocks(); Services.WorldClockPins.Changed += BuildClocks; Services.FocusTimer.Changed += BuildFocus; Services.Weather.Changed += OnWeather; Services.Reminders.Changed += BuildReminders; Services.Notes.Changed += BuildNotes; };
-        DetachedFromVisualTree += (_, _) => { _tick.Stop(); Services.FocusTimer.Changed -= BuildFocus; Services.Weather.Changed -= OnWeather; Services.Reminders.Changed -= BuildReminders; Services.Notes.Changed -= BuildNotes; Services.WorldClockPins.Changed -= BuildClocks; };
+        AttachedToVisualTree += (_, _) => { _tick.Start(); UpdateTime(); BuildFocus(); BuildWeather(); BuildReminders(); BuildNotes(); BuildClocks(); Services.WorldClockPins.Changed += BuildClocks; Services.FocusTimer.Changed += BuildFocus; Services.Weather.Changed += OnWeather; Services.Reminders.Changed += BuildReminders; Services.Reminders.Changed += Build; Services.Notes.Changed += BuildNotes; };
+        DetachedFromVisualTree += (_, _) => { _tick.Stop(); Services.FocusTimer.Changed -= BuildFocus; Services.Weather.Changed -= OnWeather; Services.Reminders.Changed -= BuildReminders; Services.Reminders.Changed -= Build; Services.Notes.Changed -= BuildNotes; Services.WorldClockPins.Changed -= BuildClocks; };
         Reset();
     }
 
@@ -134,7 +150,8 @@ public sealed class CalendarView : StackPanel
             name.TextTrimming = TextTrimming.CharacterEllipsis;
             t.Children.Add(name);
             var when = r.When.ToLocalTime();
-            t.Children.Add(Ui.Text($"{Services.Reminders.WhenText(when, now)}, {Services.Reminders.InText(when - now)}", 11.5, null, Tone.Muted));
+            var rp = Services.Reminders.RepeatText(r);
+            t.Children.Add(Ui.Text($"{Services.Reminders.WhenText(when, now)}, {Services.Reminders.InText(when - now)}" + (rp.Length > 0 ? $", {rp}" : ""), 11.5, null, Tone.Muted));
             Grid.SetColumn(t, 1);
             g.Children.Add(t);
             var x = Ui.Flat("close", L.T("Batalkan pengingat", "Cancel reminder"), () => Services.Reminders.Remove(rr), 14);
@@ -326,6 +343,7 @@ public sealed class CalendarView : StackPanel
 
     public void Reset()
     {
+        _picked = null;
         _shown = Now;
         UpdateTime();
         Build();
@@ -345,7 +363,10 @@ public sealed class CalendarView : StackPanel
         var m = _shown.ToString("MMMM yyyy", C);
         _month.Text = char.ToUpper(m[0]) + m[1..];
         _grid.Children.Clear();
+        bool weeks = Settings.Current.ShowWeekNumbers;
+        _grid.Columns = weeks ? 8 : 7;
         var names = C.DateTimeFormat.AbbreviatedDayNames; // Minggu dulu
+        if (weeks) _grid.Children.Add(new TextBlock { Text = L.T("Mg", "Wk"), FontSize = 10.5, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Foreground = Tone.B(Tone.WithAlpha(Tone.Muted, 0.7)), Margin = new Thickness(0, 5, 0, 6) });
         for (int i = 0; i < 7; i++)
         {
             var t = names[i];
@@ -356,30 +377,90 @@ public sealed class CalendarView : StackPanel
                 Foreground = Tone.B(i == 0 ? Tone.Danger : Tone.Muted), Margin = new Thickness(0, 4, 0, 6),
             });
         }
+        // Hari yang punya pengingat diberi titik kecil di bawah angkanya.
+        var remDays = Services.Reminders.All.Select(r => r.When.ToLocalTime().Date).ToHashSet();
+        bool holidays = Settings.Current.ShowHolidays;
         var first = new DateTime(_shown.Year, _shown.Month, 1);
         var start = first.AddDays(-(int)first.DayOfWeek);
+        double cellW = weeks ? 34 : 36;
         for (int i = 0; i < 42; i++)
         {
             var d = start.AddDays(i);
+            if (weeks && i % 7 == 0)
+                _grid.Children.Add(new TextBlock { Text = ISOWeek.GetWeekOfYear(d.AddDays(1)).ToString(), FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Tone.B(Tone.WithAlpha(Tone.Muted, 0.6)) });
             bool inMonth = d.Month == _shown.Month;
             bool isToday = d == n;
-            var col = isToday ? Tone.OnAccent : !inMonth ? Color.Parse("#4A4A46") : d.DayOfWeek == DayOfWeek.Sunday ? Tone.Danger : Tone.Text;
+            bool picked = _picked == d && !isToday;
+            var hol = holidays ? Services.Holidays.On(d) : null;
+            var col = isToday ? Tone.OnAccent : !inMonth ? Color.Parse("#4A4A46") : d.DayOfWeek == DayOfWeek.Sunday || hol != null ? Tone.Danger : Tone.Text;
             var tb = new TextBlock
             {
-                Text = d.Day.ToString(), FontSize = 13, FontWeight = isToday ? FontWeight.Bold : FontWeight.Normal,
+                Text = d.Day.ToString(), FontSize = 13, FontWeight = isToday || hol != null && inMonth ? FontWeight.Bold : FontWeight.Normal,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Tone.B(col),
             };
+            var inner = new Panel { Children = { tb } };
+            if (remDays.Contains(d))
+                inner.Children.Add(new Border
+                {
+                    Width = 4, Height = 4, CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
+                    Margin = new Thickness(0, 0, 0, 4), Background = Tone.B(isToday ? Tone.OnAccent : inMonth ? Tone.Accent : Tone.WithAlpha(Tone.Accent, 0.4)),
+                });
             var cell = new Border
             {
-                Width = 36, Height = 36, CornerRadius = new CornerRadius(18), Child = tb, Margin = new Thickness(0, 1),
+                Width = cellW, Height = 36, CornerRadius = new CornerRadius(18), Child = inner, Margin = new Thickness(0, 1),
                 Background = isToday ? Tone.B(Tone.Accent) : Brushes.Transparent,
+                BorderBrush = Tone.B(Tone.WithAlpha(Tone.Accent, 0.9)), BorderThickness = new Thickness(picked ? 1.5 : 0),
             };
             if (!isToday) cell.Classes.Add("row");
-            cell.CornerRadius = new CornerRadius(18);
+            var tip = Services.DatePhrase.Long(d) + (hol != null ? "\n" + hol : "");
+            ToolTip.SetTip(cell, tip);
+            var dd = d;
+            cell.PointerReleased += (_, e) =>
+            {
+                if (e.InitialPressMouseButton == Avalonia.Input.MouseButton.Left) Pick(dd);
+            };
+            var menu = new ContextMenu();
+            var mi = new MenuItem { Header = L.T("Pasang pengingat di tanggal ini", "Set a reminder on this day") };
+            mi.Click += (_, _) => RemindOn?.Invoke(dd);
+            menu.ItemsSource = new[] { mi };
+            cell.ContextMenu = menu;
             _grid.Children.Add(cell);
+        }
+        _note.Text = NoteFor(_picked, n);
+    }
+
+    private void Pick(DateTime d)
+    {
+        // Klik tanggal dari bulan sebelah juga memindahkan kalendernya.
+        int dir = (d.Year * 12 + d.Month).CompareTo(_shown.Year * 12 + _shown.Month);
+        _picked = _picked == d ? null : d;
+        if (dir != 0) _shown = new DateTime(d.Year, d.Month, 1);
+        Build();
+        if (dir != 0) { Motion.SlideIn(_grid, dir); Motion.SlideIn(_month, dir, 10); }
+    }
+
+    /// <summary>Baris di bawah kalender: keterangan tanggal yang diklik, atau minggu ini dan libur terdekat.</summary>
+    private static string NoteFor(DateTime? picked, DateTime n)
+    {
+        if (picked is { } p && p != n)
+        {
+            var bits = Services.DatePhrase.Long(p) + ", " + Services.DatePhrase.Relative(p, n);
+            var hol = Settings.Current.ShowHolidays ? Services.Holidays.On(p) : null;
+            if (hol != null) bits += ". " + hol;
+            int rc = Services.Reminders.All.Count(r => r.When.ToLocalTime().Date == p);
+            if (rc > 0) bits += L.T($". {rc} pengingat", $". {rc} reminder{(rc > 1 ? "s" : "")}");
+            return bits + ".";
         }
         int week = ISOWeek.GetWeekOfYear(n);
         var ny = new DateTime(n.Year + 1, 1, 1);
-        _note.Text = L.T($"Minggu ke-{week}. {(ny - n).Days} hari lagi menuju {ny.Year}.", $"Week {week}. {(ny - n).Days} days until {ny.Year}.");
+        var hToday = Settings.Current.ShowHolidays ? Services.Holidays.On(n) : null;
+        if (hToday != null) return L.T($"Hari ini {hToday}. Minggu ke-{week}.", $"Today is {hToday}. Week {week}.");
+        if (Settings.Current.ShowHolidays)
+        {
+            var (hd, hn) = Services.Holidays.Upcoming(n.AddDays(1), 1).FirstOrDefault();
+            if (hn != null && (hd - n).TotalDays <= 45)
+                return L.T($"Minggu ke-{week}. {hn} {Services.DatePhrase.Relative(hd, n)}.", $"Week {week}. {hn} {Services.DatePhrase.Relative(hd, n)}.");
+        }
+        return L.T($"Minggu ke-{week}. {(ny - n).Days} hari lagi menuju {ny.Year}.", $"Week {week}. {(ny - n).Days} days until {ny.Year}.");
     }
 }

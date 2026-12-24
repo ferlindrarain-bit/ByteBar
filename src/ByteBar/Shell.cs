@@ -66,7 +66,8 @@ public sealed class Shell
         Model = new TaskModel(src);
         FlyoutWindow.OwnHandle = h => src.AddOwnWindow(h);
 
-        Launcher = new LauncherView(src) { Close = () => _launcherWin.Dismiss(), OpenSettings = () => OpenSettings?.Invoke() };
+        Launcher = new LauncherView(src) { Close = () => _launcherWin.Dismiss(), OpenSettings = () => OpenSettings?.Invoke(), OpenSettingsAt = page => OpenSettingsAt?.Invoke(page) };
+        Launcher.Copied += text => ShortTip(text);
         Launcher.Launched += it =>
         {
             // Tombol aplikasi yang disematkan ikut "melompat" saat dibuka dari Start.
@@ -87,8 +88,16 @@ public sealed class Shell
         };
         _launcherWin.Body = Launcher;
         Quick = new QuickView(src) { Close = () => _quickWin.Dismiss(), OpenSettings = () => OpenSettings?.Invoke() };
-        _quickWin.Body = Quick;
+        // Pusat cepat juga bisa digulir di layar pendek atau dengan skala tampilan besar.
+        _quickScroll = new ScrollViewer { Content = Quick, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
+        _quickWin.Body = _quickScroll;
         Calendar = new CalendarView();
+        Calendar.RemindOn += d =>
+        {
+            _calWin.Dismiss();
+            var q = L.T($"ingatkan {d.Day} {d.ToString("MMMM", System.Globalization.CultureInfo.GetCultureInfo("id-ID")).ToLowerInvariant()} jam 9 ", $"remind me {d.Day} {d.ToString("MMMM", System.Globalization.CultureInfo.InvariantCulture).ToLowerInvariant()} at 9am ");
+            Dispatcher.UIThread.Post(() => OpenLauncherWith(q), DispatcherPriority.Background);
+        };
         // Di layar pendek (misalnya laptop 1366 x 768) kalender bisa lebih tinggi dari layar: isinya bisa digulir.
         _calScroll = new ScrollViewer { Content = Calendar, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
         _calWin.Body = _calScroll;
@@ -399,16 +408,17 @@ public sealed class Shell
         return p;
     }
 
-    private ScrollViewer _calScroll = null!;
+    private ScrollViewer _calScroll = null!, _quickScroll = null!;
 
     private void Toggle(FlyoutWindow f, BarWindow bw, Control owner, Action prepare)
     {
-        if (f == _calWin)
+        if (f == _calWin || f == _quickWin)
         {
             var wa = bw.Screen.WorkingArea;
             double sc = bw.Screen.Scaling <= 0 ? 1 : bw.Screen.Scaling;
-            _calScroll.MaxHeight = Math.Max(360, wa.Height / sc - Settings.Current.BarHeight - 70);
-            _calScroll.Offset = default;
+            var sv = f == _calWin ? _calScroll : _quickScroll;
+            sv.MaxHeight = Math.Max(360, wa.Height / sc - Settings.Current.BarHeight - 70);
+            sv.Offset = default;
         }
         bool same = f.Owner2 == owner;
         if (f.IsOpen && same) { f.Dismiss(); return; }
@@ -554,7 +564,10 @@ public sealed class Shell
         var bw = PrimaryBar;
         if (bw == null) return;
         var when = r.When.ToLocalTime();
-        _tipWin.Body = new TipView(L.T($"Pengingat dipasang untuk {Services.Reminders.WhenText(when, DateTime.Now)}, {Services.Reminders.InText(when - DateTime.Now)}.", $"Reminder set for {Services.Reminders.WhenText(when, DateTime.Now)}, {Services.Reminders.InText(when - DateTime.Now)}."));
+        var rep = Services.Reminders.RepeatText(r);
+        _tipWin.Body = new TipView(rep.Length > 0
+            ? L.T($"Pengingat {rep} dipasang, mulai {Services.Reminders.WhenText(when, DateTime.Now)}.", $"Reminder set {rep}, starting {Services.Reminders.WhenText(when, DateTime.Now)}.")
+            : L.T($"Pengingat dipasang untuk {Services.Reminders.WhenText(when, DateTime.Now)}, {Services.Reminders.InText(when - DateTime.Now)}.", $"Reminder set for {Services.Reminders.WhenText(when, DateTime.Now)}, {Services.Reminders.InText(when - DateTime.Now)}."));
         _tipWin.Owner2 = bw.View.Clock;
         _tipWin.ShowAbove(Anchor(bw, bw.View.Clock), 8);
         _tipHide.Stop();
@@ -641,10 +654,10 @@ public sealed class Shell
             : L.T("Pengingat", "Reminder");
         if (_tipWin.IsOpen) _tipWin.HideNow();
         var view = new AlertView(head, what);
-        view.Snooze += () =>
+        view.Snooze += mins =>
         {
             _alertWin.Dismiss();
-            var at = DateTime.Now.AddMinutes(10);
+            var at = DateTime.Now.AddMinutes(mins);
             foreach (var r in due) Services.Reminders.Add(at, r.Text);
         };
         view.Done += () => _alertWin.Dismiss();
@@ -746,7 +759,9 @@ public sealed class Shell
                     var rr = r;
                     var what = r.Text.Length > 0 ? r.Text : L.T("Pengingat", "Reminder");
                     if (what.Length > 28) what = what[..27].TrimEnd() + "…";
-                    f.Add(new("close", L.T($"Batalkan {Services.Reminders.WhenText(r.When.ToLocalTime(), now)}: {what}", $"Cancel {Services.Reminders.WhenText(r.When.ToLocalTime(), now)}: {what}"), () => Services.Reminders.Remove(rr), true));
+                    var rp = Services.Reminders.RepeatText(r);
+                    var at = rp.Length > 0 ? rp : Services.Reminders.WhenText(r.When.ToLocalTime(), now);
+                    f.Add(new("close", L.T($"Batalkan {at}: {what}", $"Cancel {at}: {what}"), () => Services.Reminders.Remove(rr), true));
                 }
             }
             f.Add(MenuView.Sep);

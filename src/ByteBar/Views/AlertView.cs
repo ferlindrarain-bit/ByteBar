@@ -13,7 +13,8 @@ namespace ByteBar.Views;
 /// </summary>
 public sealed class AlertView : StackPanel
 {
-    public event Action? Snooze;
+    /// <summary>Ditunda sekian menit.</summary>
+    public event Action<int>? Snooze;
     public event Action? Done;
 
     public AlertView(string head, string text, bool snooze = true, string glyph = "bell")
@@ -54,7 +55,11 @@ public sealed class AlertView : StackPanel
         Children.Add(top);
 
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
-        if (snooze) row.Children.Add(Pill(L.T("Tunda 10 menit", "Snooze 10 min"), false, () => Snooze?.Invoke()));
+        if (snooze)
+        {
+            row.Children.Add(Pill(L.T("Tunda 10 menit", "Snooze 10 min"), false, () => Snooze?.Invoke(10)));
+            row.Children.Add(Pill(L.T("1 jam", "1 hour"), false, () => Snooze?.Invoke(60)));
+        }
         row.Children.Add(Pill(snooze ? L.T("Selesai", "Done") : L.T("Oke", "OK"), true, () => Done?.Invoke()));
         Children.Add(row);
     }

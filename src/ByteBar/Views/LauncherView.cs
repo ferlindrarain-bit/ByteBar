@@ -28,9 +28,13 @@ public sealed class LauncherView : Grid
     private int _sel;
     private bool? _wasHome;
     private string? _armed;
+    /// <summary>Perintah daya dari kotak cari yang sudah ditekan Enter sekali.</summary>
+    private string? _armedCmd;
 
     public Action? Close { get; set; }
     public Action? OpenSettings { get; set; }
+    /// <summary>Membuka Pengaturan Byte Bar di halaman tertentu.</summary>
+    public Action<string>? OpenSettingsAt { get; set; }
 
     public static (string name, string uri, string keys)[] WinSettings => new[]
     {
@@ -62,7 +66,7 @@ public sealed class LauncherView : Grid
         RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto");
 
         _box = new TextBox { Watermark = L.T("Cari aplikasi dan file, hitung, atau pasang pengingat", "Search apps and files, do math, or set a reminder"), Classes = { "search" } };
-        _box.PropertyChanged += (_, e) => { if (e.Property == TextBox.TextProperty) Refresh(); };
+        _box.PropertyChanged += (_, e) => { if (e.Property == TextBox.TextProperty) { _armedCmd = null; Refresh(); } };
         _box.AddHandler(KeyDownEvent, OnBoxKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         var sg = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
         sg.Children.Add(new GlyphIcon("search", 18, Color.Parse("#8C8C87")) { Margin = new Thickness(14, 0, 6, 0) });
@@ -125,7 +129,13 @@ public sealed class LauncherView : Grid
         Avalonia.Threading.Dispatcher.UIThread.Post(() => _box.Focus(), Avalonia.Threading.DispatcherPriority.Input);
     }
 
-    public void SetQuery(string q) { _box.Text = q; Refresh(); }
+    public void SetQuery(string q)
+    {
+        _box.Text = q;
+        _box.CaretIndex = q.Length;
+        Refresh();
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => { _box.Focus(); _box.CaretIndex = (_box.Text ?? "").Length; }, Avalonia.Threading.DispatcherPriority.Input);
+    }
 
     private void Open(string path)
     {
@@ -154,7 +164,7 @@ public sealed class LauncherView : Grid
 
     private void BuildHome()
     {
-        _body.Children.Add(Greeting());
+        if (Settings.Current.ShowGreeting) _body.Children.Add(Greeting());
         var pins = Settings.Current.Pinned;
         if (pins.Count > 0)
         {
@@ -250,15 +260,19 @@ public sealed class LauncherView : Grid
         var lq = q.ToLowerInvariant();
         var items = new List<(int score, LaunchItem item)>();
         var now = DateTime.Now;
-        if (ReminderParser.TryParse(q, now, out var when, out var what, out var isTimer))
+        if (ReminderParser.TryParse(q, now, out var when, out var what, out var isTimer, out var repeat))
         {
             var label = what.Length > 0 ? what : (isTimer ? L.T("Waktunya habis", "Time's up") : L.T("Pengingat", "Reminder"));
+            var rep = repeat.Length > 0 ? Reminders.RepeatText(new Reminder { When = when.ToUniversalTime(), Repeat = repeat }) : "";
+            var first = repeat.Length > 0 ? L.T(", mulai ", ", starting ") + Reminders.WhenText(when, now) : "";
             items.Add((1000, new LaunchItem
             {
-                Name = L.T($"Ingatkan {Reminders.WhenText(when, now)}", $"Remind me {Reminders.WhenText(when, now)}"),
+                Name = repeat.Length > 0
+                    ? L.T($"Ingatkan {rep} pukul {when:HH.mm}", $"Remind me {rep} at {when:HH:mm}")
+                    : L.T($"Ingatkan {Reminders.WhenText(when, now)}", $"Remind me {Reminders.WhenText(when, now)}"),
                 Kind = "remind",
-                Subtitle = L.T($"{label}, {Reminders.InText(when - now)}. Tekan Enter untuk memasang.", $"{label}, {Reminders.InText(when - now)}. Press Enter to set it."),
-                Path = what, Data = when,
+                Subtitle = L.T($"{label}{first}, {Reminders.InText(when - now)}. Tekan Enter untuk memasang.", $"{label}{first}, {Reminders.InText(when - now)}. Press Enter to set it."),
+                Path = what, Data = (when, repeat),
             }));
         }
         else if (Notes.TryParse(q, out var noteText))
@@ -273,6 +287,17 @@ public sealed class LauncherView : Grid
         }
         else if (Calc.TryEval(q, out var v))
             items.Add((1000, new LaunchItem { Name = "= " + Calc.Format(v), Kind = "calc", Subtitle = L.T("Tekan Enter untuk menyalin hasilnya", "Press Enter to copy the result"), Path = Calc.Format(v) }));
+        if (items.Count == 0)
+        {
+            int ai = 0;
+            foreach (var a in Commands.Answer(q, now, Clips.Items.FirstOrDefault()))
+            {
+                var item = a;
+                if (a.Kind == "power" && _armedCmd == a.Path)
+                    item = new LaunchItem { Name = a.Name, Kind = a.Kind, Path = a.Path, Glyph = a.Glyph, Subtitle = L.T("Tekan Enter sekali lagi untuk melanjutkan, atau Esc untuk batal.", "Press Enter once more to go ahead, or Esc to cancel.") };
+                items.Add((1000 - ai++, item));
+            }
+        }
         foreach (var a in _apps)
         {
             int s = Score(a.Name, "", lq);
@@ -303,20 +328,27 @@ public sealed class LauncherView : Grid
         if (askNotes)
         {
             int ni = 0;
-            foreach (var n in Notes.All) items.Add((90 - ++ni, new LaunchItem { Name = n.Text, Kind = "noteitem", Subtitle = L.T("Catatan. Enter untuk menyalin.", "Note. Enter to copy."), Path = n.Text }));
+            foreach (var n in Notes.All) items.Add((90 - ++ni, new LaunchItem { Name = n.Text, Kind = "noteitem", Subtitle = L.T("Catatan. Enter untuk menyalin, klik kanan untuk menghapus.", "Note. Enter to copy, right-click to delete."), Path = n.Text, Data = n }));
         }
         foreach (var (name, uri, keys) in WinSettings)
         {
             int s = Score(name, keys, lq);
             if (s > 0) items.Add((s, new LaunchItem { Name = name, Path = uri, Kind = "setting", Subtitle = L.T("Pengaturan Windows", "Windows settings") }));
         }
+        if (lq.Length >= 3)
+            foreach (var (page, id, en, keys) in Commands.BarSettings)
+            {
+                // "byte bar" atau nama halamannya selalu cocok; kata lain harus cukup kuat supaya tidak berisik.
+                int s = lq.Contains("byte") ? 70 : Score(L.T(id, en), keys, lq);
+                if (s >= 35) items.Add((s - 6, new LaunchItem { Name = L.T($"Byte Bar: {id}", $"Byte Bar: {en}"), Path = page, Kind = "barsetting", Subtitle = L.T("Pengaturan Byte Bar", "Byte Bar settings") }));
+            }
         // Kalau sudah ada yang cocok kuat, buang tebakan yang lemah supaya daftarnya tidak berisik.
         int best = items.Count == 0 ? 0 : items.Max(x => x.score);
         if (best >= 55) items.RemoveAll(x => x.score < 30);
         var top = items.OrderByDescending(x => x.score).ThenBy(x => x.item.Name, StringComparer.OrdinalIgnoreCase).Take(9).Select(x => x.item).ToList();
         if (top.Count > 0)
         {
-            var firstHead = top[0].Kind switch { "calc" or "convert" => L.T("Hasil", "Result"), "remind" => L.T("Pengingat", "Reminder"), "clock" => L.T("Jam dunia", "World clock"), "note" or "noteitem" => L.T("Catatan", "Notes"), "clip" when askClips => L.T("Baru disalin", "Recently copied"), _ => L.T("Paling cocok", "Best match") };
+            var firstHead = top[0].Kind switch { "calc" or "convert" or "info" or "secret" => L.T("Hasil", "Result"), "power" => L.T("Perintah", "Command"), "web" or "open" => L.T("Buka", "Open"), "remind" => L.T("Pengingat", "Reminder"), "clock" => L.T("Jam dunia", "World clock"), "note" or "noteitem" => L.T("Catatan", "Notes"), "clip" when askClips => L.T("Baru disalin", "Recently copied"), _ => L.T("Paling cocok", "Best match") };
             _body.Children.Add(Ui.Head(firstHead));
             _body.Children.Add(Row(top[0], true));
             foreach (var grp in top.Skip(1).GroupBy(GroupName).OrderBy(g => g.Key == firstHead ? -1 : g.Key == L.T("Aplikasi", "Apps") ? 0 : 1))
@@ -331,10 +363,10 @@ public sealed class LauncherView : Grid
         }
         else _body.Children.Add(new TextBlock
         {
-            Text = L.T($"Tidak ada aplikasi bernama \"{q}\". Coba cari di web.", $"No app called \"{q}\". Try the web."), FontSize = 13, Foreground = new SolidColorBrush(Tone.Ash),
+            Text = L.T($"Tidak ada aplikasi bernama \"{q}\". Coba cari di web, atau ketik ? untuk melihat yang bisa diketik.", $"No app called \"{q}\". Try the web, or type ? to see what you can type."), FontSize = 13, Foreground = new SolidColorBrush(Tone.Ash),
             Margin = new Thickness(12, 6, 0, 8), TextWrapping = TextWrapping.Wrap,
         });
-        var web = new LaunchItem { Name = L.T($"Cari \"{q}\" di web", $"Search the web for \"{q}\""), Kind = "web", Path = "https://www.google.com/search?q=" + Uri.EscapeDataString(q), Subtitle = L.T("Buka di browser", "Opens in your browser") };
+        var web = new LaunchItem { Name = L.T($"Cari \"{q}\" di {Settings.Current.SearchEngine}", $"Search {Settings.Current.SearchEngine} for \"{q}\""), Kind = "web", Path = Commands.SearchUrl(q), Subtitle = L.T("Buka di browser", "Opens in your browser") };
         var wh = Ui.Head("Web"); wh.Margin = new Thickness(6, 12, 0, 6);
         _body.Children.Add(wh);
         _body.Children.Add(Row(web, true));
@@ -359,6 +391,13 @@ public sealed class LauncherView : Grid
         var w = Weather.Current;
         if (w != null && Settings.Current.WeatherOn)
             bits.Add($"{Weather.Deg(w.Temp)} {Weather.Label(w.Code).ToLower(L.Culture)}" + (w.Place.Length > 0 ? L.T($" di {w.Place}", $" in {w.Place}") : ""));
+        if (Settings.Current.ShowHolidays)
+        {
+            var hol = Holidays.On(now.Date);
+            var holTomorrow = Holidays.On(now.Date.AddDays(1));
+            if (hol != null) bits.Add(L.T($"hari ini {hol}", $"today is {hol}"));
+            else if (holTomorrow != null) bits.Add(L.T($"besok {holTomorrow}", $"{holTomorrow} is tomorrow"));
+        }
         var next = Reminders.All.FirstOrDefault();
         if (next != null)
             bits.Add(L.T($"pengingat berikutnya {Reminders.WhenText(next.When.ToLocalTime(), now)}", $"next reminder {Reminders.WhenText(next.When.ToLocalTime(), now)}") + (next.Text.Length > 0 ? ": " + next.Text : ""));
@@ -378,13 +417,20 @@ public sealed class LauncherView : Grid
     private static readonly (string q, string id, string en)[] Examples =
     {
         ("ingatkan 10 menit lagi angkat jemuran", "Pengingat yang muncul di atas jam", "A reminder that pops up above the clock"),
+        ("ingatkan setiap hari jam 7 minum obat", "Pengingat berulang, juga tiap Senin atau tiap tanggal 25", "A repeating reminder, also every Monday or monthly"),
+        ("ingatkan 25 desember jam 9 telepon nenek", "Pengingat di tanggal tertentu", "A reminder on a set date"),
         ("timer 5 menit", "Hitung mundur singkat", "A short countdown"),
         ("catat beli kado ibu", "Catatan yang tampil di kalender", "A note that shows in the calendar"),
-        ("5 km ke mil", "Ubah satuan, juga suhu, berat, dan ukuran file", "Convert units, also temperature, weight and file size"),
+        ("berapa hari lagi 17 agustus", "Hitung hari, juga \"100 hari lagi\" dan \"hari apa 1 mei\"", "Count days, also \"100 days from now\""),
+        ("5 km ke mil", "Ubah satuan, juga suhu, berat, tekanan, dan ukuran file", "Convert units, also temperature, weight, pressure and file size"),
         ("jam tokyo", "Jam di kota lain. Enter menyematkannya di kalender", "Another city's time. Enter pins it to the calendar"),
-        ("15% * 200", "Hitung, lalu Enter untuk menyalin hasilnya", "Do math, then Enter copies the answer"),
+        ("15% dari 200", "Hitung, juga akar dan faktorial. Enter menyalin hasilnya", "Do math, also roots and factorials. Enter copies the answer"),
+        ("#3d8bfd", "Lihat warna dari kode heksa atau rgb()", "Preview a hex or rgb() colour"),
+        ("sandi", "Sandi acak yang kuat, tidak masuk riwayat salinan", "A strong random password, kept out of copy history"),
+        ("yt lagu santai", "Cari di YouTube. Juga g, w (Wikipedia), maps, dan terjemah", "Search YouTube. Also g, w (Wikipedia), maps and translate"),
         ("salin", "Teks yang baru kamu salin", "Text you copied recently"),
-        ("catatan", "Semua catatanmu", "All your notes"),
+        ("ip", "Alamat IP, juga \"menyala\" untuk lama komputer menyala", "Your IP address, also \"uptime\""),
+        ("kunci", "Kunci, tidur, mulai ulang, atau matikan komputer", "Lock, sleep, restart or shut down"),
         ("bluetooth", "Langsung ke halaman Pengaturan Windows", "Jump to a Windows settings page"),
     };
 
@@ -416,6 +462,13 @@ public sealed class LauncherView : Grid
         "jam tokyo" => "time in tokyo",
         "salin" => "clip",
         "catatan" => "notes",
+        "ingatkan setiap hari jam 7 minum obat" => "remind me every day at 7am take medicine",
+        "ingatkan 25 desember jam 9 telepon nenek" => "remind me 25 december at 9am call grandma",
+        "berapa hari lagi 17 agustus" => "days until 17 august",
+        "15% dari 200" => "15% of 200",
+        "sandi" => "password",
+        "yt lagu santai" => "yt chill music",
+        "kunci" => "lock",
         _ => q,
     };
 
@@ -425,6 +478,10 @@ public sealed class LauncherView : Grid
         "clip" => L.T("Baru disalin", "Recently copied"),
         "noteitem" => L.T("Catatan", "Notes"),
         "file" => L.T("File terbaru", "Recent files"),
+        "barsetting" => L.T("Pengaturan", "Settings"),
+        "info" or "secret" or "calc" or "convert" => L.T("Hasil", "Result"),
+        "web" or "open" => L.T("Buka", "Open"),
+        "power" => L.T("Perintah", "Command"),
         _ => L.T("Aplikasi", "Apps"),
     };
 
@@ -468,12 +525,15 @@ public sealed class LauncherView : Grid
             "note" or "noteitem" => Badge("doc"),
             "clock" => Badge("clock"),
             "setting" => Badge(it.Path.StartsWith("ms-settings") ? "gear" : "window"),
+            "web" or "open" or "info" or "secret" or "power" when it.Glyph is { } gl && gl.StartsWith("color:") => Swatch(gl[6..]),
+            "web" or "open" or "info" or "secret" or "power" when it.Glyph != null => Badge(it.Glyph!),
             "web" => Badge("globe"),
+            "barsetting" => Badge("gear"),
             _ => new Image { Source = _src.GetIcon(it.IconSource), Width = 28, Height = 28 },
         };
         g.Children.Add(icon);
         var t = new StackPanel { Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-        bool big = it.Kind is "calc" or "convert" or "clock" or "remind";
+        bool big = it.Kind is "calc" or "convert" or "clock" or "remind" or "info" or "secret";
         t.Children.Add(Ui.Text(it.Name, big ? 17 : 13.5, big ? FontWeight.Bold : FontWeight.Medium));
         if (it.Subtitle != null) t.Children.Add(Ui.Text(it.Subtitle, 11.5, null, Tone.Muted));
         Grid.SetColumn(t, 1);
@@ -499,6 +559,13 @@ public sealed class LauncherView : Grid
         return b;
     }
 
+    private static Control Swatch(string hex)
+    {
+        Color c;
+        try { c = Color.Parse(hex); } catch { c = Colors.Gray; }
+        return new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(c), BorderBrush = new SolidColorBrush(Tone.Hair(0.18)), BorderThickness = new Thickness(1) };
+    }
+
     private static Control Badge(string glyph) => new Border
     {
         Width = 28, Height = 28, CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Tone.Graphite),
@@ -512,17 +579,61 @@ public sealed class LauncherView : Grid
         {
             if (e.InitialPressMouseButton == MouseButton.Left) Run(it);
         };
-        if (it.Kind != "app") return;
-        var menu = new ContextMenu();
-        b.ContextRequested += (_, _) =>
+        MenuItem Item(string header, Action act)
         {
-            bool pinned = TaskModel.IsPinned(it);
-            var pin = new MenuItem { Header = pinned ? L.T("Lepas dari bar", "Unpin from bar") : L.T("Sematkan ke bar", "Pin to bar") };
-            pin.Click += (_, _) => { if (pinned) TaskModel.UnpinItem(it); else TaskModel.PinItem(it); Refresh(); };
-            var open = new MenuItem { Header = L.T("Buka", "Open") };
-            open.Click += (_, _) => Run(it);
-            menu.ItemsSource = new[] { open, pin };
-        };
+            var m = new MenuItem { Header = header };
+            m.Click += (_, _) => act();
+            return m;
+        }
+        var menu = new ContextMenu();
+        switch (it.Kind)
+        {
+            case "app":
+                b.ContextRequested += (_, _) =>
+                {
+                    bool pinned = TaskModel.IsPinned(it);
+                    var list = new List<object>
+                    {
+                        Item(L.T("Buka", "Open"), () => Run(it)),
+                        Item(pinned ? L.T("Lepas dari bar", "Unpin from bar") : L.T("Sematkan ke bar", "Pin to bar"), () => { if (pinned) TaskModel.UnpinItem(it); else TaskModel.PinItem(it); Refresh(); }),
+                    };
+                    // Aplikasi Store tidak punya file .exe atau pintasan yang bisa dibuka sebagai admin.
+                    if (!it.Path.StartsWith("shell:", StringComparison.OrdinalIgnoreCase) && !it.Path.StartsWith("demo:"))
+                    {
+                        list.Add(new Separator());
+                        list.Add(Item(L.T("Jalankan sebagai administrator", "Run as administrator"), () => { Close?.Invoke(); Count(it); _src.LaunchAdmin(it.Path); }));
+                        list.Add(Item(L.T("Buka lokasi file", "Open file location"), () => { Close?.Invoke(); _src.Reveal(it.Path); }));
+                    }
+                    menu.ItemsSource = list;
+                };
+                break;
+            case "file":
+                menu.ItemsSource = new object[]
+                {
+                    Item(L.T("Buka", "Open"), () => Run(it)),
+                    Item(L.T("Buka lokasi file", "Open file location"), () => { Close?.Invoke(); _src.Reveal(it.Path); }),
+                    Item(L.T("Salin alamat file", "Copy file path"), () => { _src.CopyText(it.Path); Close?.Invoke(); }),
+                };
+                break;
+            case "clip":
+                menu.ItemsSource = new object[]
+                {
+                    Item(L.T("Salin lagi", "Copy again"), () => Run(it)),
+                    Item(L.T("Hapus dari riwayat", "Remove from history"), () => { Clips.Remove(it.Path); Refresh(); }),
+                    new Separator(),
+                    Item(L.T("Hapus semua riwayat salinan", "Clear copy history"), () => { Clips.Clear(); Refresh(); }),
+                };
+                break;
+            case "noteitem":
+                menu.ItemsSource = new object[]
+                {
+                    Item(L.T("Salin", "Copy"), () => Run(it)),
+                    Item(L.T("Hapus catatan", "Delete note"), () => { if (it.Data is Note n) Notes.Remove(n); Refresh(); }),
+                };
+                break;
+            default:
+                return;
+        }
         b.ContextMenu = menu;
     }
 
@@ -551,7 +662,38 @@ public sealed class LauncherView : Grid
                 break;
             case "remind":
                 Close?.Invoke();
-                if (it.Data is DateTime when) Reminders.Add(when, it.Path);
+                if (it.Data is ValueTuple<DateTime, string> rd) Reminders.Add(rd.Item1, it.Path, rd.Item2);
+                else if (it.Data is DateTime when) Reminders.Add(when, it.Path);
+                break;
+            case "info":
+                if (it.Path.Length > 0) _src.CopyText(it.Path);
+                Close?.Invoke();
+                break;
+            case "secret":
+                _src.CopySecret(it.Path);
+                Close?.Invoke();
+                Copied?.Invoke(L.T("Sandi disalin. Papan klip dikosongkan lagi setelah 1 menit.", "Password copied. The clipboard clears itself after 1 minute."));
+                break;
+            case "open":
+                Close?.Invoke();
+                _src.Launch(it.Path);
+                break;
+            case "barsetting":
+                Close?.Invoke();
+                OpenSettingsAt?.Invoke(it.Path);
+                break;
+            case "power":
+                bool needs = it.Path is "restart" or "shutdown" or "signout";
+                if (needs && _armedCmd != it.Path) { _armedCmd = it.Path; Refresh(); return; }
+                Close?.Invoke();
+                switch (it.Path)
+                {
+                    case "lock": _src.Lock(); break;
+                    case "sleep": _src.Sleep(); break;
+                    case "restart": _src.Restart(); break;
+                    case "shutdown": _src.Shutdown(); break;
+                    case "signout": _src.SignOut(); break;
+                }
                 break;
             case "clock":
                 Close?.Invoke();
@@ -580,6 +722,8 @@ public sealed class LauncherView : Grid
     public event Action<LaunchItem>? Launched;
     /// <summary>Catatan baru disimpan dari Start.</summary>
     public event Action<string>? Noted;
+    /// <summary>Sesuatu disalin dan perlu kabar singkat (misalnya sandi acak).</summary>
+    public event Action<string>? Copied;
 
     private void Highlight()
     {

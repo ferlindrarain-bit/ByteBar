@@ -123,6 +123,117 @@ var now = new DateTime(2026,12,21,23,0,0);
 Check("ago", RecentFiles.Ago(now.AddMinutes(-12), now) == "12 menit lalu" && RecentFiles.Ago(now.AddDays(-1), now) == "kemarin" && RecentFiles.Kind("a.PDF") == "PDF" && RecentFiles.Kind("x.xlsx") == "Lembar kerja");
 Check("clock at", WorldClock.At("Tokyo", DateTime.UtcNow, out var tt, out _, out _) && tt.Length == 5 && !WorldClock.At("Atlantis", DateTime.UtcNow, out _, out _, out _));
 }
+
+{
+// ---------- 2.0: pengingat bertanggal dan berulang ----------
+var now = new DateTime(2026,12,24,16,0,0); // Kamis
+void RR(string q, string? exp, string rep = "", string? txt = null) {
+  bool ok = ReminderParser.TryParse(q, now, out var w, out var t, out _, out var rp);
+  var got = ok ? w.ToString("yyyy-MM-dd HH:mm") : null;
+  if (got != exp || (ok && rp != rep) || (txt != null && t != txt)) { fail++; Console.WriteLine($"GAGAL RR '{q}' -> {got} '{t}' [{rp}] (mau {exp} [{rep}] '{txt}')"); }
+}
+RR("ingatkan 25 desember jam 9 telepon nenek", "2026-12-25 09:00", "", "Telepon nenek");
+RR("ingatkan 1 januari bayar pajak", "2027-01-01 09:00", "", "Bayar pajak");
+RR("ingatkan 24 desember jam 8 makan", "2026-12-24 20:00", "", "Makan");
+RR("ingatkan 24 desember jam 8 pagi sarapan", null);
+RR("ingatkan 24 desember jam 19 makan malam", "2026-12-24 19:00", "", "Makan malam");
+RR("ingatkan tanggal 28 jam 10 servis motor", "2026-12-28 10:00", "", "Servis motor");
+RR("ingatkan 30/12 jam 14.30 rapat", "2026-12-30 14:30", "", "Rapat");
+RR("ingatkan senin jam 8 kirim laporan", "2026-12-28 08:00", "", "Kirim laporan");
+RR("ingatkan kamis jam 9 pagi olahraga", "2026-12-31 09:00", "", "Olahraga");
+RR("ingatkan lusa jam 7 pagi berangkat", "2026-12-26 07:00", "", "Berangkat");
+RR("ingatkan setiap hari jam 7 minum obat", "2026-12-25 07:00", "daily", "Minum obat");
+RR("ingatkan tiap hari jam 20 baca buku", "2026-12-24 20:00", "daily", "Baca buku");
+RR("ingatkan tiap senin jam 8 rapat tim", "2026-12-28 08:00", "weekly", "Rapat tim");
+RR("ingatkan setiap hari kerja jam 8 absen", "2026-12-25 08:00", "weekdays", "Absen");
+RR("ingatkan tiap tanggal 25 jam 9 bayar kos", "2026-12-25 09:00", "monthly", "Bayar kos");
+RR("ingatkan tiap tanggal 1 bayar listrik", "2027-01-01 09:00", "monthly", "Bayar listrik");
+RR("ingatkan 2 minggu lagi perpanjang sim", "2027-01-07 16:00", "", "Perpanjang sim");
+RR("ingatkan jam 5 telepon ibu soal acara minggu depan", "2026-12-24 17:00", "", "Telepon ibu soal acara minggu depan");
+RR("remind me every day at 7am stretch", "2026-12-25 07:00", "daily", "Stretch");
+RR("remind me 25 december at 9am call grandma", "2026-12-25 09:00", "", "Call grandma");
+RR("ingatkan 31 februari", null);
+RR("ingatkan 10 menit lagi angkat jemuran", "2026-12-24 16:10", "", "Angkat jemuran");
+// Giliran berikutnya
+Check("next daily", Reminders.NextAfter(new DateTime(2026,12,24,7,0,0), "daily", now) == new DateTime(2026,12,25,7,0,0));
+Check("next weekday fri", Reminders.NextAfter(new DateTime(2026,12,25,8,0,0), "weekdays", new DateTime(2026,12,25,9,0,0)) == new DateTime(2026,12,28,8,0,0));
+Check("next weekly", Reminders.NextAfter(new DateTime(2026,12,21,8,0,0), "weekly", now) == new DateTime(2026,12,28,8,0,0));
+Check("next monthly 31", Reminders.NextAfter(new DateTime(2027,1,31,9,0,0), "monthly", new DateTime(2027,1,31,10,0,0)) == new DateTime(2027,3,31,9,0,0));
+Check("repeat text", Reminders.RepeatText(new Reminder { When = new DateTime(2026,12,28,1,0,0, DateTimeKind.Utc), Repeat = "daily" }) == "tiap hari");
+
+// ---------- 2.0: jawaban Start ----------
+LaunchItem? A1(string q) => Commands.Answer(q, now).FirstOrDefault();
+void C(string q, Func<LaunchItem?, bool> ok) { var a = A1(q); if (!ok(a)) { fail++; Console.WriteLine($"GAGAL C '{q}' -> {a?.Kind} '{a?.Name}' / {a?.Path}"); } }
+C("100 hari lagi", a => a?.Name == "Sabtu, 3 April 2027");
+C("3 minggu lagi", a => a?.Name == "Kamis, 14 Januari 2027");
+C("10 hari yang lalu", a => a?.Name == "Senin, 14 Desember 2026");
+C("berapa hari lagi 17 agustus", a => a?.Name == "236 hari lagi");
+C("berapa hari lagi natal", a => a?.Name == "Besok");
+C("hari apa 17 agustus 2045", a => a != null && a.Name.StartsWith("Kamis, 17 Agustus 2045"));
+C("1 mei 2027 hari apa", a => a != null && a.Name.StartsWith("Sabtu") && a.Subtitle!.Contains("Hari Buruh"));
+C("tanggal", a => a?.Name == "Kamis, 24 Desember 2026");
+C("libur", a => a?.Name == "Hari Raya Natal");
+C("#ff8800", a => a?.Path == "#FF8800" && a.Subtitle!.StartsWith("rgb(255, 136, 0), hsl(32, 100%, 50%)"));
+C("#abc", a => a?.Path == "#AABBCC");
+C("rgb(0, 128, 255)", a => a?.Path == "#0080FF");
+C("123456", a => a == null);
+C("rgb(300,0,0)", a => a == null);
+C("yt lagu santai", a => a?.Kind == "web" && a.Path.Contains("youtube.com/results?search_query=lagu%20santai"));
+C("w borobudur", a => a?.Kind == "web" && a.Path.StartsWith("https://id.wikipedia.org"));
+C("github.com/ferlindrarain-bit", a => a?.Kind == "web" && a.Path == "https://github.com/ferlindrarain-bit");
+C("https://example.org/a?b=1", a => a?.Path == "https://example.org/a?b=1");
+C("laporan.pdf", a => a == null);
+C("C:\\Users", a => a?.Kind == "open");
+C("kunci", a => a?.Kind == "power" && a.Path == "lock");
+C("matikan", a => a?.Kind == "power" && a.Path == "shutdown" && a.Subtitle!.Contains("dua kali"));
+C("sandi", a => a?.Kind == "secret" && a.Path.Length == 16);
+C("sandi 32", a => a?.Kind == "secret" && a.Path.Length == 32);
+C("sandi 3", a => a?.Kind == "secret" && a.Path.Length == 8);
+C("uuid", a => a != null && Guid.TryParse(a.Path, out _));
+C("acak 1-6", a => a != null && int.TryParse(a.Path, out var n) && n >= 1 && n <= 6);
+C("acak 10", a => a != null && int.TryParse(a.Path, out var n) && n >= 1 && n <= 10);
+C("hitung kata halo dunia apa kabar", a => a?.Name == "4 kata, 20 karakter");
+C("akar 144", a => a?.Path == "12");
+C("5!", a => a?.Path == "120");
+C("15% dari 200", a => a?.Path == "30");
+C("lempar koin", a => a?.Path is "Gambar" or "Angka");
+C("menyala", a => a != null && a.Name.StartsWith("Menyala"));
+C("chrome", a => a == null);
+var pw = Commands.Password(20);
+Check("pw mix", pw.Any(char.IsLower) && pw.Any(char.IsUpper) && pw.Any(char.IsDigit) && pw.Any(c => !char.IsLetterOrDigit(c)) && !pw.Contains('0') && !pw.Contains('l'));
+Check("pw differ", Commands.Password(16) != Commands.Password(16));
+// Tidak boleh macet atau melempar galat untuk masukan aneh.
+foreach (var q in new[] { "", " ", "#", "rgb(", "acak 5-", "acak -999999999 999999999", "99999 hari lagi", "999 tahun lagi", "berapa hari lagi", "hari apa", "g ", "171!", "akar -4", new string('a', 400), "tanggal 99", "sandi 999" })
+  try { Commands.Answer(q, now); ReminderParser.TryParse("ingatkan " + q, now, out _, out _, out _, out _); } catch (Exception e) { fail++; Console.WriteLine($"GAGAL aneh '{q[..Math.Min(q.Length, 20)]}' {e.GetType().Name}"); }
+
+// Tanggal dan hari libur
+Check("date parse", DatePhrase.TryParse("17 agustus", now, out var d1) && d1 == new DateTime(2027,8,17));
+Check("date slash", DatePhrase.TryParse("25/12/2030", now, out var d2) && d2 == new DateTime(2030,12,25));
+Check("date senin depan", DatePhrase.TryParse("senin depan", now, out var d3) && d3 == new DateTime(2026,12,28));
+Check("holiday", Holidays.On(new DateTime(2027,8,17)) == "Hari Kemerdekaan RI" && Holidays.On(new DateTime(2027,8,18)) == null);
+Check("relative", DatePhrase.Relative(now.AddDays(3), now) == "3 hari lagi" && DatePhrase.Relative(now.AddDays(-1), now) == "kemarin");
+
+// Satuan baru
+Check("psi", Units.TryConvert("30 psi ke bar", out var u1, out _) && u1 == "2,068 bar");
+Check("kkal", Units.TryConvert("500 kkal ke kj", out var u2, out _) && u2 == "2.092 kJ");
+Check("hp", Units.TryConvert("100 hp ke kw", out var u3, out _) && u3.StartsWith("74,57"));
+Check("deg", Units.TryConvert("180 derajat ke rad", out var u4, out _) && u4.StartsWith("3,142"));
+Check("clock new city", WorldClock.At("Dili", DateTime.UtcNow, out _, out _, out _));
+
+// Cadangan pengaturan
+Settings.Load();
+Settings.Current.SearchEngine = "Bing";
+Settings.Current.Reminders.Add(new Reminder { When = DateTime.UtcNow.AddDays(1), Text = "uji", Repeat = "daily" });
+var bk = Path.Combine(dir, "cadangan.json");
+Settings.Export(bk);
+Settings.Current.SearchEngine = "Google";
+Check("import", Settings.Import(bk) && Settings.Current.SearchEngine == "Bing" && Settings.Current.Reminders.Any(x => x.Repeat == "daily"));
+File.WriteAllText(bk, "bukan json");
+Check("import junk", !Settings.Import(bk) && Settings.Current.SearchEngine == "Bing");
+File.WriteAllText(f, "{\"SearchEngine\":\"Altavista\",\"Reminders\":[{\"Text\":\"x\",\"Repeat\":null}]}");
+Settings.Load();
+Check("engine fix", Settings.Current.SearchEngine == "Google" && Settings.Current.Reminders[0].Repeat == "");
+}
 try { Directory.Delete(dir, true); } catch { }
 Console.WriteLine(fail == 0 ? "SEMUA LULUS" : $"{fail} gagal");
 return fail == 0 ? 0 : 1;

@@ -73,6 +73,14 @@ public sealed class Settings
     public bool BatteryAlerts { get; set; } = true;
     /// <summary>Kota yang jamnya tampil di kalender.</summary>
     public List<string> WorldClocks { get; set; } = new();
+    /// <summary>Mesin cari untuk Start: "Google", "Bing" atau "DuckDuckGo".</summary>
+    public string SearchEngine { get; set; } = "Google";
+    /// <summary>Sapaan dan ringkasan hari di atas Start.</summary>
+    public bool ShowGreeting { get; set; } = true;
+    /// <summary>Tandai hari libur nasional di kalender.</summary>
+    public bool ShowHolidays { get; set; } = true;
+    /// <summary>Nomor minggu di kalender.</summary>
+    public bool ShowWeekNumbers { get; set; }
     public bool CheckUpdates { get; set; } = true;
     /// <summary>Versi baru terakhir yang sudah diberitahukan lewat tip di bar.</summary>
     public string UpdateTold { get; set; } = "";
@@ -132,6 +140,12 @@ public sealed class Settings
             loaded = TryRead(BackupPath);
         }
         Current = loaded ?? new Settings();
+        Fix();
+    }
+
+    /// <summary>Mengisi bagian yang kosong atau rusak di pengaturan yang dibaca dari file.</summary>
+    private static void Fix()
+    {
         Current.Pinned ??= new();
         Current.Pinned.RemoveAll(p => p == null || string.IsNullOrWhiteSpace(p.Path));
         Current.Launches ??= new();
@@ -140,7 +154,7 @@ public sealed class Settings
         Current.TrayShow ??= new();
         Current.Reminders ??= new();
         Current.Reminders.RemoveAll(r => r == null);
-        foreach (var r in Current.Reminders) r.Text ??= "";
+        foreach (var r in Current.Reminders) { r.Text ??= ""; r.Repeat ??= ""; }
         Current.WorldClocks ??= new();
         Current.WorldClocks.RemoveAll(string.IsNullOrWhiteSpace);
         Current.Notes ??= new();
@@ -151,7 +165,30 @@ public sealed class Settings
         var d = new Settings();
         Current.Style ??= d.Style; Current.Align ??= d.Align; Current.IconSize ??= d.IconSize; Current.Accent ??= d.Accent;
         Current.Motion ??= d.Motion; Current.Language ??= d.Language; Current.WeatherUnit ??= d.WeatherUnit;
+        if (Current.SearchEngine is not ("Google" or "Bing" or "DuckDuckGo")) Current.SearchEngine = d.SearchEngine;
     }
+
+    /// <summary>Menyimpan salinan pengaturan ke file pilihan (cadangan yang bisa dipindah ke komputer lain).</summary>
+    public static void Export(string path)
+    {
+        var text = JsonSerializer.Serialize(Current, new JsonSerializerOptions { WriteIndented = true });
+        File.WriteAllText(path, text);
+    }
+
+    /// <summary>Memakai pengaturan dari file cadangan. False kalau file itu bukan pengaturan Byte Bar.</summary>
+    public static bool Import(string path)
+    {
+        var loaded = TryRead(path);
+        if (loaded == null) return false;
+        Current = loaded;
+        Fix();
+        Save();
+        return true;
+    }
+
+    /// <summary>Nama file cadangan default di folder Dokumen.</summary>
+    public static string BackupFileDefault =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) is { Length: > 0 } d ? d : Folder, "Byte Bar cadangan.json");
 
     private static Settings? TryRead(string path)
     {

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Media;
@@ -337,10 +339,32 @@ public sealed class ClockButton : BarButton
 
     public ClockButton()
     {
-        _timer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => { InvalidateVisual(); InvalidateMeasure(); });
-        AttachedToVisualTree += (_, _) => _timer.Start();
+        _timer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => { InvalidateVisual(); InvalidateMeasure(); if (Now().Second == 0) UpdateTip(); });
+        AttachedToVisualTree += (_, _) => { _timer.Start(); UpdateTip(); Services.Reminders.Changed += UpdateTip; Services.WorldClockPins.Changed += UpdateTip; };
+        DetachedFromVisualTree += (_, _) => { Services.Reminders.Changed -= UpdateTip; Services.WorldClockPins.Changed -= UpdateTip; };
         DetachedFromVisualTree += (_, _) => _timer.Stop();
     }
+
+    /// <summary>Teks saat kursor diam di atas jam: tanggal lengkap, jam kota yang disematkan, dan pengingat berikutnya.</summary>
+    private void UpdateTip()
+    {
+        var now = Now();
+        var lines = new List<string> { Services.DatePhrase.Long(now.Date) };
+        var hol = Settings.Current.ShowHolidays ? Services.Holidays.On(now.Date) : null;
+        if (hol != null) lines.Add(hol);
+        foreach (var c in Settings.Current.WorldClocks)
+            if (Services.WorldClock.At(c, DateTime.UtcNow, out var t, out var day, out _))
+                lines.Add($"{c} {t}" + (day.Length > 0 && !string.Equals(day, now.ToString("dddd", L.Culture), StringComparison.OrdinalIgnoreCase) ? $", {day}" : ""));
+        var next = Services.Reminders.All.FirstOrDefault();
+        if (next != null)
+            lines.Add(L.T("Pengingat ", "Reminder ") + Services.Reminders.WhenText(next.When.ToLocalTime(), now) + (next.Text.Length > 0 ? ": " + next.Text : ""));
+        Tip = string.Join("\n", lines);
+        // Titik kecil di pojok jam saat ada pengingat dalam satu jam ke depan.
+        bool soon = next != null && next.When.ToLocalTime() - now < TimeSpan.FromHours(1);
+        if (soon != _soon) { _soon = soon; InvalidateVisual(); }
+    }
+
+    private bool _soon;
 
     private (FormattedText time, FormattedText? date) Texts()
     {
@@ -369,6 +393,7 @@ public sealed class ClockButton : BarButton
     protected override void RenderContent(DrawingContext ctx, Rect r)
     {
         var (t, d) = Texts();
+        if (_soon) ctx.DrawEllipse(new SolidColorBrush(Tone.Accent), null, new Point(r.Width - 6, 9), 2.5, 2.5);
         if (d == null)
         {
             ctx.DrawText(t, new Point((r.Width - t.Width) / 2, (r.Height - t.Height) / 2 - 1));

@@ -16,7 +16,7 @@ namespace ByteBar;
 /// </summary>
 public partial class SettingsWindow : Window
 {
-    public const string Version = "1.14.0";
+    public const string Version = "2.0.0";
 
     /// <summary>Sumber sistem, untuk daftar ikon tray di halaman Tampilan.</summary>
     public static ByteBar.Services.ISystemSource? Source { get; set; }
@@ -284,6 +284,18 @@ public partial class SettingsWindow : Window
             ToggleRow(L.T("Ubah volume dengan roda mouse", "Scroll to change volume"), L.T("Putar roda mouse di atas ikon status.", "Scroll over the status icons."),
                 () => Settings.Current.WheelVolume, v => Settings.Current.WheelVolume = v)));
 
+        p.Children.Add(Section(L.T("Start dan kalender", "Start and calendar")));
+        p.Children.Add(Card(
+            ChoiceRow(L.T("Mesin cari", "Search engine"), L.T("Dipakai saat kamu mencari di web dari Start.", "Used when you search the web from Start."),
+                new[] { ("Google", "Google"), ("Bing", "Bing"), ("DuckDuckGo", "DuckDuckGo") },
+                () => Settings.Current.SearchEngine, v => Settings.Current.SearchEngine = v),
+            ToggleRow(L.T("Sapaan di Start", "Greeting in Start"), L.T("Ucapan selamat pagi, cuaca, dan pengingat berikutnya di atas Start.", "Good morning, the weather and your next reminder at the top of Start."),
+                () => Settings.Current.ShowGreeting, v => Settings.Current.ShowGreeting = v),
+            ToggleRow(L.T("Hari libur di kalender", "Holidays in the calendar"), L.T("Tanggal merah yang tetap setiap tahun, misalnya 17 Agustus dan 25 Desember. Libur keagamaan yang tanggalnya berganti belum ikut.", "Fixed-date national holidays like 17 August and 25 December. Holidays whose date moves each year aren't included yet."),
+                () => Settings.Current.ShowHolidays, v => Settings.Current.ShowHolidays = v),
+            ToggleRow(L.T("Nomor minggu di kalender", "Week numbers in the calendar"), L.T("Kolom kecil di kiri kalender dengan nomor minggu dalam tahun.", "A small column on the left with the week of the year."),
+                () => Settings.Current.ShowWeekNumbers, v => Settings.Current.ShowWeekNumbers = v)));
+
         p.Children.Add(Section(L.T("Cuaca", "Weather")));
         p.Children.Add(Card(
             ToggleRow(L.T("Cuaca di bar", "Weather on the bar"), L.T("Suhu tampil di samping jam, dan perkiraan beberapa hari ada di kalender. Data dari Open-Meteo, tanpa akun.", "The temperature shows next to the clock, and the forecast is in the calendar. Data from Open-Meteo, no account needed."),
@@ -380,6 +392,12 @@ public partial class SettingsWindow : Window
             Row(L.T("Pasang pengingat", "Set a reminder"), L.T("Di Start, ketik ingatkan lalu waktu dan isinya, misalnya \"ingatkan jam 3 rapat\" atau \"timer 5 menit\". Batalkan lewat kalender atau klik kanan jam.", "In Start, type remind me, a time and what it's for, like \"remind me at 3pm meeting\" or \"timer 5 min\". Cancel it in the calendar or by right-clicking the clock."), Key(L.T("Ketik di Start", "Type in Start"))),
             Row(L.T("Catat sesuatu", "Jot something down"), L.T("Di Start, ketik catat lalu isinya, misalnya \"catat beli kado ibu\". Catatan tampil di kalender.", "In Start, type note and what to remember, like \"note buy mom a gift\". Notes show in the calendar."), Key(L.T("Ketik di Start", "Type in Start"))),
             Row(L.T("Jam kota lain di kalender", "Another city's time in the calendar"), L.T("Di Start, ketik \"jam tokyo\" lalu Enter. Ulangi untuk melepasnya. Paling banyak tiga kota.", "In Start, type \"time in tokyo\" and press Enter. Do it again to remove it. Up to three cities."), Key(L.T("Ketik di Start", "Type in Start"))),
+            Row(L.T("Pengingat berulang", "Repeating reminders"), L.T("Di Start, ketik \"ingatkan setiap hari jam 7 minum obat\", \"tiap senin jam 8 rapat\", atau \"tiap tanggal 25 bayar kos\".", "In Start, type \"remind me every day at 7am take medicine\" or \"every monday at 8am standup\"."), Key(L.T("Ketik di Start", "Type in Start"))),
+            Row(L.T("Hitung hari", "Count days"), L.T("Ketik \"berapa hari lagi 17 agustus\", \"100 hari lagi\", atau \"hari apa 1 mei 2027\".", "Type \"days until 17 august\" or \"100 days from now\"."), Key(L.T("Ketik di Start", "Type in Start"))),
+            Row(L.T("Sandi acak", "Random password"), L.T("Ketik sandi lalu Enter. Sandi disalin, tidak masuk riwayat salinan, dan papan klip dikosongkan lagi setelah semenit.", "Type password and press Enter. It's copied, kept out of copy history, and cleared from the clipboard after a minute."), Key(L.T("Ketik sandi", "Type password"))),
+            Row(L.T("Cari di situs tertentu", "Search a specific site"), L.T("Awali dengan yt untuk YouTube, w untuk Wikipedia, maps untuk peta, atau terjemah. Alamat situs atau folder juga bisa langsung dibuka.", "Start with yt for YouTube, w for Wikipedia, maps, or translate. Website addresses and folders open directly too."), Key("yt, w, maps")),
+            Row(L.T("Perintah komputer", "PC commands"), L.T("Ketik kunci, tidur, mulai ulang, atau matikan. Yang bisa menutup aplikasi minta Enter dua kali.", "Type lock, sleep, restart or shut down. The ones that close your apps need Enter twice."), Key(L.T("Ketik di Start", "Type in Start"))),
+            Row(L.T("Pengingat dari kalender", "Reminder from the calendar"), L.T("Klik kanan sebuah tanggal di kalender lalu pilih Pasang pengingat. Klik tanggal untuk melihat berapa hari lagi.", "Right-click a date in the calendar and pick Set a reminder. Click a date to see how far away it is."), Key(L.T("Klik kanan", "Right-click"))),
             Row(L.T("Buka file yang tadi", "Open a recent file"), L.T("Di Start, ketik sebagian nama file yang baru kamu buka.", "In Start, type part of the name of a file you opened recently."), Key(L.T("Ketik di Start", "Type in Start"))),
             Row(L.T("Salin lagi yang tadi", "Copy something again"), L.T("Buka Start: teks yang baru disalin ada di sana. Ketik salin untuk melihat semuanya.", "Open Start: recent copies are there. Type clip to see them all."), Key(L.T("Ketik salin", "Type clip"))),
             Row(L.T("Ubah volume", "Change volume"), L.T("Putar roda mouse di atas ikon status.", "Scroll over the status icons."), Key(L.T("Roda mouse", "Scroll wheel"))),
@@ -403,7 +421,66 @@ public partial class SettingsWindow : Window
         };
         p.Children.Add(Card(
             Row(L.T("Pengaturan dan catatan", "Settings and logs"), L.T("Tersimpan di folder ByteBar di AppData milikmu.", "Saved in the ByteBar folder in your AppData."), Ghost(L.T("Buka folder", "Open folder"), OpenDataFolder)),
+            Row(L.T("Cadangkan pengaturan", "Back up settings"), L.T("Simpan semua pilihan, aplikasi yang disematkan, pengingat, dan catatan ke satu file, misalnya untuk dipindah ke komputer lain.", "Save every option, pinned app, reminder and note to one file, for example to move to another PC."), Ghost(L.T("Simpan file", "Save file"), () => _ = BackupAsync())),
+            Row(L.T("Pulihkan dari cadangan", "Restore from backup"), L.T("Pakai lagi pengaturan dari file cadangan Byte Bar.", "Use the settings from a Byte Bar backup file."), Ghost(L.T("Pilih file", "Choose file"), () => _ = RestoreAsync())),
             Row(L.T("Kembalikan pengaturan awal", "Reset settings"), L.T("Semua pilihan kembali seperti semula. Aplikasi yang disematkan tetap ada.", "Every option goes back to the default. Your pinned apps stay."), reset)));
+        _dataNote = new TextBlock { Classes = { "muted" }, Margin = new Thickness(4, 8, 0, 0), TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        p.Children.Add(_dataNote);
+    }
+
+    private TextBlock? _dataNote;
+
+    private void Toast(string text)
+    {
+        if (_dataNote == null) return;
+        _dataNote.Text = text;
+        _dataNote.IsVisible = true;
+    }
+
+    private async System.Threading.Tasks.Task BackupAsync()
+    {
+        try
+        {
+            string? path = null;
+            if (StorageProvider.CanSave)
+            {
+                var f = await StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+                {
+                    Title = L.T("Simpan cadangan Byte Bar", "Save Byte Bar backup"),
+                    SuggestedFileName = "Byte Bar cadangan.json", DefaultExtension = "json",
+                    FileTypeChoices = new[] { new Avalonia.Platform.Storage.FilePickerFileType("JSON") { Patterns = new[] { "*.json" } } },
+                });
+                if (f == null) return;
+                path = Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(f);
+            }
+            path ??= Settings.BackupFileDefault;
+            Settings.Export(path);
+            Toast(L.T("Cadangan disimpan di " + path, "Backup saved to " + path));
+        }
+        catch (Exception ex) { Services.CrashLog.Write("Menyimpan cadangan", ex); Toast(L.T("Cadangan belum bisa disimpan di situ. Coba folder lain.", "Couldn't save the backup there. Try another folder.")); }
+    }
+
+    private async System.Threading.Tasks.Task RestoreAsync()
+    {
+        try
+        {
+            string? path = null;
+            if (StorageProvider.CanOpen)
+            {
+                var fs = await StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+                {
+                    Title = L.T("Pilih cadangan Byte Bar", "Choose a Byte Bar backup"), AllowMultiple = false,
+                    FileTypeFilter = new[] { new Avalonia.Platform.Storage.FilePickerFileType("JSON") { Patterns = new[] { "*.json" } } },
+                });
+                if (fs.Count == 0) return;
+                path = Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(fs[0]);
+            }
+            path ??= Settings.BackupFileDefault;
+            if (!Settings.Import(path)) { Toast(L.T("File itu bukan cadangan Byte Bar.", "That file isn't a Byte Bar backup.")); return; }
+            ShowPage("about");
+            Toast(L.T("Pengaturan dari cadangan sudah dipakai.", "Settings restored from the backup."));
+        }
+        catch (Exception ex) { Services.CrashLog.Write("Memulihkan cadangan", ex); Toast(L.T("Cadangan belum bisa dibaca.", "Couldn't read the backup.")); }
     }
 
     private Control UpdateRow()

@@ -642,11 +642,25 @@ public sealed class WindowsSource : ISystemSource
 
     public IThumb? CreateThumbnail(IntPtr destWindow, IntPtr source) => DwmThumb.Create(destWindow, source);
 
-    public void CopyText(string text)
+    public void CopyText(string text) => PutText(text, false);
+
+    public void CopySecret(string text)
+    {
+        if (!PutText(text, true)) return;
+        uint seq = Native.GetClipboardSequenceNumber();
+        // Hapus lagi setelah semenit, kecuali kamu sudah menyalin hal lain sesudahnya.
+        Avalonia.Threading.DispatcherTimer.RunOnce(() =>
+        {
+            if (Native.GetClipboardSequenceNumber() != seq) return;
+            try { if (Native.OpenClipboard(IntPtr.Zero)) { try { Native.EmptyClipboard(); } finally { Native.CloseClipboard(); } } } catch { }
+        }, TimeSpan.FromSeconds(60));
+    }
+
+    private static bool PutText(string text, bool secret)
     {
         try
         {
-            if (!Native.OpenClipboard(IntPtr.Zero)) return;
+            if (!Native.OpenClipboard(IntPtr.Zero)) return false;
             try
             {
                 Native.EmptyClipboard();
@@ -656,10 +670,49 @@ public sealed class WindowsSource : ISystemSource
                 Marshal.Copy(bytes, 0, ptr, bytes.Length);
                 Native.GlobalUnlock(mem);
                 Native.SetClipboardData(13, mem);
+                if (secret)
+                {
+                    // Tanda yang dipahami Windows dan pengelola papan klip: jangan simpan ke riwayat (Win+V) atau ke awan.
+                    SetDword(Native.RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing"), 1);
+                    SetDword(Native.RegisterClipboardFormat("CanIncludeInClipboardHistory"), 0);
+                    SetDword(Native.RegisterClipboardFormat("CanUploadToCloudClipboard"), 0);
+                }
             }
             finally { Native.CloseClipboard(); }
+            return true;
         }
-        catch { }
+        catch { return false; }
+    }
+
+    private static void SetDword(uint fmt, int value)
+    {
+        if (fmt == 0) return;
+        var mem = Native.GlobalAlloc(2, (UIntPtr)4);
+        var ptr = Native.GlobalLock(mem);
+        Marshal.WriteInt32(ptr, value);
+        Native.GlobalUnlock(mem);
+        Native.SetClipboardData(fmt, mem);
+    }
+
+    public void LaunchAdmin(string path)
+    {
+        try
+        {
+            if (path.StartsWith("shell:", StringComparison.OrdinalIgnoreCase)) { Launch(path); return; }
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true, Verb = "runas" });
+        }
+        catch (System.ComponentModel.Win32Exception) { /* Kamu memilih Tidak di jendela izin Windows. */ }
+        catch (Exception ex) { CrashLog.Write("Menjalankan sebagai admin " + path, ex); }
+    }
+
+    public void Reveal(string path)
+    {
+        try
+        {
+            if (path.StartsWith("shell:", StringComparison.OrdinalIgnoreCase) || !System.IO.File.Exists(path)) return;
+            Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + path + "\"") { UseShellExecute = true });
+        }
+        catch (Exception ex) { CrashLog.Write("Membuka lokasi " + path, ex); }
     }
 
     private static string ReadUserName()

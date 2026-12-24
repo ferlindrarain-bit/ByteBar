@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -20,6 +21,7 @@ public sealed class QuickView : StackPanel
     private readonly Grid _brightRow;
     private readonly TextBlock _netLine = Ui.Text("", 12.5, null, Tone.Ash);
     private readonly TextBlock _battLine = Ui.Text("", 12.5, null, Tone.Ash);
+    private readonly TextBlock _upLine = Ui.Text("", 12.5, null, Tone.Ash);
     private readonly Button _darkTile;
     private readonly Button _wifiTile;
     private bool _updating;
@@ -38,7 +40,7 @@ public sealed class QuickView : StackPanel
         _media = new MediaCard(src);
         Children.Add(_media);
 
-        var tiles = new UniformGrid { Columns = 3, Rows = 2 };
+        var tiles = new UniformGrid { Columns = 3, Rows = 3 };
         _wifiTile = Tile("wifi", "Wi-Fi", L.T("Buka daftar jaringan", "Open network list"), () => Go("ms-availablenetworks:"));
         tiles.Children.Add(_wifiTile);
         tiles.Children.Add(Tile("bluetooth", "Bluetooth", L.T("Buka pengaturan Bluetooth", "Open Bluetooth settings"), () => Go("ms-settings:bluetooth")));
@@ -47,6 +49,9 @@ public sealed class QuickView : StackPanel
         tiles.Children.Add(Tile("leaf", L.T("Hemat daya", "Battery saver"), L.T("Buka pengaturan baterai", "Open battery settings"), () => Go("ms-settings:batterysaver")));
         tiles.Children.Add(Tile("snip", L.T("Tangkap layar", "Screenshot"), L.T("Pilih bagian layar untuk disalin", "Pick part of the screen to copy"), () => Go("ms-screenclip:")));
         tiles.Children.Add(Tile("desktop", "Desktop", L.T("Sembunyikan semua jendela", "Hide all windows"), () => { Close?.Invoke(); _src.ShowDesktop(); }));
+        tiles.Children.Add(Tile("sun", L.T("Lampu malam", "Night light"), L.T("Warna layar lebih hangat di malam hari", "Warmer screen colours at night"), () => Go("ms-settings:nightlight")));
+        tiles.Children.Add(Tile("window", L.T("Layar", "Display"), L.T("Layar kedua, resolusi, dan skala", "Second screen, resolution and scale"), () => Go("ms-settings:display")));
+        tiles.Children.Add(Tile("lock", L.T("Kunci", "Lock"), L.T("Kunci komputer sekarang", "Lock this PC now"), () => { Close?.Invoke(); _src.Lock(); }));
         Children.Add(tiles);
 
         // Volume
@@ -79,6 +84,15 @@ public sealed class QuickView : StackPanel
         var info = new StackPanel { Spacing = 4, Margin = new Thickness(6, 0) };
         info.Children.Add(_netLine);
         info.Children.Add(_battLine);
+        info.Children.Add(_upLine);
+        // Klik baris jaringan untuk menyalin alamat IP komputer ini.
+        _netLine.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
+        _netLine.PointerReleased += (_, e) =>
+        {
+            if (e.InitialPressMouseButton != Avalonia.Input.MouseButton.Left) return;
+            var ip = Services.Commands.Answer("ip", DateTime.Now).FirstOrDefault();
+            if (ip != null && ip.Path.Length > 0) { _src.CopyText(ip.Path); _netLine.Text = L.T($"Alamat IP {ip.Path} disalin", $"IP address {ip.Path} copied"); }
+        };
         Children.Add(info);
 
         Children.Add(Ui.Line());
@@ -96,6 +110,7 @@ public sealed class QuickView : StackPanel
 
     // ---------- Pemakaian sistem ----------
     private readonly Grid _meters = new() { ColumnDefinitions = new ColumnDefinitions("*,6,*,6,*") };
+    private readonly System.Collections.Generic.Queue<double> _cpuHist = new();
     private readonly Avalonia.Threading.DispatcherTimer _meterTick = new() { Interval = TimeSpan.FromSeconds(1.5) };
     private (TextBlock val, TextBlock sub, Border fill, double width)[] _m = Array.Empty<(TextBlock, TextBlock, Border, double)>();
 
@@ -134,7 +149,10 @@ public sealed class QuickView : StackPanel
         if (_m.Length == 0) return;
         var r = Services.SysMeter.Read();
         double diskUsed = r.DiskTotalGb > 0 ? (1 - r.DiskFreeGb / r.DiskTotalGb) * 100 : 0;
-        Set(0, r.Cpu, L.T("dipakai sekarang", "in use now"));
+        _cpuHist.Enqueue(r.Cpu);
+        while (_cpuHist.Count > 40) _cpuHist.Dequeue();
+        double peak = _cpuHist.Max();
+        Set(0, r.Cpu, _cpuHist.Count >= 4 ? L.T($"puncak {Math.Round(peak)}%", $"peak {Math.Round(peak)}%") : L.T("dipakai sekarang", "in use now"));
         Set(1, r.Ram, r.RamTotalGb > 0 ? $"{Gb(r.RamUsedGb)} / {Gb(r.RamTotalGb)} GB" : "");
         Set(2, diskUsed, r.DiskTotalGb > 0 ? L.T($"{r.Drive} sisa {Gb(r.DiskFreeGb)} GB", $"{r.Drive} {Gb(r.DiskFreeGb)} GB free") : "");
     }
@@ -209,9 +227,12 @@ public sealed class QuickView : StackPanel
         _battLine.IsVisible = st.HasBattery;
         if (st.HasBattery)
         {
-            var left = st.BatteryMinutes > 0 && !st.Charging ? L.T($", sisa sekitar {st.BatteryMinutes / 60} jam {st.BatteryMinutes % 60} menit", $", about {st.BatteryMinutes / 60} h {st.BatteryMinutes % 60} min left") : "";
+            var left = st.BatteryMinutes > 0 && !st.Charging ? L.T($", sisa sekitar {Services.Commands.Span(TimeSpan.FromMinutes(st.BatteryMinutes))}", $", about {Services.Commands.Span(TimeSpan.FromMinutes(st.BatteryMinutes))} left") : "";
             _battLine.Text = L.T($"Baterai {st.Battery}%{(st.Charging ? ", sedang diisi" : "")}{left}", $"Battery {st.Battery}%{(st.Charging ? ", charging" : "")}{left}");
         }
+        var up = TimeSpan.FromMilliseconds(Environment.TickCount64);
+        _upLine.Text = L.T($"Komputer menyala {Services.Commands.Span(up)}", $"PC on for {Services.Commands.Span(up)}");
+        ToolTip.SetTip(_netLine, L.T("Klik untuk menyalin alamat IP", "Click to copy the IP address"));
         _updating = false;
     }
 

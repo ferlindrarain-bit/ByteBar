@@ -1,6 +1,89 @@
-# Byte Bar 1.14.0
+# Byte Bar 2.0.0
 
 Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte ada di atas layar, Byte Bar di bawah, jadi keduanya tidak saling menutupi.
+
+## Yang baru di 2.0.0
+
+Pembaruan besar dengan lebih dari 70 tambahan. Semuanya bisa dicoba dengan mengetik **?** di Start.
+
+### Start: ketik, langsung dapat jawabannya
+
+- **Hitung hari:** `100 hari lagi`, `3 minggu lagi`, `10 hari yang lalu`.
+- **Menuju tanggal tertentu:** `berapa hari lagi 17 agustus`, `berapa hari lagi natal`, `berapa hari lagi tahun baru`.
+- **Hari apa:** `hari apa 17 agustus 2045` atau `1 mei 2027 hari apa`, sekaligus menyebut kalau tanggal itu hari libur.
+- **Tanggal hari ini:** ketik `tanggal` untuk tanggal lengkap, minggu ke berapa, dan hari ke berapa dalam tahun ini.
+- **Hari libur terdekat:** ketik `libur`.
+- **Warna:** ketik kode seperti `#3d8bfd` atau `rgb(0, 128, 255)` untuk melihat warnanya, kode heksa, dan HSL. Enter menyalin kodenya.
+- **Sandi acak yang kuat:** ketik `sandi`, atau `sandi 24` untuk 24 karakter. Enter menyalinnya. Sandi ini tidak masuk riwayat salinan Byte Bar maupun riwayat Win + V, dan papan klip dikosongkan lagi setelah satu menit kalau kamu belum menyalin hal lain.
+- **UUID acak:** ketik `uuid`.
+- **Angka acak:** `acak 1-100`, atau `acak 6`.
+- **Lempar koin** dan **lempar dadu:** ketik `koin` atau `dadu`.
+- **Hitung kata:** `hitung kata` lalu teksnya, atau `hitung kata` saja untuk teks yang terakhir kamu salin.
+- **Alamat IP:** ketik `ip`.
+- **Lama komputer menyala:** ketik `menyala` atau `uptime`.
+- **Hitungan tambahan:** `akar 144`, `5!` (faktorial), dan `15% dari 200`.
+- **Cari di situs tertentu:** awali dengan `yt` untuk YouTube, `g` untuk Google, `w` untuk Wikipedia, `maps` untuk Google Maps, atau `terjemah` untuk Google Terjemahan. Contoh: `yt lagu santai`.
+- **Buka alamat situs langsung:** ketik `github.com` lalu Enter.
+- **Buka folder langsung:** ketik `C:\Users`, `%appdata%`, atau `shell:startup`.
+- **Perintah komputer:** ketik `kunci`, `tidur`, `mulai ulang`, `matikan`, atau `keluar akun`. Yang bisa menutup aplikasimu (mulai ulang, matikan, keluar akun) minta Enter dua kali supaya tidak terpencet.
+- **Cari pengaturan Byte Bar:** ketik misalnya `byte bar`, `tema`, atau `cadangan`, dan halaman Pengaturan yang tepat langsung terbuka.
+- **Mesin cari pilihanmu:** pencarian web dari Start bisa memakai Google, Bing, atau DuckDuckGo (Pengaturan > Perilaku > Start dan kalender).
+- **Satuan baru:** tekanan (`30 psi ke bar`, atm, kPa, mmHg), energi (`500 kkal ke kj`, kalori, kWh), daya (`100 hp ke kw`, PK, watt), dan sudut (`180 derajat ke rad`).
+- **20 kota baru di jam dunia,** antara lain Dili, Doha, Karachi, Dhaka, Kathmandu, Nairobi, Johannesburg, Lisbon, Athena, Zurich, Mexico City, Buenos Aires, dan Honolulu.
+- **Klik kanan aplikasi** di Start: **Jalankan sebagai administrator** dan **Buka lokasi file**.
+- **Klik kanan file terbaru:** **Buka lokasi file** dan **Salin alamat file**.
+- **Klik kanan riwayat salinan:** hapus satu salinan, atau hapus semua riwayat.
+- **Klik kanan catatan** di Start untuk menghapusnya.
+- **Sapaan menyebut hari libur,** misalnya "besok Hari Raya Natal". Sapaannya bisa dimatikan di Pengaturan > Perilaku.
+- **Daftar ? lebih lengkap:** 16 contoh yang bisa langsung dicoba.
+
+### Pengingat yang lebih pintar
+
+- **Tanggal tertentu:** `ingatkan 25 desember jam 9 telepon nenek`, `ingatkan tanggal 28 servis motor`, atau `ingatkan 30/12 jam 14.30 rapat`. Tanpa jam, pengingat berbunyi pukul 09.00.
+- **Nama hari:** `ingatkan senin jam 8 kirim laporan`, atau `ingatkan lusa jam 7 pagi berangkat`.
+- **Setiap hari:** `ingatkan setiap hari jam 7 minum obat`.
+- **Setiap hari kerja:** `ingatkan setiap hari kerja jam 8 absen` (Senin sampai Jumat).
+- **Setiap minggu:** `ingatkan tiap senin jam 8 rapat tim`.
+- **Setiap bulan:** `ingatkan tiap tanggal 25 bayar kos`.
+- **Hitungan minggu:** `ingatkan 2 minggu lagi perpanjang SIM`.
+- **Tunda 1 jam:** kartu pengingat kini punya pilihan **1 jam** selain **Tunda 10 menit**.
+- Pengingat berulang diberi keterangan seperti "tiap hari" di kalender dan di menu klik kanan jam, dan langsung pindah ke giliran berikutnya setelah berbunyi. Kalau komputer mati lama, giliran yang terlewat tidak menumpuk.
+
+### Kalender
+
+- **Hari libur nasional** yang tanggalnya tetap (1 Januari, 1 Mei, 1 Juni, 17 Agustus, 25 Desember) ditandai merah, dengan namanya saat kursor diam di atasnya. Libur keagamaan yang tanggalnya berganti tiap tahun belum ikut.
+- **Klik sebuah tanggal** untuk melihat nama harinya, berapa hari lagi, liburnya, dan jumlah pengingat di hari itu. Klik tanggal dari bulan sebelah untuk langsung pindah bulan.
+- **Roda mouse** di atas kalender mengganti bulan.
+- **Titik kecil** di bawah tanggal yang punya pengingat.
+- **Klik kanan tanggal** lalu **Pasang pengingat di tanggal ini**: Start terbuka dengan kalimat pengingatnya sudah terisi.
+- **Nomor minggu** bisa ditampilkan di kiri kalender (Pengaturan > Perilaku > Nomor minggu di kalender).
+- Baris di bawah kalender kini menyebut libur terdekat, misalnya "Hari Raya Natal besok".
+
+### Jam di bar
+
+- **Arahkan kursor ke jam** untuk melihat tanggal lengkap, hari libur, jam kota yang kamu sematkan, dan pengingat berikutnya.
+- **Titik kecil di pojok jam** saat ada pengingat dalam satu jam ke depan.
+
+### Pusat cepat
+
+- **Tiga ubin baru:** Lampu malam, Layar (layar kedua, resolusi, dan skala), dan Kunci.
+- **Lama komputer menyala** ditampilkan di bawah info jaringan dan baterai.
+- **Klik baris jaringan** untuk menyalin alamat IP komputer ini.
+- **Puncak prosesor** beberapa detik terakhir tampil di kartu Prosesor.
+- Di layar pendek atau skala tampilan besar, Pusat cepat bisa digulir.
+- Sisa baterai kini tertulis "sisa sekitar 45 menit", tidak lagi "0 jam 45 menit".
+
+### Pengaturan
+
+- **Cadangkan pengaturan** ke satu file (pilihan, aplikasi yang disematkan, pengingat, dan catatan), lalu **Pulihkan** di komputer lain. Ada di Pengaturan > Tentang > Data.
+- Bagian baru **Start dan kalender** di Pengaturan > Perilaku: mesin cari, sapaan, hari libur, dan nomor minggu.
+- Daftar pintasan di Beranda Pengaturan kini menjelaskan pengingat berulang, hitung hari, sandi acak, pencarian situs, perintah komputer, dan pengingat dari kalender.
+
+### Keandalan
+
+- Gagal mengecek versi baru karena tidak ada internet tidak lagi dicatat sebagai kesalahan di log.
+- Lebih dari 90 uji otomatis baru untuk pengingat, jawaban Start, tanggal, satuan, dan cadangan pengaturan, dijalankan di Windows oleh GitHub setiap ada perubahan.
+- Pemakaian RAM tetap rendah: sekitar 60 MB saat diam dan sekitar 72 MB setelah panel dibuka, diukur dengan data contoh.
 
 ## Yang baru di 1.14.0
 

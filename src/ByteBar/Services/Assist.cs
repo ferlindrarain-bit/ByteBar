@@ -12,6 +12,8 @@ public sealed class Reminder
 {
     public DateTime When { get; set; }
     public string Text { get; set; } = "";
+    /// <summary>Ulangan: "" (sekali), "daily", "weekdays", "weekly" atau "monthly".</summary>
+    public string Repeat { get; set; } = "";
 }
 
 /// <summary>
@@ -23,7 +25,7 @@ public static class ReminderParser
     private const RegexOptions O = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
     private static readonly Regex Prefix = new(@"^\s*(?<p>ingatkan|ingetin|ingatin|pengingat|remind(?:\s+me)?|timer|alarm)(?=\s|$)(?:\s+(?:aku|saya|gue|me)(?=\s|$))?", O);
-    private static readonly Regex Rel = new(@"(?:\b(?:dalam|in)\s+)?(?<n>\d+(?:[.,]\d+)?)\s*(?<u>detik|dtk|seconds?|secs?|menit|mnt|minutes?|mins?|jam|hours?|hrs?|hari|days?|d|h|m|s|j)\b(?:\s+lagi)?", O);
+    private static readonly Regex Rel = new(@"(?:\b(?:dalam|in)\s+)?(?<n>\d+(?:[.,]\d+)?)\s*(?<u>detik|dtk|seconds?|secs?|menit|mnt|minutes?|mins?|jam|hours?|hrs?|hari|days?|minggu|pekan|weeks?|d|h|m|s|j)\b(?:\s+lagi)?", O);
     private static readonly Regex Abs = new(@"(?:\b(?:jam|pukul|pkl|at)\s*|@\s*)(?<h>\d{1,2})(?:[.:](?<mi>\d{2}))?(?:\s*(?<ap>am|pm|pagi|siang|sore|malam))?\b", O);
     private static readonly Regex Bare = new(@"\b(?<h>\d{1,2})(?:(?:[.:](?<mi>\d{2}))(?:\s*(?<ap>am|pm|pagi|siang|sore|malam))?|\s*(?<ap>am|pm))\b", O);
     private static readonly Regex Tomorrow = new(@"\b(besok|tomorrow)\b", O);
@@ -31,21 +33,104 @@ public static class ReminderParser
 
     public const int MaxDays = 30;
 
+    private static readonly Regex RepeatRx = new(@"\b(?:setiap|tiap|every)\s+(?:(?<wk>hari\s+kerja|weekdays?)|(?<dd>hari|day)(?!\s+(?:senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu|ahad))|hari\s+(?<wd>senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu|ahad)|(?<wd>senin|selasa|rabu|kamis|jumat|jum'at|sabtu|ahad|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?<w>minggu|pekan|week)|(?<mo>bulan|month)(?:\s+(?:tanggal|tgl\.?)\s*(?<md>\d{1,2}))?|(?:tanggal|tgl\.?)\s*(?<md>\d{1,2}))\b|\b(?<dd>daily|harian)\b|\b(?<wk>weekdays)\b", O);
+    private static readonly Regex DateRx = new(@"\b(?:(?:tanggal|tgl\.?)\s*)?(?<d>\d{1,2})\s+(?<m>januari|februari|pebruari|maret|april|mei|juni|juli|agustus|september|oktober|november|nopember|desember|jan|feb|mar|apr|jun|jul|agu|agt|ags|aug|sep|sept|okt|oct|nov|des|dec|january|february|march|may|june|july|august|october|december)\b(?:\s+(?<y>20\d\d))?|\b(?:tanggal|tgl\.?)\s*(?<d>\d{1,2})(?:[/\-](?<mn>\d{1,2}))?\b|\b(?<d>\d{1,2})/(?<mn>\d{1,2})(?:/(?<y>20\d\d))?\b", O);
+    private static readonly Regex DayRx = new(@"(?<!\d\s{0,3})\b(?:hari\s+)?(?<wd>senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu|ahad|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b(?:\s+(?<nx>depan|next))?|\b(?<lusa>lusa)\b", O);
+
+    public const int MaxDateDays = 366;
+
     /// <summary>Kalau q adalah kalimat pengingat, beri waktunya (waktu lokal) dan isinya.</summary>
-    public static bool TryParse(string q, DateTime now, out DateTime when, out string text, out bool isTimer)
+    public static bool TryParse(string q, DateTime now, out DateTime when, out string text, out bool isTimer) =>
+        TryParse(q, now, out when, out text, out isTimer, out _);
+
+    /// <summary>Sama seperti di atas, ditambah ulangan ("setiap hari jam 7", "tiap senin", "tiap tanggal 25").</summary>
+    public static bool TryParse(string q, DateTime now, out DateTime when, out string text, out bool isTimer, out string repeat)
     {
-        when = default; text = ""; isTimer = false;
+        when = default; text = ""; isTimer = false; repeat = "";
         if (string.IsNullOrWhiteSpace(q) || q.Length > 200) return false;
         var pm = Prefix.Match(q);
         if (!pm.Success) return false;
         isTimer = pm.Groups["p"].Value.ToLowerInvariant() is "timer" or "alarm";
         var rest = q[pm.Length..];
 
+        // Ulangan dulu, supaya "setiap senin" tidak dibaca sebagai "senin ini" saja.
+        DateTime? day = null;
+        bool dayIsWeekday = false, dayFromMonthDay = false;
+        var rm = RepeatRx.Match(rest);
+        if (rm.Success)
+        {
+            if (rm.Groups["wk"].Success) repeat = "weekdays";
+            else if (rm.Groups["dd"].Success) repeat = "daily";
+            else if (rm.Groups["wd"].Success && DatePhrase.Weekday(rm.Groups["wd"].Value.Replace("'", "")) is DayOfWeek wd)
+            { repeat = "weekly"; day = DatePhrase.Next(wd, now, true); dayIsWeekday = true; }
+            else if (rm.Groups["w"].Success) repeat = "weekly";
+            else if (rm.Groups["mo"].Success || rm.Groups["md"].Success)
+            {
+                repeat = "monthly";
+                if (rm.Groups["md"].Success)
+                {
+                    int md = int.Parse(rm.Groups["md"].Value, CultureInfo.InvariantCulture);
+                    if (md < 1 || md > 31) return false;
+                    day = NextMonthDay(md, now.Date); dayFromMonthDay = true;
+                }
+            }
+            rest = rest.Remove(rm.Index, rm.Length).Insert(rm.Index, " ");
+        }
+
         bool tomorrow = Tomorrow.IsMatch(rest);
         rest = Tomorrow.Replace(rest, " ");
 
-        var rels = Rel.Matches(rest);
-        if (rels.Count > 0)
+        if (day == null)
+        {
+            var dm = DateRx.Match(rest);
+            if (dm.Success)
+            {
+                int d = int.Parse(dm.Groups["d"].Value, CultureInfo.InvariantCulture);
+                int mo = dm.Groups["m"].Success ? DatePhrase.Month(dm.Groups["m"].Value) : dm.Groups["mn"].Success ? int.Parse(dm.Groups["mn"].Value, CultureInfo.InvariantCulture) : 0;
+                if (mo == 0)
+                {
+                    if (d < 1 || d > 31) return false;
+                    day = NextMonthDay(d, now.Date); dayFromMonthDay = true;
+                }
+                else
+                {
+                    if (mo < 1 || mo > 12 || d < 1) return false;
+                    int y = dm.Groups["y"].Success ? int.Parse(dm.Groups["y"].Value, CultureInfo.InvariantCulture) : now.Year;
+                    if (d > DateTime.DaysInMonth(y, mo)) return false;
+                    var c = new DateTime(y, mo, d);
+                    if (!dm.Groups["y"].Success && c < now.Date) { if (d > DateTime.DaysInMonth(y + 1, mo)) return false; c = new DateTime(y + 1, mo, d); }
+                    day = c;
+                }
+                rest = rest.Remove(dm.Index, dm.Length).Insert(dm.Index, " ");
+            }
+            else
+            {
+                var wm = DayRx.Match(rest);
+                // Nama hari dihitung hanya di depan kalimat atau tepat sebelum jamnya, supaya
+                // "ingatkan jam 3 telepon ibu soal acara minggu depan" tetap jam 3 hari ini.
+                if (wm.Success && !wm.Groups["lusa"].Success)
+                {
+                    var before = Bare.Replace(Abs.Replace(rest[..wm.Index], " "), " ");
+                    before = Regex.Replace(before, @"\b(?:pada|on|di)\b", " ", O).Trim();
+                    var after = rest[(wm.Index + wm.Length)..];
+                    if (before.Length > 0 && !Regex.IsMatch(after, @"^\s*(?:jam|pukul|pkl|at|@)\s*\d", O)) wm = Match.Empty;
+                }
+                if (wm.Success)
+                {
+                    if (wm.Groups["lusa"].Success) day = now.Date.AddDays(2);
+                    else if (DatePhrase.Weekday(wm.Groups["wd"].Value.Replace("'", "")) is DayOfWeek wd2)
+                    {
+                        day = DatePhrase.Next(wd2, now, !wm.Groups["nx"].Success);
+                        dayIsWeekday = !wm.Groups["nx"].Success;
+                    }
+                    rest = rest.Remove(wm.Index, wm.Length).Insert(wm.Index, " ");
+                }
+            }
+        }
+        if (day != null && tomorrow) return false;
+
+        var rels = day == null && repeat.Length == 0 ? Rel.Matches(rest) : null;
+        if (rels != null && rels.Count > 0)
         {
             double secs = 0;
             foreach (Match m in rels)
@@ -57,43 +142,79 @@ public static class ReminderParser
             when = now.AddSeconds(Math.Round(secs));
             if (tomorrow) when = when.AddDays(1);
             rest = Rel.Replace(rest, " ");
-        }
-        else
-        {
-            var m = Abs.Match(rest);
-            if (!m.Success) m = Bare.Match(rest);
-            if (!m.Success)
-            {
-                // "ingatkan besok bayar listrik" tanpa jam: besok pukul 09.00.
-                if (!tomorrow) return false;
-                when = now.Date.AddDays(1).AddHours(9);
-                return Finish(rest, out text);
-            }
-            int h = int.Parse(m.Groups["h"].Value, CultureInfo.InvariantCulture);
-            int mi = m.Groups["mi"].Success ? int.Parse(m.Groups["mi"].Value, CultureInfo.InvariantCulture) : 0;
-            var ap = m.Groups["ap"].Success ? m.Groups["ap"].Value.ToLowerInvariant() : "";
-            if (mi > 59 || h > 24) return false;
-            if (h == 24) h = 0;
-            bool fixedHalf = ap.Length > 0;
-            switch (ap)
-            {
-                case "am": case "pagi": if (h > 12) return false; if (h == 12) h = 0; break;
-                case "pm": case "sore": if (h > 12) return false; if (h < 12) h += 12; break;
-                case "siang": if (h > 12) return false; if (h < 11) h += 12; break;
-                case "malam": if (h > 12) return false; if (h == 12) h = 0; else if (h >= 5) h += 12; break;
-            }
-            var day = now.Date.AddDays(tomorrow ? 1 : 0);
-            var candidates = new List<DateTime> { day.AddHours(h).AddMinutes(mi) };
-            // "jam 5" tanpa keterangan di sore hari berarti jam 17, bukan jam 5 besok pagi.
-            if (!fixedHalf && h < 12 && !tomorrow) candidates.Add(day.AddHours(h + 12).AddMinutes(mi));
-            if (!tomorrow) candidates.Add(day.AddDays(1).AddHours(h).AddMinutes(mi));
-            var pick = candidates.Where(c => c > now).OrderBy(c => c).FirstOrDefault();
-            if (pick == default) return false;
-            when = pick;
-            rest = rest.Remove(m.Index, m.Length).Insert(m.Index, " ");
+            return Finish(rest, out text);
         }
 
+        var tm = Abs.Match(rest);
+        if (!tm.Success) tm = Bare.Match(rest);
+        if (!tm.Success)
+        {
+            // Tanpa jam: pukul 09.00 di hari yang disebut ("besok", "senin", "25 desember").
+            if (day == null && !tomorrow)
+            {
+                if (repeat.Length == 0) return false;
+                day = now.Date;
+            }
+            var b = (day ?? now.Date.AddDays(1)).AddHours(9);
+            if (b <= now)
+            {
+                if (repeat.Length > 0) b = Reminders.NextAfter(b, repeat, now);
+                else if (dayIsWeekday) b = b.AddDays(7);
+                else return false;
+            }
+            when = b;
+            return Within(when, now) && Finish(rest, out text);
+        }
+        int h = int.Parse(tm.Groups["h"].Value, CultureInfo.InvariantCulture);
+        int mi = tm.Groups["mi"].Success ? int.Parse(tm.Groups["mi"].Value, CultureInfo.InvariantCulture) : 0;
+        var ap = tm.Groups["ap"].Success ? tm.Groups["ap"].Value.ToLowerInvariant() : "";
+        if (mi > 59 || h > 24) return false;
+        if (h == 24) h = 0;
+        bool fixedHalf = ap.Length > 0;
+        switch (ap)
+        {
+            case "am": case "pagi": if (h > 12) return false; if (h == 12) h = 0; break;
+            case "pm": case "sore": if (h > 12) return false; if (h < 12) h += 12; break;
+            case "siang": if (h > 12) return false; if (h < 11) h += 12; break;
+            case "malam": if (h > 12) return false; if (h == 12) h = 0; else if (h >= 5) h += 12; break;
+        }
+        rest = rest.Remove(tm.Index, tm.Length).Insert(tm.Index, " ");
+        if (day != null || repeat.Length > 0)
+        {
+            var baseDay = day ?? now.Date;
+            // Di hari lain, "jam 5" berarti jam 5 pagi kecuali ditulis sore atau malam.
+            var at = baseDay.AddHours(h).AddMinutes(mi);
+            if (!fixedHalf && h < 12 && baseDay == now.Date && at <= now && at.AddHours(12) > now && repeat.Length == 0) at = at.AddHours(12);
+            if (at <= now)
+            {
+                if (repeat.Length > 0) at = Reminders.NextAfter(at, repeat, now);
+                else if (dayIsWeekday) at = at.AddDays(7);
+                else if (dayFromMonthDay) at = NextMonthDay(baseDay.Day, now.Date.AddDays(1)).AddHours(h).AddMinutes(mi);
+                else return false;
+            }
+            when = at;
+            return Within(when, now) && Finish(rest, out text);
+        }
+        var today = now.Date.AddDays(tomorrow ? 1 : 0);
+        var candidates = new List<DateTime> { today.AddHours(h).AddMinutes(mi) };
+        // "jam 5" tanpa keterangan di sore hari berarti jam 17, bukan jam 5 besok pagi.
+        if (!fixedHalf && h < 12 && !tomorrow) candidates.Add(today.AddHours(h + 12).AddMinutes(mi));
+        if (!tomorrow) candidates.Add(today.AddDays(1).AddHours(h).AddMinutes(mi));
+        var pick = candidates.Where(c => c > now).OrderBy(c => c).FirstOrDefault();
+        if (pick == default) return false;
+        when = pick;
         return Finish(rest, out text);
+    }
+
+    private static bool Within(DateTime when, DateTime now) => when > now && (when - now).TotalDays <= MaxDateDays;
+
+    /// <summary>Tanggal d berikutnya mulai dari 'from' (bulan yang tidak punya tanggal itu dilewati).</summary>
+    public static DateTime NextMonthDay(int d, DateTime from)
+    {
+        var c = new DateTime(from.Year, from.Month, 1);
+        for (int i = 0; i < 13; i++, c = c.AddMonths(1))
+            if (d <= DateTime.DaysInMonth(c.Year, c.Month) && new DateTime(c.Year, c.Month, d) >= from) return new DateTime(c.Year, c.Month, d);
+        return from;
     }
 
     private static bool Finish(string rest, out string text)
@@ -111,6 +232,7 @@ public static class ReminderParser
         "detik" or "dtk" or "second" or "seconds" or "sec" or "secs" or "s" => 1,
         "menit" or "mnt" or "minute" or "minutes" or "min" or "mins" or "m" => 60,
         "jam" or "hour" or "hours" or "hr" or "hrs" or "h" or "j" => 3600,
+        "minggu" or "pekan" or "week" or "weeks" => 604800,
         _ => 86400,
     };
 }
@@ -133,15 +255,18 @@ public static class Reminders
         // Yang sudah lewat lebih dari sehari dibuang diam-diam; sisanya diberi tahu sebagai terlewat.
         var list = Settings.Current.Reminders;
         int before = list.Count;
-        list.RemoveAll(r => r == null || DateTime.UtcNow - r.When > TimeSpan.FromDays(1));
+        list.RemoveAll(r => r == null || (string.IsNullOrEmpty(r.Repeat) && DateTime.UtcNow - r.When > TimeSpan.FromDays(1)));
+        // Pengingat berulang yang terlewat lama langsung dimajukan ke giliran berikutnya.
+        foreach (var r in list.Where(r => !string.IsNullOrEmpty(r.Repeat) && DateTime.UtcNow - r.When > TimeSpan.FromDays(1)))
+            r.When = NextAfter(r.When.ToLocalTime(), r.Repeat, DateTime.Now).ToUniversalTime();
         if (list.Count != before) Settings.Save(false);
         Check();
         Arm();
     }
 
-    public static Reminder Add(DateTime localWhen, string text)
+    public static Reminder Add(DateTime localWhen, string text, string repeat = "")
     {
-        var r = new Reminder { When = localWhen.ToUniversalTime(), Text = text };
+        var r = new Reminder { When = localWhen.ToUniversalTime(), Text = text, Repeat = repeat ?? "" };
         Settings.Current.Reminders.Add(r);
         // Batasi jumlahnya supaya file pengaturan tetap kecil.
         while (Settings.Current.Reminders.Count > 50) Settings.Current.Reminders.Remove(Settings.Current.Reminders.OrderBy(x => x.When).Last());
@@ -171,12 +296,51 @@ public static class Reminders
         var now = DateTime.UtcNow;
         var due = Settings.Current.Reminders.Where(r => r.When <= now).OrderBy(r => r.When).ToList();
         if (due.Count == 0) return;
-        foreach (var r in due) Settings.Current.Reminders.Remove(r);
+        // Salinan dengan waktu aslinya, karena pengingat berulang dimajukan ke giliran berikutnya di bawah.
+        var fired = due.Select(r => new Reminder { When = r.When, Text = r.Text, Repeat = r.Repeat }).ToList();
+        foreach (var r in due)
+        {
+            if (string.IsNullOrEmpty(r.Repeat)) Settings.Current.Reminders.Remove(r);
+            else r.When = NextAfter(r.When.ToLocalTime(), r.Repeat, DateTime.Now).ToUniversalTime();
+        }
         Settings.Save(false);
         Arm();
-        bool late = due.Any(r => now - r.When > TimeSpan.FromMinutes(2));
+        bool late = fired.Any(r => now - r.When > TimeSpan.FromMinutes(2));
         Changed?.Invoke();
-        Due?.Invoke(due, late);
+        Due?.Invoke(fired, late);
+    }
+
+    /// <summary>Giliran berikutnya dari pengingat berulang yang jatuh setelah 'now' (waktu lokal).</summary>
+    public static DateTime NextAfter(DateTime local, string repeat, DateTime now)
+    {
+        var t = local;
+        for (int guard = 0; t <= now && guard < 4000; guard++)
+        {
+            t = repeat switch
+            {
+                "weekly" => t.AddDays(7),
+                "monthly" => ReminderParser.NextMonthDay(local.Day, t.Date.AddDays(1)).Add(local.TimeOfDay),
+                "weekdays" => t.AddDays(t.DayOfWeek == DayOfWeek.Friday ? 3 : t.DayOfWeek == DayOfWeek.Saturday ? 2 : 1),
+                _ => t.AddDays(1),
+            };
+        }
+        if (repeat == "weekdays")
+            while (t.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) t = t.AddDays(1);
+        return t;
+    }
+
+    /// <summary>"tiap hari", "tiap hari kerja", "tiap Senin", "tiap tanggal 25".</summary>
+    public static string RepeatText(Reminder r)
+    {
+        var l = r.When.ToLocalTime();
+        return r.Repeat switch
+        {
+            "daily" => L.T("tiap hari", "every day"),
+            "weekdays" => L.T("tiap hari kerja", "every weekday"),
+            "weekly" => L.T("tiap ", "every ") + l.ToString("dddd", L.Culture),
+            "monthly" => L.T($"tiap tanggal {l.Day}", $"monthly on the {l.Day}"),
+            _ => "",
+        };
     }
 
     /// <summary>"16.35", "besok 07.00", atau "Sen 22 Des 07.00".</summary>
@@ -263,6 +427,26 @@ public static class Units
         A("temp", 0, "°C", "c", "celsius", "celcius", "°c", "derajat c");
         A("temp", 0, "°F", "f", "fahrenheit", "°f");
         A("temp", 0, "K", "k", "kelvin");
+        // Tekanan (pascal)
+        A("press", 1, "Pa", "pascal", "pa");
+        A("press", 1000, "kPa", "kilopascal", "kpa");
+        A("press", 1e5, "bar", "bars");
+        A("press", 101325, "atm", "atmosfer", "atmosphere");
+        A("press", 6894.757293168, "psi");
+        A("press", 133.322387415, "mmHg", "mmhg", "torr");
+        // Energi (joule)
+        A("energy", 1, "J", "joule", "joules", "j");
+        A("energy", 1000, "kJ", "kilojoule", "kj");
+        A("energy", 4.184, "kal", "kalori", "cal", "calorie", "calories");
+        A("energy", 4184, "kkal", "kcal", "kilokalori", "kilocalorie", "kilocalories");
+        A("energy", 3.6e6, "kWh", "kwh");
+        // Daya (watt)
+        A("power", 1, "W", "watt", "watts", "w");
+        A("power", 1000, "kW", "kilowatt", "kw");
+        A("power", 745.699872, "hp", "tenaga kuda", "horsepower", "pk", "dk");
+        // Sudut (derajat)
+        A("angle", 1, "°", "derajat", "deg", "degree", "degrees");
+        A("angle", 180 / Math.PI, "rad", "radian", "radians");
         return d;
     }
 
@@ -357,6 +541,25 @@ public static class WorldClock
         (new[] { "sydney", "australia", "melbourne", "canberra" }, "Australia/Sydney", "Sydney"),
         (new[] { "perth" }, "Australia/Perth", "Perth"),
         (new[] { "auckland", "selandia baru", "new zealand" }, "Pacific/Auckland", "Auckland"),
+        (new[] { "dili", "timor leste", "timor-leste" }, "Asia/Dili", "Dili"),
+        (new[] { "yangon", "myanmar" }, "Asia/Yangon", "Yangon"),
+        (new[] { "phnom penh", "kamboja", "cambodia" }, "Asia/Phnom_Penh", "Phnom Penh"),
+        (new[] { "dhaka", "bangladesh" }, "Asia/Dhaka", "Dhaka"),
+        (new[] { "karachi", "pakistan", "islamabad" }, "Asia/Karachi", "Karachi"),
+        (new[] { "doha", "qatar" }, "Asia/Qatar", "Doha"),
+        (new[] { "tehran", "teheran", "iran" }, "Asia/Tehran", "Teheran"),
+        (new[] { "kathmandu", "nepal" }, "Asia/Kathmandu", "Kathmandu"),
+        (new[] { "nairobi", "kenya" }, "Africa/Nairobi", "Nairobi"),
+        (new[] { "johannesburg", "afrika selatan", "south africa", "cape town" }, "Africa/Johannesburg", "Johannesburg"),
+        (new[] { "lagos", "nigeria" }, "Africa/Lagos", "Lagos"),
+        (new[] { "lisbon", "lisboa", "portugal" }, "Europe/Lisbon", "Lisbon"),
+        (new[] { "athena", "athens", "yunani", "greece" }, "Europe/Athens", "Athena"),
+        (new[] { "stockholm", "swedia", "sweden" }, "Europe/Stockholm", "Stockholm"),
+        (new[] { "zurich", "swiss", "switzerland", "jenewa", "geneva" }, "Europe/Zurich", "Zurich"),
+        (new[] { "denver", "colorado" }, "America/Denver", "Denver"),
+        (new[] { "mexico city", "meksiko", "mexico" }, "America/Mexico_City", "Mexico City"),
+        (new[] { "buenos aires", "argentina" }, "America/Argentina/Buenos_Aires", "Buenos Aires"),
+        (new[] { "honolulu", "hawaii" }, "Pacific/Honolulu", "Honolulu"),
     };
 
     private static readonly Regex Q1 = new(@"^\s*(?:jam|waktu|pukul|time|sekarang jam)(?:\s+(?:berapa|sekarang))?(?:\s+(?:di|in|at))?\s+(?<c>[^\d].*?)\s*\??\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
