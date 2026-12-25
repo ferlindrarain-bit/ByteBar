@@ -19,7 +19,7 @@ public sealed class AlertView : StackPanel
 
     public AlertView(string head, string text, bool snooze = true, string glyph = "bell")
     {
-        Width = 300;
+        Width = snooze ? 340 : 300;
         Margin = new Thickness(16, 14, 16, 14);
         Spacing = 12;
 
@@ -54,11 +54,13 @@ public sealed class AlertView : StackPanel
         top.Children.Add(t);
         Children.Add(top);
 
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right };
         if (snooze)
         {
-            row.Children.Add(Pill(L.T("Tunda 10 menit", "Snooze 10 min"), false, () => Snooze?.Invoke(10)));
+            row.Children.Add(new TextBlock { Text = L.T("Tunda", "Snooze"), FontSize = 12, Foreground = new SolidColorBrush(Tone.Muted), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 2, 0) });
+            row.Children.Add(Pill(L.T("10 menit", "10 min"), false, () => Snooze?.Invoke(10)));
             row.Children.Add(Pill(L.T("1 jam", "1 hour"), false, () => Snooze?.Invoke(60)));
+            row.Children.Add(Pill(L.T("Besok", "Tomorrow"), false, () => Snooze?.Invoke(-1)));
         }
         row.Children.Add(Pill(snooze ? L.T("Selesai", "Done") : L.T("Oke", "OK"), true, () => Done?.Invoke()));
         Children.Add(row);
@@ -70,7 +72,7 @@ public sealed class AlertView : StackPanel
         {
             Classes = { "row" },
             CornerRadius = new CornerRadius(15),
-            Padding = new Thickness(14, 7),
+            Padding = new Thickness(12, 7),
             Background = new SolidColorBrush(strong ? Tone.Bone : Tone.Hair(0.08)),
             Child = Ui.Text(text, 12.5, FontWeight.SemiBold, strong ? Colors.Black : Tone.Text),
             Cursor = new Cursor(StandardCursorType.Hand),

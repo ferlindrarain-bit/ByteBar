@@ -340,8 +340,8 @@ public sealed class ClockButton : BarButton
     public ClockButton()
     {
         _timer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => { InvalidateVisual(); InvalidateMeasure(); if (Now().Second == 0) UpdateTip(); });
-        AttachedToVisualTree += (_, _) => { _timer.Start(); UpdateTip(); Services.Reminders.Changed += UpdateTip; Services.WorldClockPins.Changed += UpdateTip; };
-        DetachedFromVisualTree += (_, _) => { Services.Reminders.Changed -= UpdateTip; Services.WorldClockPins.Changed -= UpdateTip; };
+        AttachedToVisualTree += (_, _) => { _timer.Start(); UpdateTip(); Services.Reminders.Changed += UpdateTip; Services.WorldClockPins.Changed += UpdateTip; Services.Notes.Changed += UpdateTip; };
+        DetachedFromVisualTree += (_, _) => { Services.Reminders.Changed -= UpdateTip; Services.WorldClockPins.Changed -= UpdateTip; Services.Notes.Changed -= UpdateTip; };
         DetachedFromVisualTree += (_, _) => _timer.Stop();
     }
 
@@ -352,12 +352,15 @@ public sealed class ClockButton : BarButton
         var lines = new List<string> { Services.DatePhrase.Long(now.Date) };
         var hol = Settings.Current.ShowHolidays ? Services.Holidays.On(now.Date) : null;
         if (hol != null) lines.Add(hol);
+        if (Settings.Current.ShowHijri && Services.Commands.Hijri(now.Date) is { } hj) lines.Add(hj);
         foreach (var c in Settings.Current.WorldClocks)
             if (Services.WorldClock.At(c, DateTime.UtcNow, out var t, out var day, out _))
                 lines.Add($"{c} {t}" + (day.Length > 0 && !string.Equals(day, now.ToString("dddd", L.Culture), StringComparison.OrdinalIgnoreCase) ? $", {day}" : ""));
         var next = Services.Reminders.All.FirstOrDefault();
         if (next != null)
             lines.Add(L.T("Pengingat ", "Reminder ") + Services.Reminders.WhenText(next.When.ToLocalTime(), now) + (next.Text.Length > 0 ? ": " + next.Text : ""));
+        int notes = Settings.Current.Notes.Count;
+        if (notes > 0) lines.Add(L.T($"{notes} catatan menunggu", $"{notes} note{(notes > 1 ? "s" : "")} waiting"));
         Tip = string.Join("\n", lines);
         // Titik kecil di pojok jam saat ada pengingat dalam satu jam ke depan.
         bool soon = next != null && next.When.ToLocalTime() - now < TimeSpan.FromHours(1);
@@ -376,7 +379,9 @@ public sealed class ClockButton : BarButton
             var fd = new FormattedText(L.T("Fokus  ", "Focus  ") + now.ToString("HH:mm", Id), Id, FlowDirection.LeftToRight, Reg, 11, new SolidColorBrush(Tone.Ash));
             return (ft, fd);
         }
-        var time = now.ToString(Settings.Current.ShowSeconds ? "HH:mm:ss" : "HH:mm", Id);
+        var time = Settings.Current.Clock12
+            ? now.ToString(Settings.Current.ShowSeconds ? "h:mm:ss tt" : "h:mm tt", CultureInfo.InvariantCulture)
+            : now.ToString(Settings.Current.ShowSeconds ? "HH:mm:ss" : "HH:mm", Id);
         var t = new FormattedText(time, Id, FlowDirection.LeftToRight, Bold, 13, new SolidColorBrush(Tone.Bone));
         FormattedText? d = null;
         if (Settings.Current.ShowDate)

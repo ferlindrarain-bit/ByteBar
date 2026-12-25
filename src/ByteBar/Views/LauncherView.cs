@@ -55,6 +55,29 @@ public sealed class LauncherView : Grid
         (L.T("Pengelola Tugas", "Task Manager"), "taskmgr.exe", "task manager pengelola tugas proses"),
         (L.T("Panel Kontrol", "Control Panel"), "control.exe", "control panel kontrol"),
         (L.T("Pengaturan Windows", "Windows settings"), "ms-settings:", "pengaturan settings setelan"),
+        (L.T("Pemberitahuan", "Notifications"), "ms-settings:notifications", "pemberitahuan notifikasi notification jangan ganggu"),
+        (L.T("Lampu malam", "Night light"), "ms-settings:nightlight", "lampu malam night light mata hangat"),
+        (L.T("Mouse", "Mouse"), "ms-settings:mousetouchpad", "mouse kursor scroll gulir"),
+        (L.T("Touchpad", "Touchpad"), "ms-settings:devices-touchpad", "touchpad gestur gesture laptop"),
+        (L.T("Keyboard dan bahasa", "Language and keyboard"), "ms-settings:regionlanguage", "bahasa keyboard papan ketik language region wilayah"),
+        (L.T("Printer", "Printers"), "ms-settings:printers", "printer cetak scanner pindai"),
+        (L.T("Aplikasi default", "Default apps"), "ms-settings:defaultapps", "default bawaan browser pembuka"),
+        (L.T("Privasi", "Privacy"), "ms-settings:privacy", "privasi privacy izin kamera mikrofon lokasi"),
+        (L.T("Kamera", "Camera"), "ms-settings:privacy-webcam", "kamera webcam camera"),
+        (L.T("Mikrofon", "Microphone"), "ms-settings:privacy-microphone", "mikrofon microphone mic"),
+        (L.T("Lokasi", "Location"), "ms-settings:privacy-location", "lokasi location gps"),
+        (L.T("Layar kunci", "Lock screen"), "ms-settings:lockscreen", "layar kunci lock screen"),
+        (L.T("Tema", "Themes"), "ms-settings:themes", "tema theme ikon kursor"),
+        (L.T("Font", "Fonts"), "ms-settings:fonts", "font huruf typeface"),
+        ("VPN", "ms-settings:network-vpn", "vpn jaringan pribadi"),
+        (L.T("Hotspot seluler", "Mobile hotspot"), "ms-settings:network-mobilehotspot", "hotspot tethering berbagi internet"),
+        (L.T("Mode pesawat", "Airplane mode"), "ms-settings:network-airplanemode", "pesawat airplane flight"),
+        (L.T("Papan klip Windows", "Clipboard"), "ms-settings:clipboard", "papan klip clipboard riwayat win v"),
+        (L.T("Masuk dengan sidik jari atau PIN", "Sign-in options"), "ms-settings:signinoptions", "sidik jari fingerprint pin wajah face hello masuk"),
+        (L.T("Pemulihan", "Recovery"), "ms-settings:recovery", "pemulihan recovery reset ulang"),
+        (L.T("Tentang komputer ini", "About this PC"), "ms-settings:about", "tentang spesifikasi spek ram prosesor nama komputer about"),
+        (L.T("Aksesibilitas", "Accessibility"), "ms-settings:easeofaccess", "aksesibilitas teks besar kontras narator accessibility"),
+        (L.T("Mode game", "Game mode"), "ms-settings:gaming-gamemode", "game mode permainan gaming"),
     };
 
     public LauncherView(ISystemSource src)
@@ -287,6 +310,24 @@ public sealed class LauncherView : Grid
         }
         else if (Calc.TryEval(q, out var v))
             items.Add((1000, new LaunchItem { Name = "= " + Calc.Format(v), Kind = "calc", Subtitle = L.T("Tekan Enter untuk menyalin hasilnya", "Press Enter to copy the result"), Path = Calc.Format(v) }));
+        if (items.Count == 0 && DeviceAnswer(q, lq) is { } dev) items.Add((1000, dev));
+        if (items.Count == 0 && lq is "pengingat" or "reminders" or "daftar pengingat")
+        {
+            int ri = 0;
+            foreach (var r in Reminders.All)
+            {
+                var rp = Reminders.RepeatText(r);
+                var w = r.When.ToLocalTime();
+                var armed = _armedCmd == "rem:" + r.GetHashCode();
+                items.Add((990 - ri++, new LaunchItem
+                {
+                    Name = r.Text.Length > 0 ? r.Text : L.T("Pengingat", "Reminder"), Kind = "remitem", Data = r, Glyph = "bell", Path = "rem:" + r.GetHashCode(),
+                    Subtitle = armed ? L.T("Tekan Enter sekali lagi untuk membatalkannya.", "Press Enter again to cancel it.")
+                        : $"{Reminders.WhenText(w, now)}, {Reminders.InText(w - now)}" + (rp.Length > 0 ? $", {rp}" : "") + L.T(". Enter dua kali untuk membatalkan.", ". Enter twice to cancel."),
+                }));
+            }
+            if (ri == 0) items.Add((990, new LaunchItem { Name = L.T("Belum ada pengingat", "No reminders yet"), Kind = "example", Path = L.T("ingatkan 10 menit lagi ", "remind me in 10 min "), Subtitle = L.T("Pilih untuk mencoba memasang satu.", "Pick this to try setting one.") }));
+        }
         if (items.Count == 0)
         {
             int ai = 0;
@@ -348,7 +389,7 @@ public sealed class LauncherView : Grid
         var top = items.OrderByDescending(x => x.score).ThenBy(x => x.item.Name, StringComparer.OrdinalIgnoreCase).Take(9).Select(x => x.item).ToList();
         if (top.Count > 0)
         {
-            var firstHead = top[0].Kind switch { "calc" or "convert" or "info" or "secret" => L.T("Hasil", "Result"), "power" => L.T("Perintah", "Command"), "web" or "open" => L.T("Buka", "Open"), "remind" => L.T("Pengingat", "Reminder"), "clock" => L.T("Jam dunia", "World clock"), "note" or "noteitem" => L.T("Catatan", "Notes"), "clip" when askClips => L.T("Baru disalin", "Recently copied"), _ => L.T("Paling cocok", "Best match") };
+            var firstHead = top[0].Kind switch { "calc" or "convert" or "info" or "secret" => L.T("Hasil", "Result"), "power" or "device" => L.T("Perintah", "Command"), "remitem" => L.T("Pengingat", "Reminders"), "web" or "open" => L.T("Buka", "Open"), "remind" => L.T("Pengingat", "Reminder"), "clock" => L.T("Jam dunia", "World clock"), "note" or "noteitem" => L.T("Catatan", "Notes"), "clip" when askClips => L.T("Baru disalin", "Recently copied"), _ => L.T("Paling cocok", "Best match") };
             _body.Children.Add(Ui.Head(firstHead));
             _body.Children.Add(Row(top[0], true));
             foreach (var grp in top.Skip(1).GroupBy(GroupName).OrderBy(g => g.Key == firstHead ? -1 : g.Key == L.T("Aplikasi", "Apps") ? 0 : 1))
@@ -377,6 +418,66 @@ public sealed class LauncherView : Grid
         });
     }
 
+    private static readonly System.Text.RegularExpressions.Regex VolRx = new(@"^(?:volume|vol|suara)\s+(?<n>\d{1,3})\s*%?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    private static readonly System.Text.RegularExpressions.Regex BrightRx = new(@"^(?:kecerahan|terang layar|brightness)\s+(?<n>\d{1,3})\s*%?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    private static readonly System.Text.RegularExpressions.Regex FocusRx = new(@"^(?:fokus|focus)\s+(?<n>\d{1,3})(?:\s*(?:menit|mnt|min|minutes?))?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>Jawaban yang memakai keadaan komputer: volume, kecerahan, tema, folder, fokus, cuaca, baterai.</summary>
+    private LaunchItem? DeviceAnswer(string q, string lq)
+    {
+        LaunchItem Do(string name, string sub, string key, string glyph) => new() { Name = name, Subtitle = sub, Kind = "device", Path = key, Glyph = glyph };
+        var m = VolRx.Match(lq);
+        if (m.Success && int.Parse(m.Groups["n"].Value) is int v && v <= 100)
+            return Do(L.T($"Atur volume ke {v}%", $"Set volume to {v}%"), L.T($"Sekarang {(int)Math.Round(_src.Status.Volume * 100)}%. Tekan Enter.", $"Now {(int)Math.Round(_src.Status.Volume * 100)}%. Press Enter."), "vol:" + v, "music");
+        if (lq is "bisu" or "mute" or "bisukan" or "senyap")
+            return Do(L.T("Bisukan suara", "Mute"), L.T("Tekan Enter. Ketik bunyikan untuk menyalakannya lagi.", "Press Enter. Type unmute to turn it back on."), "mute", "music");
+        if (lq is "bunyikan" or "unmute" or "nyalakan suara")
+            return Do(L.T("Nyalakan suara", "Unmute"), L.T("Tekan Enter.", "Press Enter."), "unmute", "music");
+        m = BrightRx.Match(lq);
+        if (m.Success && int.Parse(m.Groups["n"].Value) is int b && b <= 100)
+            return _src.Brightness == null
+                ? Do(L.T("Kecerahan tidak bisa diatur di sini", "Brightness can't be set here"), L.T("Layar ini tidak mengizinkan Windows mengatur kecerahannya. Pakai tombol di monitor.", "This screen doesn't let Windows change its brightness. Use the monitor's buttons."), "", "sun")
+                : Do(L.T($"Atur kecerahan ke {b}%", $"Set brightness to {b}%"), L.T($"Sekarang {_src.Brightness}%. Tekan Enter.", $"Now {_src.Brightness}%. Press Enter."), "bright:" + b, "sun");
+        if (lq is "mode gelap" or "dark mode" or "tema gelap")
+            return Do(L.T("Pakai mode gelap", "Use dark mode"), L.T("Tema Windows jadi gelap. Tekan Enter.", "Windows switches to dark. Press Enter."), "dark", "moon");
+        if (lq is "mode terang" or "light mode" or "tema terang")
+            return Do(L.T("Pakai mode terang", "Use light mode"), L.T("Tema Windows jadi terang. Tekan Enter.", "Windows switches to light. Press Enter."), "light", "sun");
+        if (lq is "tampilkan desktop" or "show desktop" or "sembunyikan jendela")
+            return Do(L.T("Tampilkan desktop", "Show desktop"), L.T("Sembunyikan semua jendela. Tekan Enter.", "Hides every window. Press Enter."), "desktop", "desktop");
+        if (lq is "tangkap layar" or "screenshot" or "snip" or "potong layar")
+            return Do(L.T("Tangkap sebagian layar", "Snip part of the screen"), L.T("Pilih bagian layar, hasilnya tersalin. Tekan Enter.", "Pick part of the screen and it's copied. Press Enter."), "snip", "snip");
+        (string folder, string id, string en)? f = lq switch
+        {
+            "unduhan" or "downloads" or "download" or "folder unduhan" => ("downloads", "Unduhan", "Downloads"),
+            "dokumen" or "documents" or "folder dokumen" => ("documents", "Dokumen", "Documents"),
+            "gambar" or "pictures" or "foto" or "folder gambar" => ("pictures", "Gambar", "Pictures"),
+            "musik" or "music" or "folder musik" => ("music", "Musik", "Music"),
+            "video" or "videos" or "folder video" => ("videos", "Video", "Videos"),
+            "folder desktop" => ("desktopdir", "Desktop", "Desktop"),
+            _ => null,
+        };
+        if (f is { } ff) return Do(L.T($"Buka folder {ff.id}", $"Open {ff.en}"), L.T("Folder di komputer ini", "A folder on this PC"), "folder:" + ff.folder, "folder");
+        m = FocusRx.Match(lq);
+        if (m.Success && int.Parse(m.Groups["n"].Value) is int fm && fm is >= 1 and <= 240)
+            return Do(L.T($"Mulai fokus {fm} menit", $"Focus for {fm} minutes"), L.T("Jam di bar menghitung mundur dan aplikasi yang minta perhatian ditahan dulu. Tekan Enter.", "The clock counts down and apps asking for attention wait. Press Enter."), "focus:" + fm, "timer");
+        if (lq is "berhenti fokus" or "stop fokus" or "stop focus" or "selesai fokus" && FocusTimer.Running)
+            return Do(L.T("Hentikan fokus", "Stop focus"), L.T($"Sisa {FocusTimer.LeftText}. Tekan Enter.", $"{FocusTimer.LeftText} left. Press Enter."), "focusstop", "timer");
+        if (lq is "cuaca" or "weather" or "cuaca hari ini" or "suhu")
+        {
+            var w = Weather.Current;
+            if (w == null) return Do(L.T("Cuaca belum tersedia", "No weather yet"), Weather.Note.Length > 0 ? Weather.Note : L.T("Nyalakan cuaca di Pengaturan > Perilaku.", "Turn on weather in Settings > Behavior."), "", "cloud");
+            return new LaunchItem { Name = $"{Weather.Deg(w.Temp)} {Weather.Label(w.Code).ToLower(L.Culture)}", Subtitle = Weather.Summary(w) + L.T(". Enter membuka kalender dan perkiraannya.", ". Enter opens the calendar and forecast."), Kind = "device", Path = "calendar", Glyph = "cloud" };
+        }
+        if (lq is "baterai" or "battery" or "batre")
+        {
+            var st = _src.Status;
+            if (!st.HasBattery) return Do(L.T("Tidak ada baterai", "No battery"), L.T("Komputer ini memakai listrik langsung.", "This PC runs on mains power."), "", "bolt");
+            var left = st.BatteryMinutes > 0 && !st.Charging ? L.T($", sisa sekitar {Commands.Span(TimeSpan.FromMinutes(st.BatteryMinutes))}", $", about {Commands.Span(TimeSpan.FromMinutes(st.BatteryMinutes))} left") : "";
+            return Do(L.T($"Baterai {st.Battery}%", $"Battery {st.Battery}%"), (st.Charging ? L.T("Sedang diisi", "Charging") : L.T("Tidak diisi", "Not charging")) + left + L.T(". Enter membuka pengaturan baterai.", ". Enter opens battery settings."), "uri:ms-settings:batterysaver", "bolt");
+        }
+        return null;
+    }
+
     /// <summary>Sapaan dan ringkasan singkat hari ini di atas beranda Start.</summary>
     private Control Greeting()
     {
@@ -387,6 +488,15 @@ public sealed class LauncherView : Grid
         int sp = name.IndexOf(' ');
         if (sp > 0) name = name[..sp];
         var hello = name.Length > 0 ? L.T($"Selamat {part}, {name}", $"Good {part}, {name}") : L.T($"Selamat {part}", $"Good {part}");
+        // Ucapan khusus di hari besar.
+        var wish = (now.Month, now.Day) switch
+        {
+            (12, 25) => L.T("Selamat Hari Natal", "Merry Christmas"),
+            (1, 1) => L.T("Selamat Tahun Baru", "Happy New Year"),
+            (8, 17) => L.T("Dirgahayu Indonesia", "Happy Independence Day"),
+            _ => null,
+        };
+        if (wish != null && Settings.Current.ShowHolidays) hello = name.Length > 0 ? $"{wish}, {name}" : wish;
         var bits = new List<string>();
         var w = Weather.Current;
         if (w != null && Settings.Current.WeatherOn)
@@ -431,6 +541,12 @@ public sealed class LauncherView : Grid
         ("salin", "Teks yang baru kamu salin", "Text you copied recently"),
         ("ip", "Alamat IP, juga \"menyala\" untuk lama komputer menyala", "Your IP address, also \"uptime\""),
         ("kunci", "Kunci, tidur, mulai ulang, atau matikan komputer", "Lock, sleep, restart or shut down"),
+        ("volume 30", "Atur volume, kecerahan, mode gelap, atau mulai fokus 40 menit", "Set volume, brightness, dark mode, or focus for 40 minutes"),
+        ("terbilang 1500000", "Angka jadi kata-kata, misalnya untuk kuitansi", "A number in words"),
+        ("diskon 30% 250000", "Harga setelah diskon, juga pajak dan bagi rata", "Price after a discount, also tax and splitting a bill"),
+        ("umur 17 agustus 1995", "Umur dan ulang tahun berikutnya", "Age and next birthday"),
+        ("ingatkan nanti malam telepon ibu", "Pengingat dengan pagi, siang, sore, malam, atau minggu depan", "Reminders for this evening, tomorrow morning or next week"),
+        ("pengingat", "Semua pengingat yang menunggu", "Every reminder that's waiting"),
         ("bluetooth", "Langsung ke halaman Pengaturan Windows", "Jump to a Windows settings page"),
     };
 
@@ -469,6 +585,11 @@ public sealed class LauncherView : Grid
         "sandi" => "password",
         "yt lagu santai" => "yt chill music",
         "kunci" => "lock",
+        "terbilang 1500000" => "in words 1500000",
+        "diskon 30% 250000" => "250000 off 30%",
+        "umur 17 agustus 1995" => "age 17 august 1995",
+        "ingatkan nanti malam telepon ibu" => "remind me tonight call mom",
+        "pengingat" => "reminders",
         _ => q,
     };
 
@@ -481,7 +602,8 @@ public sealed class LauncherView : Grid
         "barsetting" => L.T("Pengaturan", "Settings"),
         "info" or "secret" or "calc" or "convert" => L.T("Hasil", "Result"),
         "web" or "open" => L.T("Buka", "Open"),
-        "power" => L.T("Perintah", "Command"),
+        "power" or "device" => L.T("Perintah", "Command"),
+        "remitem" => L.T("Pengingat", "Reminders"),
         _ => L.T("Aplikasi", "Apps"),
     };
 
@@ -526,7 +648,7 @@ public sealed class LauncherView : Grid
             "clock" => Badge("clock"),
             "setting" => Badge(it.Path.StartsWith("ms-settings") ? "gear" : "window"),
             "web" or "open" or "info" or "secret" or "power" when it.Glyph is { } gl && gl.StartsWith("color:") => Swatch(gl[6..]),
-            "web" or "open" or "info" or "secret" or "power" when it.Glyph != null => Badge(it.Glyph!),
+            "web" or "open" or "info" or "secret" or "power" or "device" or "remitem" when it.Glyph != null => Badge(it.Glyph!),
             "web" => Badge("globe"),
             "barsetting" => Badge("gear"),
             _ => new Image { Source = _src.GetIcon(it.IconSource), Width = 28, Height = 28 },
@@ -624,11 +746,18 @@ public sealed class LauncherView : Grid
                     Item(L.T("Hapus semua riwayat salinan", "Clear copy history"), () => { Clips.Clear(); Refresh(); }),
                 };
                 break;
+            case "remitem":
+                menu.ItemsSource = new object[]
+                {
+                    Item(L.T("Batalkan pengingat", "Cancel reminder"), () => { if (it.Data is Reminder rr) Reminders.Remove(rr); Refresh(); }),
+                };
+                break;
             case "noteitem":
                 menu.ItemsSource = new object[]
                 {
                     Item(L.T("Salin", "Copy"), () => Run(it)),
                     Item(L.T("Hapus catatan", "Delete note"), () => { if (it.Data is Note n) Notes.Remove(n); Refresh(); }),
+                    Item(L.T("Salin semua catatan", "Copy all notes"), () => { _src.CopyText(string.Join(Environment.NewLine, Notes.All.Select(x => "- " + x.Text))); Close?.Invoke(); }),
                 };
                 break;
             default:
@@ -678,6 +807,15 @@ public sealed class LauncherView : Grid
                 Close?.Invoke();
                 _src.Launch(it.Path);
                 break;
+            case "device":
+                RunDevice(it.Path);
+                break;
+            case "remitem":
+                if (_armedCmd != it.Path) { _armedCmd = it.Path; Refresh(); return; }
+                if (it.Data is Reminder rr) Reminders.Remove(rr);
+                _armedCmd = null;
+                Refresh();
+                break;
             case "barsetting":
                 Close?.Invoke();
                 OpenSettingsAt?.Invoke(it.Path);
@@ -717,6 +855,44 @@ public sealed class LauncherView : Grid
                 break;
         }
     }
+
+    private void RunDevice(string key)
+    {
+        if (key.Length == 0) return;
+        Close?.Invoke();
+        var i = key.IndexOf(':');
+        var (k, arg) = i > 0 ? (key[..i], key[(i + 1)..]) : (key, "");
+        switch (k)
+        {
+            case "vol": _src.SetVolume(int.Parse(arg) / 100.0); break;
+            case "mute": if (!_src.Status.Muted) _src.ToggleMute(); break;
+            case "unmute": if (_src.Status.Muted) _src.ToggleMute(); break;
+            case "bright": _src.SetBrightness(int.Parse(arg)); break;
+            case "dark": _src.SetDarkMode(true); break;
+            case "light": _src.SetDarkMode(false); break;
+            case "desktop": _src.ShowDesktop(); break;
+            case "snip": _src.OpenUri("ms-screenclip:"); break;
+            case "uri": _src.OpenUri(arg); break;
+            case "calendar": OpenCalendar?.Invoke(); break;
+            case "focus": FocusTimer.Start(int.Parse(arg)); break;
+            case "focusstop": FocusTimer.Stop(); break;
+            case "folder":
+                var sf = arg switch
+                {
+                    "documents" => Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                    "pictures" => Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),
+                    "music" => Environment.GetFolderPath(Environment.SpecialFolder.MyMusic),
+                    "videos" => Environment.GetFolderPath(Environment.SpecialFolder.MyVideos),
+                    "desktopdir" => Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+                    _ => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
+                };
+                _src.Launch(sf);
+                break;
+        }
+    }
+
+    /// <summary>Membuka kalender (dari jawaban cuaca).</summary>
+    public Action? OpenCalendar { get; set; }
 
     /// <summary>Aplikasi dijalankan dari panel (supaya tombolnya di bar bisa melompat).</summary>
     public event Action<LaunchItem>? Launched;

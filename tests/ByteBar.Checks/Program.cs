@@ -234,6 +234,124 @@ File.WriteAllText(f, "{\"SearchEngine\":\"Altavista\",\"Reminders\":[{\"Text\":\
 Settings.Load();
 Check("engine fix", Settings.Current.SearchEngine == "Google" && Settings.Current.Reminders[0].Repeat == "");
 }
+
+{
+// ---------- 2.1 ----------
+var now = new DateTime(2026,12,25,15,40,0); // Jumat
+LaunchItem? A2(string q) => Commands.Answer(q, now).FirstOrDefault();
+void T(string q, Func<LaunchItem?, bool> ok) { var a = A2(q); if (!ok(a)) { fail++; Console.WriteLine($"GAGAL T '{q}' -> {a?.Kind} '{a?.Name}' / {a?.Path} / {a?.Subtitle}"); } }
+T("base64 halo", a => a?.Path == "aGFsbw==");
+T("dari base64 aGFsbw==", a => a?.Path == "halo");
+T("dari base64 ###", a => a != null && a.Path == "");
+T("url encode a b&c", a => a?.Path == "a%20b%26c");
+T("url decode a%20b", a => a?.Path == "a b");
+T("sha256 abc", a => a?.Path == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+T("md5 abc", a => a?.Path == "900150983cd24fb0d6963f7d28e17f72");
+T("huruf besar halo dunia", a => a?.Path == "HALO DUNIA");
+T("huruf kecil HALO", a => a?.Path == "halo");
+T("judul halo dunia indah", a => a?.Path == "Halo Dunia Indah");
+T("balik halo", a => a?.Path == "olah");
+T("lorem", a => a != null && a.Path.StartsWith("Lorem ipsum"));
+T("255 ke hex", a => a?.Name == "0xFF" && a.Path == "FF");
+T("10 ke biner", a => a?.Name == "0b1010");
+T("0xff", a => a?.Path == "255");
+T("hex 4096", a => a?.Name == "0x1000");
+T("0b1010 ke desimal", a => a?.Path == "10");
+T("romawi 2026", a => a?.Path == "MMXXVI");
+T("romawi xiv", a => a?.Path == "14");
+T("romawi iiii", a => a == null);
+T("romawi 4000", a => a == null);
+T("terbilang 1500000", a => a?.Path == "satu juta lima ratus ribu");
+T("terbilang 1111", a => a?.Path == "seribu seratus sebelas");
+T("terbilang 2019", a => a?.Path == "dua ribu sembilan belas");
+T("terbilang 0", a => a?.Path == "nol");
+T("terbilang 1.000.000.000", a => a?.Path == "satu miliar");
+T("rata-rata 7 8 9", a => a?.Path == "8");
+T("jumlahkan 1,5 2,5", a => a?.Path == "4");
+T("max 3; 9; 4", a => a?.Path == "9");
+T("97 prima", a => a != null && a.Name == "97 bilangan prima");
+T("prima 91", a => a != null && a.Name == "91 bukan bilangan prima" && a.Subtitle!.Contains("7"));
+T("fpb 12 18", a => a?.Path == "6");
+T("kpk 4 6", a => a?.Path == "12");
+T("25 dari 80 berapa persen", a => a?.Path == "31,25%");
+T("dari 80 ke 100", a => a?.Path == "+25%");
+T("turun dari 200 ke 150", a => a?.Path == "-25%");
+T("diskon 30% 250000", a => a?.Path == "175.000");
+T("250000 diskon 30%", a => a?.Path == "175.000");
+T("ppn 11% 100000", a => a?.Path == "111.000");
+T("bagi 150000 ke 4 orang", a => a?.Path == "37.500");
+T("100000 dibagi 3 orang", a => a?.Path == "33.333,34");
+T("jam 9 sampai 17.30", a => a?.Path == "8 jam 30 menit");
+T("22.00 - 06.00", a => a?.Path == "8 jam 0 menit");
+T("15.00 wib ke wit", a => a?.Path == "17.00 WIT");
+T("jam 1 wita ke wib", a => a?.Path == "00.00 WIB");
+T("unix 0", a => a == null);
+T("unix 1700000000", a => a != null && a.Subtitle!.Contains("2023-11-14 22:13:20"));
+T("unix", a => a != null && long.TryParse(a.Path, out _));
+T("hijriah", a => a != null && a.Path.EndsWith(" H") && a.Path.Contains("1448"));
+T("umur 17 agustus 1995", a => a?.Path == "31 tahun");
+T("umur 2000", a => a?.Path == "26 tahun");
+T("umur 2099", a => a == null);
+T("hari kerja sampai 31 desember", a => a?.Path == "4 hari kerja");
+T("kabisat 2028", a => a != null && a.Name == "2028 tahun kabisat");
+T("kabisat 2100", a => a != null && a.Name == "2100 bukan tahun kabisat");
+T("berapa hari februari 2028", a => a?.Path == "29");
+T("hari di april", a => a?.Path == "30");
+T("zodiak 17 agustus", a => a?.Path == "Leo");
+T("zodiak 1 januari", a => a?.Path == "Capricorn");
+T("shio 2024", a => a?.Path == "Naga");
+T("kertas a4", a => a?.Path == "210 x 297 mm");
+T("f4", a => a?.Path == "215 x 330 mm");
+T("pin", a => a?.Kind == "secret" && a.Path.Length == 6 && a.Path.All(char.IsDigit));
+T("pin 8", a => a?.Path.Length == 8);
+T("warna acak", a => a != null && a.Path.StartsWith("#") && a.Path.Length == 7);
+T("pilih nasi, mie, bakso", a => a?.Path is "Nasi" or "Mie" or "Bakso");
+T("pilih teh atau kopi", a => a?.Path is "Teh" or "Kopi");
+T("pilih x", a => a == null);
+T("chrome", a => a == null);
+T("100", a => a == null);
+foreach (var q in new[] { "base64 ", "romawi ", "terbilang 99999999999999999", "rata-rata", "fpb 0 0", "kpk 999999999999 999999999998 999999999997", "unix 99999999999999", "jam 25 sampai 3", "umur ", "hari kerja sampai 1 januari 2040", "zodiak 31 februari", "pilih " + string.Join(",", Enumerable.Range(0, 80)), "dari 0 ke 5", "25 dari 0 berapa persen", "prima 999999999999989" })
+  try { Commands.Answer(q, now); } catch (Exception e) { fail++; Console.WriteLine($"GAGAL aneh2 '{q[..Math.Min(q.Length, 20)]}' {e.GetType().Name}"); }
+
+// Pengingat 2.1
+void R2(string q, string? exp, string? txt = null) {
+  bool ok = ReminderParser.TryParse(q, now, out var w, out var t, out _, out _);
+  var got = ok ? w.ToString("yyyy-MM-dd HH:mm") : null;
+  if (got != exp || (txt != null && t != txt)) { fail++; Console.WriteLine($"GAGAL R2 '{q}' -> {got} '{t}' (mau {exp} '{txt}')"); }
+}
+R2("ingatkan nanti malam telepon ibu", "2026-12-25 19:00", "Telepon ibu");
+R2("ingatkan nanti pagi olahraga", "2026-12-26 07:00", "Olahraga");
+R2("ingatkan besok pagi lari", "2026-12-26 07:00", "Lari");
+R2("ingatkan besok malam nonton", "2026-12-26 19:00", "Nonton");
+R2("ingatkan minggu depan bayar asuransi", "2027-01-01 09:00", "Bayar asuransi");
+R2("ingatkan bulan depan perpanjang domain", "2027-01-25 09:00", "Perpanjang domain");
+R2("ingatkan akhir pekan cuci mobil", "2026-12-26 09:00", "Cuci mobil");
+R2("ingatkan hari minggu depan jam 8 misa", "2026-12-27 08:00", "Misa");
+R2("ingatkan jam 5 telepon ibu soal acara minggu depan", "2026-12-25 17:00", "Telepon ibu soal acara minggu depan");
+R2("remind me tonight call mom", "2026-12-25 19:00", "Call mom");
+R2("remind me next week renew passport", "2027-01-01 09:00", "Renew passport");
+Settings.Current.ReminderHour = 7;
+R2("ingatkan besok bayar listrik", "2026-12-26 07:00", "Bayar listrik");
+Settings.Current.ReminderHour = 9;
+
+// Satuan dan kota 2.1
+void U(string q, string exp) { if (!Units.TryConvert(q, out var r, out _) || r != exp) { fail++; Console.WriteLine($"GAGAL U '{q}' -> {r} (mau {exp})"); } }
+U("2 sdm ke ml", "30 ml");
+U("1 cup ke sdt", "47,318 sdt");
+U("100 mbps ke mb/s", "11,921 MB/s");
+U("1 gbit ke mb", "119,209 MB");
+U("2 kuintal ke kg", "200 kg");
+U("1 mil laut ke km", "1,852 km");
+U("1 dekade ke tahun", "10 tahun");
+U("500 nm ke µm", "0,5 µm");
+U("1 mach ke km/jam", "1.234,8 km/jam");
+U("10 stone ke kg", "63,503 kg");
+Check("kota baru", WorldClock.At("Kyiv", DateTime.UtcNow, out _, out _, out _) && WorldClock.TryAnswer("jam bogota", DateTime.UtcNow, out _, out _, out _));
+Check("hijri func", Commands.Hijri(new DateTime(2026,12,25))?.StartsWith("6 Rajab 1448") == true || Commands.Hijri(new DateTime(2026,12,25))?.Contains("Rajab 1448") == true);
+Check("roman roundtrip", Enumerable.Range(1, 3999).All(i => Commands.FromRoman(Commands.ToRoman(i)) == i));
+Check("terbilang belas", Commands.Terbilang(12) == "dua belas" && Commands.Terbilang(10) == "sepuluh" && Commands.Terbilang(100) == "seratus" && Commands.Terbilang(1000) == "seribu" && Commands.Terbilang(21000) == "dua puluh satu ribu");
+Check("words en", Commands.WordsEn(1512) == "one thousand five hundred twelve");
+}
 try { Directory.Delete(dir, true); } catch { }
 Console.WriteLine(fail == 0 ? "SEMUA LULUS" : $"{fail} gagal");
 return fail == 0 ? 0 : 1;

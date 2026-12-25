@@ -1,6 +1,101 @@
-# Byte Bar 2.0.0
+# Byte Bar 2.1.0
 
 Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte ada di atas layar, Byte Bar di bawah, jadi keduanya tidak saling menutupi.
+
+## Yang baru di 2.1.0
+
+Lebih dari 100 tambahan baru. Ketik **?** di Start untuk mencoba yang utama.
+
+### Start: alat teks
+
+- `base64 halo` mengubah teks ke base64, dan `dari base64 aGFsbw==` mengembalikannya.
+- `url encode teks` dan `url decode teks` untuk alamat web.
+- `sha256 teks`, `sha1 teks`, dan `md5 teks` untuk sidik teks.
+- `huruf besar teks`, `huruf kecil teks`, `judul teks` (setiap kata diawali huruf besar), dan `balik teks`.
+- `lorem` menyalin teks contoh untuk desain.
+
+### Start: angka
+
+- Basis bilangan: `255 ke hex`, `10 ke biner`, `64 ke oktal`, `0xff` atau `0b1010 ke desimal`.
+- Angka Romawi: `romawi 2026` jadi MMXXVI, dan `romawi xiv` jadi 14.
+- Terbilang: `terbilang 1500000` jadi "satu juta lima ratus ribu", cocok untuk kuitansi. Di tampilan bahasa Inggris hasilnya dalam bahasa Inggris.
+- `rata-rata 7 8 9`, `jumlahkan 1,5 2,5`, `max 3 9 4`, dan `min 3 9 4`.
+- `97 prima` atau `prima 91` (sekaligus menyebut pembaginya).
+- `fpb 12 18` dan `kpk 4 6`.
+- `25 dari 80 berapa persen` dan `dari 80 ke 100` (naik atau turun berapa persen).
+
+### Start: uang
+
+- `diskon 30% 250000` memberi harga akhir dan berapa yang dihemat.
+- `ppn 11% 100000` memberi harga termasuk pajak.
+- `bagi 150000 ke 4 orang` untuk patungan.
+
+### Start: waktu dan tanggal
+
+- `jam 9 sampai 17.30` memberi lamanya, termasuk yang melewati tengah malam seperti `22.00 - 06.00`.
+- `15.00 wib ke wit`, juga WITA, UTC, dan GMT.
+- `unix 1700000000` mengubah waktu Unix jadi tanggal, dan `unix` saja memberi waktu Unix sekarang.
+- `hijriah` untuk tanggal Hijriah hari ini, atau `hijriah 1 januari` untuk tanggal lain. Ini perkiraan, penetapan resmi bisa beda sehari.
+- `umur 17 agustus 1995` memberi umur dan ulang tahun berikutnya. `umur 2000` juga bisa.
+- `hari kerja sampai 31 desember` menghitung hari kerja tanpa Sabtu, Minggu, dan libur bertanggal tetap.
+- `kabisat 2028` dan `berapa hari februari 2028`.
+- `zodiak 17 agustus` dan `shio 2024`.
+
+### Start: iseng dan praktis
+
+- `kertas a4` (juga A0 sampai A6, B5, F4, Letter, Legal) memberi ukurannya dalam milimeter dan inci.
+- `pin` atau `pin 8` membuat PIN acak yang tidak masuk riwayat salinan.
+- `warna acak` dan `pilih nasi, mie, bakso` untuk mengundi.
+
+### Start: atur komputer
+
+- `volume 30`, `bisu`, dan `bunyikan`.
+- `kecerahan 70` (di layar yang mengizinkan Windows mengaturnya).
+- `mode gelap` dan `mode terang`.
+- `tampilkan desktop` dan `tangkap layar`.
+- `unduhan`, `dokumen`, `gambar`, `musik`, `video`, dan `folder desktop` langsung membuka foldernya.
+- `fokus 40` memulai fokus dengan menit pilihanmu, dan `berhenti fokus` menghentikannya.
+- `cuaca` dan `baterai` memberi keadaannya sekarang.
+- 23 halaman Pengaturan Windows baru bisa dicari, antara lain Pemberitahuan, Printer, Privasi, Kamera, Mikrofon, VPN, Hotspot, sidik jari dan PIN, Tentang komputer ini, dan Mode game.
+
+### Pengingat
+
+- `ingatkan nanti malam telepon ibu`, juga pagi, siang, dan sore.
+- `ingatkan besok pagi lari` dan `ingatkan besok malam nonton`.
+- `ingatkan minggu depan bayar asuransi`, `ingatkan bulan depan perpanjang domain`, dan `ingatkan akhir pekan cuci mobil`.
+- Ketik `pengingat` di Start untuk melihat semua pengingat. Enter dua kali, atau klik kanan, membatalkan yang dipilih.
+- Kartu pengingat kini bisa ditunda **10 menit**, **1 jam**, atau sampai **Besok**.
+- Jam untuk pengingat tanpa jam bisa dipilih: 07.00, 08.00, 09.00, atau 10.00 (Pengaturan > Perilaku > Pengingat).
+- Bunyi pengingat bisa dimatikan.
+
+### Kalender, jam, dan catatan
+
+- **Tulis catatan langsung di kalender:** kotak baru di bagian Catatan, ketik lalu Enter.
+- **Tanggal Hijriah** di bawah tanggal, di keterangan tanggal yang diklik, dan saat kursor diam di atas jam (Pengaturan > Perilaku > Tanggal Hijriah).
+- **Minggu dimulai hari Senin** (Pengaturan > Perilaku).
+- **Jam 12 jam** dengan AM dan PM di bar dan kalender (Pengaturan > Perilaku).
+- **Keyboard di kalender:** panah kiri dan kanan mengganti bulan, atas dan bawah mengganti tahun, Home kembali ke hari ini.
+- **Shift + roda mouse** melompat setahun, dan klik nama bulan kembali ke hari ini.
+- **Menu klik kanan jam** kini punya Pasang pengingat, Tulis catatan, Salin tanggal hari ini, dan Salin jam sekarang.
+- Petunjuk di jam kini juga menyebut jumlah catatan yang menunggu.
+- Klik kanan catatan di Start untuk **menyalin semua catatan** sekaligus.
+- Start menyapa dengan ucapan hari besar, misalnya "Selamat Hari Natal, Rain" pada 25 Desember.
+
+### Pusat cepat
+
+- Tiga ubin baru: **Mode pesawat**, **Suara**, dan **Pemberitahuan**.
+
+### Satuan dan kota
+
+- Dapur: `2 sdm ke ml`, `1 cup ke sdt`, juga pint, quart, dan fl oz.
+- Internet: `100 mbps ke mb/s`, juga kbps, Gbps, dan KB/s. Bit, kbit, Mbit, dan Gbit untuk ukuran data.
+- Lainnya: meter kubik, kuintal, stone, mil laut, mikrometer, nanometer, milidetik, bulan, dekade, abad, dan mach.
+- 13 kota baru di jam dunia: Bagdad, Kyiv, Warsawa, Wina, Brussel, Dublin, Vancouver, Lima, Bogota, Santiago, Casablanca, Brisbane, dan Adelaide.
+
+### Keandalan
+
+- Lebih dari 110 uji otomatis baru untuk semua tambahan ini, dijalankan di Windows oleh GitHub setiap ada perubahan.
+- Pemakaian RAM tetap rendah: sekitar 61 MB saat diam dan sekitar 74 MB setelah panel dibuka, diukur dengan data contoh.
 
 ## Yang baru di 2.0.0
 

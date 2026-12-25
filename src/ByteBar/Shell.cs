@@ -68,6 +68,7 @@ public sealed class Shell
 
         Launcher = new LauncherView(src) { Close = () => _launcherWin.Dismiss(), OpenSettings = () => OpenSettings?.Invoke(), OpenSettingsAt = page => OpenSettingsAt?.Invoke(page) };
         Launcher.Copied += text => ShortTip(text);
+        Launcher.OpenCalendar = () => Dispatcher.UIThread.Post(() => { var bw = PrimaryBar; if (bw != null) Toggle(_calWin, bw, bw.View.Clock, () => Calendar.Reset()); }, DispatcherPriority.Background);
         Launcher.Launched += it =>
         {
             // Tombol aplikasi yang disematkan ikut "melompat" saat dibuka dari Start.
@@ -640,7 +641,7 @@ public sealed class Shell
     private void OnReminderDue(IReadOnlyList<Services.Reminder> due, bool late)
     {
 #if WINDOWS
-        Native.MessageBeep(0x30);
+        if (Settings.Current.ReminderSound) Native.MessageBeep(0x30);
 #endif
         var bw = PrimaryBar;
         if (bw == null) return;
@@ -657,7 +658,8 @@ public sealed class Shell
         view.Snooze += mins =>
         {
             _alertWin.Dismiss();
-            var at = DateTime.Now.AddMinutes(mins);
+            // -1 berarti besok, pada jam pengingat pilihanmu.
+            var at = mins < 0 ? DateTime.Now.Date.AddDays(1).AddHours(Settings.Current.ReminderHour) : DateTime.Now.AddMinutes(mins);
             foreach (var r in due) Services.Reminders.Add(at, r.Text);
         };
         view.Done += () => _alertWin.Dismiss();
@@ -765,6 +767,11 @@ public sealed class Shell
                 }
             }
             f.Add(MenuView.Sep);
+            var nowc = DateTime.Now;
+            f.Add(new("bell", L.T("Pasang pengingat", "Set a reminder"), () => OpenLauncherWith(L.T("ingatkan ", "remind me "))));
+            f.Add(new("doc", L.T("Tulis catatan", "Write a note"), () => OpenLauncherWith(L.T("catat ", "note "))));
+            f.Add(new("copy", L.T("Salin tanggal hari ini", "Copy today's date"), () => Src.CopyText(Services.DatePhrase.Long(nowc.Date))));
+            f.Add(new("copy", L.T("Salin jam sekarang", "Copy the time"), () => Src.CopyText(Settings.Current.Clock12 ? DateTime.Now.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture) : DateTime.Now.ToString("HH.mm", L.Culture))));
             f.Add(new("calendar", L.T("Pengaturan tanggal dan waktu", "Date and time settings"), () => Src.OpenUri("ms-settings:dateandtime")));
             ShowMenu(bw, anchor, FocusTimer.Running ? L.T("Fokus " + FocusTimer.LeftText + " lagi", "Focus, " + FocusTimer.LeftText + " left") : L.T("Jam", "Clock"), f);
             return;

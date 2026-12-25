@@ -39,6 +39,24 @@ public static class ReminderParser
 
     public const int MaxDateDays = 366;
 
+    private static readonly Regex NextRx = new(@"(?<!hari\s)\b(?:(?:minggu|pekan)\s+depan|next\s+week|(?<mo>bulan\s+depan|next\s+month)|(?<we>akhir\s+pekan|akhir\s+minggu|(?:this\s+)?weekend))\b", O);
+    private static readonly Regex PartRx = new(@"\b(?:nanti\s+|this\s+|in\s+the\s+)?(?<p>pagi|siang|sore|malam|morning|afternoon|evening|tonight)\b", O);
+
+    /// <summary>Kata waktu dihitung hanya di depan kalimat, atau tepat sebelum jamnya.</summary>
+    private static bool Leading(string rest, Match m)
+    {
+        var before = Bare.Replace(Abs.Replace(rest[..m.Index], " "), " ");
+        before = Regex.Replace(before, @"\b(?:pada|on|di|nanti|this)\b", " ", O).Trim();
+        before = PartRx.Replace(before, " ").Trim();
+        var after = rest[(m.Index + m.Length)..];
+        return before.Length == 0 || Regex.IsMatch(after, @"^\s*(?:jam|pukul|pkl|at|@)\s*\d", O);
+    }
+
+    private static int PartHour(string p) => p.ToLowerInvariant() switch
+    {
+        "pagi" or "morning" => 7, "siang" => 12, "sore" or "afternoon" => 16, _ => 19,
+    };
+
     /// <summary>Kalau q adalah kalimat pengingat, beri waktunya (waktu lokal) dan isinya.</summary>
     public static bool TryParse(string q, DateTime now, out DateTime when, out string text, out bool isTimer) =>
         TryParse(q, now, out when, out text, out isTimer, out _);
@@ -103,18 +121,20 @@ public static class ReminderParser
                 }
                 rest = rest.Remove(dm.Index, dm.Length).Insert(dm.Index, " ");
             }
+            else if (NextRx.Match(rest) is { Success: true } nm && Leading(rest, nm))
+            {
+                // "minggu depan", "bulan depan", "akhir pekan".
+                day = nm.Groups["mo"].Success ? now.Date.AddMonths(1)
+                    : nm.Groups["we"].Success ? DatePhrase.Next(DayOfWeek.Saturday, now, now.DayOfWeek != DayOfWeek.Saturday && now.DayOfWeek != DayOfWeek.Sunday)
+                    : now.Date.AddDays(7);
+                rest = rest.Remove(nm.Index, nm.Length).Insert(nm.Index, " ");
+            }
             else
             {
                 var wm = DayRx.Match(rest);
                 // Nama hari dihitung hanya di depan kalimat atau tepat sebelum jamnya, supaya
                 // "ingatkan jam 3 telepon ibu soal acara minggu depan" tetap jam 3 hari ini.
-                if (wm.Success && !wm.Groups["lusa"].Success)
-                {
-                    var before = Bare.Replace(Abs.Replace(rest[..wm.Index], " "), " ");
-                    before = Regex.Replace(before, @"\b(?:pada|on|di)\b", " ", O).Trim();
-                    var after = rest[(wm.Index + wm.Length)..];
-                    if (before.Length > 0 && !Regex.IsMatch(after, @"^\s*(?:jam|pukul|pkl|at|@)\s*\d", O)) wm = Match.Empty;
-                }
+                if (wm.Success && !wm.Groups["lusa"].Success && !Leading(rest, wm)) wm = Match.Empty;
                 if (wm.Success)
                 {
                     if (wm.Groups["lusa"].Success) day = now.Date.AddDays(2);
@@ -149,17 +169,22 @@ public static class ReminderParser
         if (!tm.Success) tm = Bare.Match(rest);
         if (!tm.Success)
         {
-            // Tanpa jam: pukul 09.00 di hari yang disebut ("besok", "senin", "25 desember").
+            // Tanpa jam: jam pengingat pilihanmu (09.00) di hari yang disebut, atau pagi, siang, sore, malam.
+            var pm2 = PartRx.Match(rest);
+            int hour = pm2.Success ? PartHour(pm2.Groups["p"].Value) : Math.Clamp(Settings.Current.ReminderHour, 0, 23);
+            bool partOnly = pm2.Success && day == null && !tomorrow && repeat.Length == 0;
+            if (pm2.Success) rest = rest.Remove(pm2.Index, pm2.Length).Insert(pm2.Index, " ");
             if (day == null && !tomorrow)
             {
-                if (repeat.Length == 0) return false;
+                if (repeat.Length == 0 && !pm2.Success) return false;
                 day = now.Date;
             }
-            var b = (day ?? now.Date.AddDays(1)).AddHours(9);
+            var b = (day ?? now.Date.AddDays(1)).AddHours(hour);
             if (b <= now)
             {
                 if (repeat.Length > 0) b = Reminders.NextAfter(b, repeat, now);
                 else if (dayIsWeekday) b = b.AddDays(7);
+                else if (partOnly) b = b.AddDays(1);
                 else return false;
             }
             when = b;
@@ -385,12 +410,17 @@ public static class Units
         A("len", 0.3048, "kaki", "ft", "feet", "foot");
         A("len", 0.9144, "yard", "yd", "yards");
         A("len", 1609.344, "mil", "mi", "mile", "miles");
+        A("len", 1852, "mil laut", "nmi", "nautical mile", "nautical miles");
+        A("len", 1e-6, "µm", "mikrometer", "micrometer", "um", "mikron", "micron");
+        A("len", 1e-9, "nm", "nanometer", "nanometre");
         // Berat (gram)
         A("mass", 0.001, "mg", "miligram", "milligram");
         A("mass", 1, "g", "gr", "gram", "grams");
         A("mass", 100, "ons");
         A("mass", 1000, "kg", "kilo", "kilogram", "kilograms");
         A("mass", 1e6, "ton", "tons", "tonne");
+        A("mass", 1e5, "kuintal", "quintal");
+        A("mass", 6350.29318, "stone", "st");
         A("mass", 28.349523125, "oz", "ounce", "ounces");
         A("mass", 453.59237, "lb", "lbs", "pound", "pounds");
         // Isi (liter)
@@ -398,6 +428,12 @@ public static class Units
         A("vol", 1, "liter", "l", "litre", "liters", "litres");
         A("vol", 3.785411784, "galon", "gal", "gallon", "gallons");
         A("vol", 0.2365882365, "cup", "cups", "gelas");
+        A("vol", 0.015, "sdm", "sendok makan", "tbsp", "tablespoon", "tablespoons");
+        A("vol", 0.005, "sdt", "sendok teh", "tsp", "teaspoon", "teaspoons");
+        A("vol", 0.473176473, "pint", "pints", "pt");
+        A("vol", 0.946352946, "quart", "quarts", "qt");
+        A("vol", 0.0295735296, "fl oz", "floz", "fluid ounce", "fluid ounces");
+        A("vol", 1000, "m³", "m3", "kubik", "meter kubik", "cubic meter");
         // Waktu (detik)
         A("time", 1, "detik", "s", "sec", "secs", "second", "seconds", "dtk");
         A("time", 60, "menit", "min", "mins", "minute", "minutes", "mnt");
@@ -405,17 +441,32 @@ public static class Units
         A("time", 86400, "hari", "d", "day", "days");
         A("time", 604800, "minggu", "week", "weeks", "wk");
         A("time", 31536000, "tahun", "year", "years", "yr");
+        A("time", 0.001, "ms", "milidetik", "millisecond", "milliseconds");
+        A("time", 2629746, "bulan", "month", "months");
+        A("time", 315360000, "dekade", "decade", "decades", "dasawarsa");
+        A("time", 3153600000, "abad", "century", "centuries");
         // Data (byte, kelipatan 1024 seperti di Windows)
         A("data", 1, "B", "byte", "bytes");
         A("data", 1024, "KB", "kilobyte", "kilobytes", "kib");
         A("data", 1048576, "MB", "megabyte", "megabytes", "mib");
         A("data", 1073741824, "GB", "gigabyte", "gigabytes", "gib");
         A("data", 1099511627776, "TB", "terabyte", "terabytes", "tib");
+        A("data", 0.125, "bit", "bits");
+        A("data", 125, "kbit", "kilobit", "kilobits");
+        A("data", 125000, "Mbit", "megabit", "megabits");
+        A("data", 125000000, "Gbit", "gigabit", "gigabits");
+        // Kecepatan internet (byte per detik)
+        A("rate", 125, "kbps");
+        A("rate", 125000, "Mbps", "mbps");
+        A("rate", 125000000, "Gbps", "gbps");
+        A("rate", 1024, "KB/s", "kb/s", "kbs");
+        A("rate", 1048576, "MB/s", "mb/s", "mbs");
         // Kecepatan (meter per detik)
         A("speed", 1, "m/s", "m/detik", "mps");
         A("speed", 1 / 3.6, "km/jam", "km/j", "km/h", "kmh", "kph", "kmj");
         A("speed", 0.44704, "mph");
         A("speed", 0.514444, "knot", "knots", "kn");
+        A("speed", 343, "mach");
         // Luas (meter persegi)
         A("area", 1, "m²", "m2", "meter persegi");
         A("area", 1e-4, "cm²", "cm2");
@@ -476,7 +527,7 @@ public static class Units
         return s;
     }
 
-    private static bool TryNumber(string s, out double n)
+    public static bool TryNumber(string s, out double n)
     {
         // "1.500" dan "1,5" gaya Indonesia, "1,500.5" gaya Inggris.
         if (s.Contains(',') && s.Contains('.'))
@@ -560,6 +611,19 @@ public static class WorldClock
         (new[] { "mexico city", "meksiko", "mexico" }, "America/Mexico_City", "Mexico City"),
         (new[] { "buenos aires", "argentina" }, "America/Argentina/Buenos_Aires", "Buenos Aires"),
         (new[] { "honolulu", "hawaii" }, "Pacific/Honolulu", "Honolulu"),
+        (new[] { "baghdad", "bagdad", "irak", "iraq" }, "Asia/Baghdad", "Bagdad"),
+        (new[] { "kyiv", "kiev", "ukraina", "ukraine" }, "Europe/Kyiv", "Kyiv"),
+        (new[] { "warsawa", "warsaw", "polandia", "poland" }, "Europe/Warsaw", "Warsawa"),
+        (new[] { "wina", "vienna", "austria" }, "Europe/Vienna", "Wina"),
+        (new[] { "brussel", "brussels", "belgia", "belgium" }, "Europe/Brussels", "Brussel"),
+        (new[] { "dublin", "irlandia", "ireland" }, "Europe/Dublin", "Dublin"),
+        (new[] { "vancouver" }, "America/Vancouver", "Vancouver"),
+        (new[] { "lima", "peru" }, "America/Lima", "Lima"),
+        (new[] { "bogota", "kolombia", "colombia" }, "America/Bogota", "Bogota"),
+        (new[] { "santiago", "chili", "chile" }, "America/Santiago", "Santiago"),
+        (new[] { "casablanca", "maroko", "morocco" }, "Africa/Casablanca", "Casablanca"),
+        (new[] { "brisbane" }, "Australia/Brisbane", "Brisbane"),
+        (new[] { "adelaide" }, "Australia/Adelaide", "Adelaide"),
     };
 
     private static readonly Regex Q1 = new(@"^\s*(?:jam|waktu|pukul|time|sekarang jam)(?:\s+(?:berapa|sekarang))?(?:\s+(?:di|in|at))?\s+(?<c>[^\d].*?)\s*\??\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);

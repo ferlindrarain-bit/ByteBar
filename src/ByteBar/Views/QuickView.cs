@@ -40,7 +40,7 @@ public sealed class QuickView : StackPanel
         _media = new MediaCard(src);
         Children.Add(_media);
 
-        var tiles = new UniformGrid { Columns = 3, Rows = 3 };
+        var tiles = new UniformGrid { Columns = 3, Rows = 4 };
         _wifiTile = Tile("wifi", "Wi-Fi", L.T("Buka daftar jaringan", "Open network list"), () => Go("ms-availablenetworks:"));
         tiles.Children.Add(_wifiTile);
         tiles.Children.Add(Tile("bluetooth", "Bluetooth", L.T("Buka pengaturan Bluetooth", "Open Bluetooth settings"), () => Go("ms-settings:bluetooth")));
@@ -52,6 +52,9 @@ public sealed class QuickView : StackPanel
         tiles.Children.Add(Tile("sun", L.T("Lampu malam", "Night light"), L.T("Warna layar lebih hangat di malam hari", "Warmer screen colours at night"), () => Go("ms-settings:nightlight")));
         tiles.Children.Add(Tile("window", L.T("Layar", "Display"), L.T("Layar kedua, resolusi, dan skala", "Second screen, resolution and scale"), () => Go("ms-settings:display")));
         tiles.Children.Add(Tile("lock", L.T("Kunci", "Lock"), L.T("Kunci komputer sekarang", "Lock this PC now"), () => { Close?.Invoke(); _src.Lock(); }));
+        tiles.Children.Add(Tile("plane", L.T("Mode pesawat", "Airplane mode"), L.T("Matikan semua sambungan nirkabel", "Turn off all wireless connections"), () => Go("ms-settings:network-airplanemode")));
+        tiles.Children.Add(Tile("music", L.T("Suara", "Sound"), L.T("Pilih speaker, headset, dan mikrofon", "Pick speakers, headset and microphone"), () => Go("ms-settings:sound")));
+        tiles.Children.Add(Tile("bell", L.T("Pemberitahuan", "Notifications"), L.T("Atur pemberitahuan dan Jangan ganggu", "Notifications and Do not disturb"), () => Go("ms-settings:notifications")));
         Children.Add(tiles);
 
         // Volume

@@ -17,6 +17,7 @@ public sealed class CalendarView : StackPanel
     private readonly TextBlock _month = Ui.Text("", 15, FontWeight.SemiBold);
     private readonly UniformGrid _grid = new() { Columns = 7 };
     private readonly TextBlock _note = Ui.Text("", 12, null, Tone.Muted);
+    private readonly TextBlock _hijri = Ui.Text("", 12.5, null, Tone.Muted);
     private DateTime _shown;
     /// <summary>Tanggal yang diklik (kosong: hari ini).</summary>
     private DateTime? _picked;
@@ -32,6 +33,7 @@ public sealed class CalendarView : StackPanel
         Spacing = 4;
         Children.Add(_time);
         Children.Add(_date);
+        Children.Add(_hijri);
         Children.Add(_clocks);
         Children.Add(_weather);
         Children.Add(new Border { Height = 10 });
@@ -40,6 +42,24 @@ public sealed class CalendarView : StackPanel
 
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto") };
         head.Children.Add(_month);
+        // Klik nama bulan untuk kembali ke hari ini.
+        _month.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
+        ToolTip.SetTip(_month, L.T("Kembali ke hari ini", "Back to today"));
+        _month.PointerReleased += (_, e) => { if (e.InitialPressMouseButton == Avalonia.Input.MouseButton.Left) GoMonth(Now, true); };
+        // Panah kiri dan kanan, Page Up dan Page Down mengganti bulan; Home kembali ke hari ini.
+        Focusable = true;
+        AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Source is TextBox) return;
+            switch (e.Key)
+            {
+                case Avalonia.Input.Key.Left: case Avalonia.Input.Key.PageUp: GoMonth(_shown.AddMonths(-1)); e.Handled = true; break;
+                case Avalonia.Input.Key.Right: case Avalonia.Input.Key.PageDown: GoMonth(_shown.AddMonths(1)); e.Handled = true; break;
+                case Avalonia.Input.Key.Up: GoMonth(_shown.AddYears(-1)); e.Handled = true; break;
+                case Avalonia.Input.Key.Down: GoMonth(_shown.AddYears(1)); e.Handled = true; break;
+                case Avalonia.Input.Key.Home: GoMonth(Now, true); e.Handled = true; break;
+            }
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         var today = Ui.FlatText("calendar", L.T("Hari ini", "Today"), () =>
         {
             var n = Now;
@@ -61,7 +81,8 @@ public sealed class CalendarView : StackPanel
             if (DateTime.UtcNow - _wheelAt < TimeSpan.FromMilliseconds(180) || e.Delta.Y == 0) { e.Handled = true; return; }
             _wheelAt = DateTime.UtcNow;
             int dir = e.Delta.Y < 0 ? 1 : -1;
-            _shown = _shown.AddMonths(dir); Build();
+            // Shift + roda: lompat setahun.
+            _shown = (e.KeyModifiers & Avalonia.Input.KeyModifiers.Shift) != 0 ? _shown.AddYears(dir) : _shown.AddMonths(dir); Build();
             Motion.SlideIn(_grid, dir); Motion.SlideIn(_month, dir, 10);
             e.Handled = true;
         };
@@ -203,18 +224,23 @@ public sealed class CalendarView : StackPanel
     // ---------- Catatan ----------
     private readonly StackPanel _notes = new() { Spacing = 2 };
 
+    private void FocusNoteBox()
+    {
+        foreach (var c in _notes.Children)
+            if (c is Border b && b.Child is TextBox tb) { tb.Focus(); return; }
+    }
+
     private void BuildNotes()
     {
         _notes.Children.Clear();
         var all = Services.Notes.All;
-        _notes.IsVisible = all.Count > 0;
-        if (all.Count == 0) return;
+        _notes.IsVisible = true;
         _notes.Children.Add(new Border { Height = 10 });
         _notes.Children.Add(Ui.Line());
         _notes.Children.Add(new Border { Height = 8 });
         var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 0, 0, 2) };
         head.Children.Add(Ui.Text(L.T("Catatan", "Notes"), 13, FontWeight.SemiBold));
-        var hint = Ui.Text(L.T("Klik bulatan kalau sudah beres", "Tick the circle when it's done"), 11, null, Tone.Muted);
+        var hint = Ui.Text(all.Count > 0 ? L.T("Klik bulatan kalau sudah beres", "Tick the circle when it's done") : "", 11, null, Tone.Muted);
         hint.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(hint, 1);
         head.Children.Add(hint);
@@ -256,6 +282,27 @@ public sealed class CalendarView : StackPanel
             g.Children.Add(t);
             _notes.Children.Add(g);
         }
+        // Tulis catatan langsung di kalender.
+        var box = new TextBox { Watermark = L.T("Tulis catatan baru, lalu Enter", "Write a new note, then Enter"), FontSize = 13, Classes = { "search" }, MaxLength = 200 };
+        var frame = new Border
+        {
+            Background = new SolidColorBrush(Tone.Hair(0.05)), CornerRadius = new CornerRadius(9), Padding = new Thickness(10, 0), Height = 34, Child = box,
+            Margin = new Thickness(0, 6, 0, 0), BorderThickness = new Thickness(1), BorderBrush = Brushes.Transparent,
+        };
+        box.VerticalAlignment = VerticalAlignment.Center;
+        box.GotFocus += (_, _) => frame.BorderBrush = new SolidColorBrush(Tone.WithAlpha(Tone.Accent, 0.8));
+        box.LostFocus += (_, _) => frame.BorderBrush = Brushes.Transparent;
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key != Avalonia.Input.Key.Enter) return;
+            var text = (box.Text ?? "").Trim();
+            e.Handled = true;
+            if (text.Length == 0) return;
+            box.Text = "";
+            Services.Notes.Add(text);
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (_notes.Children.LastOrDefault() is Border b && b.Child is TextBox tb) tb.Focus(); else FocusNoteBox(); });
+        };
+        _notes.Children.Add(frame);
         if (all.Count > 3)
             _notes.Children.Add(Ui.Text(L.T($"dan {all.Count - 3} catatan lagi. Ketik \"catatan\" di Start untuk melihat semua.", $"and {all.Count - 3} more. Type \"notes\" in Start to see them all."), 11.5, null, Tone.Muted));
     }
@@ -344,6 +391,7 @@ public sealed class CalendarView : StackPanel
     public void Reset()
     {
         _picked = null;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => Focus(), Avalonia.Threading.DispatcherPriority.Input);
         _shown = Now;
         UpdateTime();
         Build();
@@ -352,7 +400,10 @@ public sealed class CalendarView : StackPanel
     private void UpdateTime()
     {
         var n = Now;
-        _time.Text = n.ToString("HH:mm:ss", C);
+        _time.Text = Settings.Current.Clock12 ? n.ToString("h:mm:ss tt", CultureInfo.InvariantCulture) : n.ToString("HH:mm:ss", C);
+        var hj = Settings.Current.ShowHijri ? Services.Commands.Hijri(n.Date) : null;
+        _hijri.IsVisible = hj != null;
+        _hijri.Text = hj ?? "";
         var d = n.ToString("dddd, d MMMM yyyy", C);
         _date.Text = char.ToUpper(d[0]) + d[1..];
     }
@@ -366,28 +417,30 @@ public sealed class CalendarView : StackPanel
         bool weeks = Settings.Current.ShowWeekNumbers;
         _grid.Columns = weeks ? 8 : 7;
         var names = C.DateTimeFormat.AbbreviatedDayNames; // Minggu dulu
+        bool mon = Settings.Current.WeekStartsMonday;
         if (weeks) _grid.Children.Add(new TextBlock { Text = L.T("Mg", "Wk"), FontSize = 10.5, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Foreground = Tone.B(Tone.WithAlpha(Tone.Muted, 0.7)), Margin = new Thickness(0, 5, 0, 6) });
         for (int i = 0; i < 7; i++)
         {
-            var t = names[i];
+            int di = mon ? (i + 1) % 7 : i;
+            var t = names[di];
             if (t.Length > 3) t = t[..3];
             _grid.Children.Add(new TextBlock
             {
                 Text = t, FontSize = 11.5, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center,
-                Foreground = Tone.B(i == 0 ? Tone.Danger : Tone.Muted), Margin = new Thickness(0, 4, 0, 6),
+                Foreground = Tone.B(di == 0 ? Tone.Danger : Tone.Muted), Margin = new Thickness(0, 4, 0, 6),
             });
         }
         // Hari yang punya pengingat diberi titik kecil di bawah angkanya.
         var remDays = Services.Reminders.All.Select(r => r.When.ToLocalTime().Date).ToHashSet();
         bool holidays = Settings.Current.ShowHolidays;
         var first = new DateTime(_shown.Year, _shown.Month, 1);
-        var start = first.AddDays(-(int)first.DayOfWeek);
+        var start = first.AddDays(-(mon ? ((int)first.DayOfWeek + 6) % 7 : (int)first.DayOfWeek));
         double cellW = weeks ? 34 : 36;
         for (int i = 0; i < 42; i++)
         {
             var d = start.AddDays(i);
             if (weeks && i % 7 == 0)
-                _grid.Children.Add(new TextBlock { Text = ISOWeek.GetWeekOfYear(d.AddDays(1)).ToString(), FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Tone.B(Tone.WithAlpha(Tone.Muted, 0.6)) });
+                _grid.Children.Add(new TextBlock { Text = ISOWeek.GetWeekOfYear(mon ? d : d.AddDays(1)).ToString(), FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Tone.B(Tone.WithAlpha(Tone.Muted, 0.6)) });
             bool inMonth = d.Month == _shown.Month;
             bool isToday = d == n;
             bool picked = _picked == d && !isToday;
@@ -429,6 +482,15 @@ public sealed class CalendarView : StackPanel
         _note.Text = NoteFor(_picked, n);
     }
 
+    private void GoMonth(DateTime target, bool clearPick = false)
+    {
+        int dir = (target.Year * 12 + target.Month).CompareTo(_shown.Year * 12 + _shown.Month);
+        if (clearPick) _picked = null;
+        _shown = target;
+        Build();
+        if (dir != 0) { Motion.SlideIn(_grid, dir); Motion.SlideIn(_month, dir, 10); }
+    }
+
     private void Pick(DateTime d)
     {
         // Klik tanggal dari bulan sebelah juga memindahkan kalendernya.
@@ -447,6 +509,7 @@ public sealed class CalendarView : StackPanel
             var bits = Services.DatePhrase.Long(p) + ", " + Services.DatePhrase.Relative(p, n);
             var hol = Settings.Current.ShowHolidays ? Services.Holidays.On(p) : null;
             if (hol != null) bits += ". " + hol;
+            if (Settings.Current.ShowHijri && Services.Commands.Hijri(p) is { } hp) bits += ". " + hp;
             int rc = Services.Reminders.All.Count(r => r.When.ToLocalTime().Date == p);
             if (rc > 0) bits += L.T($". {rc} pengingat", $". {rc} reminder{(rc > 1 ? "s" : "")}");
             return bits + ".";

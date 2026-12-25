@@ -16,7 +16,7 @@ namespace ByteBar;
 /// </summary>
 public partial class SettingsWindow : Window
 {
-    public const string Version = "2.0.0";
+    public const string Version = "2.1.0";
 
     /// <summary>Sumber sistem, untuk daftar ikon tray di halaman Tampilan.</summary>
     public static ByteBar.Services.ISystemSource? Source { get; set; }
@@ -294,7 +294,21 @@ public partial class SettingsWindow : Window
             ToggleRow(L.T("Hari libur di kalender", "Holidays in the calendar"), L.T("Tanggal merah yang tetap setiap tahun, misalnya 17 Agustus dan 25 Desember. Libur keagamaan yang tanggalnya berganti belum ikut.", "Fixed-date national holidays like 17 August and 25 December. Holidays whose date moves each year aren't included yet."),
                 () => Settings.Current.ShowHolidays, v => Settings.Current.ShowHolidays = v),
             ToggleRow(L.T("Nomor minggu di kalender", "Week numbers in the calendar"), L.T("Kolom kecil di kiri kalender dengan nomor minggu dalam tahun.", "A small column on the left with the week of the year."),
-                () => Settings.Current.ShowWeekNumbers, v => Settings.Current.ShowWeekNumbers = v)));
+                () => Settings.Current.ShowWeekNumbers, v => Settings.Current.ShowWeekNumbers = v),
+            ToggleRow(L.T("Minggu dimulai hari Senin", "Weeks start on Monday"), L.T("Kalender memakai Senin sebagai hari pertama, bukan Minggu.", "The calendar uses Monday as the first day instead of Sunday."),
+                () => Settings.Current.WeekStartsMonday, v => Settings.Current.WeekStartsMonday = v),
+            ToggleRow(L.T("Tanggal Hijriah", "Hijri date"), L.T("Tampil di kalender dan saat kursor diam di atas jam. Ini perkiraan, penetapan resmi bisa beda sehari.", "Shows in the calendar and the clock's tooltip. It's an estimate, the official date can differ by a day."),
+                () => Settings.Current.ShowHijri, v => Settings.Current.ShowHijri = v),
+            ToggleRow(L.T("Jam 12 jam", "12-hour clock"), L.T("Jam di bar dan kalender memakai AM dan PM, misalnya 3:30 PM.", "The clock on the bar and in the calendar uses AM and PM, like 3:30 PM."),
+                () => Settings.Current.Clock12, v => Settings.Current.Clock12 = v)));
+
+        p.Children.Add(Section(L.T("Pengingat", "Reminders")));
+        p.Children.Add(Card(
+            ChoiceRow(L.T("Jam pengingat tanpa jam", "Time for reminders without a time"), L.T("Dipakai untuk \"ingatkan besok bayar listrik\" dan tombol Tunda sampai besok.", "Used for \"remind me tomorrow to pay the bill\" and Snooze until tomorrow."),
+                new[] { ("7", "07.00"), ("8", "08.00"), ("9", "09.00"), ("10", "10.00") },
+                () => Settings.Current.ReminderHour.ToString(), v => Settings.Current.ReminderHour = int.Parse(v)),
+            ToggleRow(L.T("Bunyi pengingat", "Reminder sound"), L.T("Bunyi singkat saat kartu pengingat muncul.", "A short sound when a reminder pops up."),
+                () => Settings.Current.ReminderSound, v => Settings.Current.ReminderSound = v)));
 
         p.Children.Add(Section(L.T("Cuaca", "Weather")));
         p.Children.Add(Card(
@@ -397,6 +411,10 @@ public partial class SettingsWindow : Window
             Row(L.T("Sandi acak", "Random password"), L.T("Ketik sandi lalu Enter. Sandi disalin, tidak masuk riwayat salinan, dan papan klip dikosongkan lagi setelah semenit.", "Type password and press Enter. It's copied, kept out of copy history, and cleared from the clipboard after a minute."), Key(L.T("Ketik sandi", "Type password"))),
             Row(L.T("Cari di situs tertentu", "Search a specific site"), L.T("Awali dengan yt untuk YouTube, w untuk Wikipedia, maps untuk peta, atau terjemah. Alamat situs atau folder juga bisa langsung dibuka.", "Start with yt for YouTube, w for Wikipedia, maps, or translate. Website addresses and folders open directly too."), Key("yt, w, maps")),
             Row(L.T("Perintah komputer", "PC commands"), L.T("Ketik kunci, tidur, mulai ulang, atau matikan. Yang bisa menutup aplikasi minta Enter dua kali.", "Type lock, sleep, restart or shut down. The ones that close your apps need Enter twice."), Key(L.T("Ketik di Start", "Type in Start"))),
+            Row(L.T("Atur komputer dari Start", "Control your PC from Start"), L.T("Ketik \"volume 30\", \"kecerahan 70\", \"bisu\", \"mode gelap\", \"fokus 40\", \"unduhan\", atau \"cuaca\".", "Type \"volume 30\", \"brightness 70\", \"mute\", \"dark mode\", \"focus 40\" or \"weather\"."), Key(L.T("Ketik di Start", "Type in Start"))),
+            Row(L.T("Alat teks dan angka", "Text and number tools"), L.T("\"terbilang 1500000\", \"romawi 2026\", \"diskon 30% 250000\", \"bagi 150000 ke 4 orang\", \"base64 halo\", \"rata-rata 7 8 9\", \"umur 17 agustus 1995\".", "\"in words 1500\", \"roman 2026\", \"split 150 between 4\", \"base64 hello\", \"average 7 8 9\"."), Key(L.T("Ketik di Start", "Type in Start"))),
+            Row(L.T("Daftar pengingat", "All reminders"), L.T("Ketik pengingat di Start untuk melihat semuanya. Enter dua kali membatalkan yang dipilih.", "Type reminders in Start to see them all. Enter twice cancels the one selected."), Key(L.T("Ketik pengingat", "Type reminders"))),
+            Row(L.T("Kalender dengan keyboard", "Calendar by keyboard"), L.T("Panah kiri dan kanan mengganti bulan, atas dan bawah mengganti tahun, Home kembali ke hari ini. Shift + roda mouse juga melompat setahun.", "Left and right change the month, up and down the year, Home goes back to today. Shift + scroll also jumps a year."), Key("← → Home")),
             Row(L.T("Pengingat dari kalender", "Reminder from the calendar"), L.T("Klik kanan sebuah tanggal di kalender lalu pilih Pasang pengingat. Klik tanggal untuk melihat berapa hari lagi.", "Right-click a date in the calendar and pick Set a reminder. Click a date to see how far away it is."), Key(L.T("Klik kanan", "Right-click"))),
             Row(L.T("Buka file yang tadi", "Open a recent file"), L.T("Di Start, ketik sebagian nama file yang baru kamu buka.", "In Start, type part of the name of a file you opened recently."), Key(L.T("Ketik di Start", "Type in Start"))),
             Row(L.T("Salin lagi yang tadi", "Copy something again"), L.T("Buka Start: teks yang baru disalin ada di sana. Ketik salin untuk melihat semuanya.", "Open Start: recent copies are there. Type clip to see them all."), Key(L.T("Ketik salin", "Type clip"))),

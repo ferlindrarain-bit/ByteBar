@@ -172,7 +172,7 @@ public static class Holidays
 /// Jawaban singkat untuk kotak cari Start yang bukan aplikasi: tanggal, warna, sandi acak, situs, folder,
 /// perintah daya, info komputer, dan lainnya. Setiap jawaban berupa baris yang bisa dipilih.
 /// </summary>
-public static class Commands
+public static partial class Commands
 {
     private const RegexOptions O = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
@@ -197,6 +197,7 @@ public static class Commands
             Power(lq, list);
             Tools(s, lq, now, list, lastClip);
             MathExtra(s, lq, list);
+            if (list.Count == 0) More(s, lq, now, list);
         }
         catch (Exception e) { CrashLog.Write("Jawaban Start", e); }
         return list;
@@ -517,7 +518,7 @@ public static class Commands
     public static (string page, string id, string en, string keys)[] BarSettings => new[]
     {
         ("look", "Tampilan", "Appearance", "tampilan tema warna aksen gaya bar mengambang penuh ukuran ikon rata tengah kiri kaca transparan bahasa appearance theme accent color style icon size align glass language"),
-        ("behavior", "Perilaku", "Behavior", "perilaku sembunyi otomatis auto hide gerak animasi cuaca kota saku lagu musik salinan baterai pratinjau volume startup mulai bersama windows behavior weather shelf clipboard battery preview motion"),
+        ("behavior", "Perilaku", "Behavior", "perilaku jam 12 am pm hijriah senin pengingat bunyi sembunyi otomatis auto hide gerak animasi cuaca kota saku lagu musik salinan baterai pratinjau volume startup mulai bersama windows behavior weather shelf clipboard battery preview motion"),
         ("about", "Tentang", "About", "tentang versi update pembaruan versi baru cadangan pulihkan log about version backup restore"),
         ("home", "Beranda", "Home", "beranda cara memakai bantuan panduan home help guide"),
     };
