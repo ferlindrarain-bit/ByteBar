@@ -459,10 +459,11 @@ public static partial class Commands
         if (!m.Success || !IPAddress.TryParse(m.Groups["ip"].Value, out var ip) || ip.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork) return false;
         int p = int.Parse(m.Groups["p"].Value);
         if (p > 32) return false;
-        uint addr = BitConverter.ToUInt32(ip.GetAddressBytes().Reverse().ToArray(), 0);
+        var ab = ip.GetAddressBytes();
+        uint addr = (uint)ab[0] << 24 | (uint)ab[1] << 16 | (uint)ab[2] << 8 | ab[3];
         uint mask = p == 0 ? 0 : uint.MaxValue << (32 - p);
         uint net = addr & mask, bc = net | ~mask;
-        string Ip(uint v) => string.Join(".", BitConverter.GetBytes(v).Reverse());
+        string Ip(uint v) => $"{v >> 24}.{(v >> 16) & 255}.{(v >> 8) & 255}.{v & 255}";
         long hosts = p >= 31 ? (p == 32 ? 1 : 2) : (long)(bc - net) - 1;
         var r = $"{Ip(net)} - {Ip(bc)}";
         list.Add(Res(r, L.T($"Netmask {Ip(mask)}, {hosts:N0} alamat untuk perangkat" + (p < 31 ? $", {Ip(net + 1)} sampai {Ip(bc - 1)}." : "."), $"Netmask {Ip(mask)}, {hosts:N0} usable addresses" + (p < 31 ? $", {Ip(net + 1)} to {Ip(bc - 1)}." : ".")), r, "wifi"));
