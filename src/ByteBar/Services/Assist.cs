@@ -33,7 +33,7 @@ public static class ReminderParser
 
     public const int MaxDays = 30;
 
-    private static readonly Regex RepeatRx = new(@"\b(?:setiap|tiap|every)\s+(?:(?<wk>hari\s+kerja|weekdays?)|(?<dd>hari|day)(?!\s+(?:senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu|ahad))|hari\s+(?<wd>senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu|ahad)|(?<wd>senin|selasa|rabu|kamis|jumat|jum'at|sabtu|ahad|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?<w>minggu|pekan|week)|(?<mo>bulan|month)(?:\s+(?:tanggal|tgl\.?)\s*(?<md>\d{1,2}))?|(?:tanggal|tgl\.?)\s*(?<md>\d{1,2}))\b|\b(?<dd>daily|harian)\b|\b(?<wk>weekdays)\b", O);
+    private static readonly Regex RepeatRx = new(@"\b(?:setiap|tiap|every)\s+(?:(?<iv>\d{1,4})\s*(?<ivu>menit|mnt|minutes?|mins?|jam|hours?)|(?<we>akhir\s+pekan|akhir\s+minggu|weekends?)|(?<yr>tahun|year)|(?<wk>hari\s+kerja|weekdays?)|(?<dd>hari|day)(?!\s+(?:senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu|ahad))|hari\s+(?<wd>senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu|ahad)|(?<wd>senin|selasa|rabu|kamis|jumat|jum'at|sabtu|ahad|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|(?<w>minggu|pekan|week)|(?<mo>bulan|month)(?:\s+(?:tanggal|tgl\.?)\s*(?<md>\d{1,2}))?|(?:tanggal|tgl\.?)\s*(?<md>\d{1,2}))\b|\b(?<dd>daily|harian)\b|\b(?<wk>weekdays)\b", O);
     private static readonly Regex DateRx = new(@"\b(?:(?:tanggal|tgl\.?)\s*)?(?<d>\d{1,2})\s+(?<m>januari|februari|pebruari|maret|april|mei|juni|juli|agustus|september|oktober|november|nopember|desember|jan|feb|mar|apr|jun|jul|agu|agt|ags|aug|sep|sept|okt|oct|nov|des|dec|january|february|march|may|june|july|august|october|december)\b(?:\s+(?<y>20\d\d))?|\b(?:tanggal|tgl\.?)\s*(?<d>\d{1,2})(?:[/\-](?<mn>\d{1,2}))?\b|\b(?<d>\d{1,2})/(?<mn>\d{1,2})(?:/(?<y>20\d\d))?\b", O);
     private static readonly Regex DayRx = new(@"(?<!\d\s{0,3})\b(?:hari\s+)?(?<wd>senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu|ahad|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b(?:\s+(?<nx>depan|next))?|\b(?<lusa>lusa)\b", O);
 
@@ -75,9 +75,22 @@ public static class ReminderParser
         DateTime? day = null;
         bool dayIsWeekday = false, dayFromMonthDay = false;
         var rm = RepeatRx.Match(rest);
+        if (rm.Success && rm.Groups["iv"].Success)
+        {
+            // "setiap 2 jam minum air": berbunyi berkala, mulai satu selang dari sekarang.
+            int iv = int.Parse(rm.Groups["iv"].Value, CultureInfo.InvariantCulture);
+            if (rm.Groups["ivu"].Value.StartsWith("j") || rm.Groups["ivu"].Value.StartsWith("h")) iv *= 60;
+            if (iv < 5 || iv > 24 * 60) return false;
+            repeat = "every:" + iv;
+            when = now.AddMinutes(iv);
+            rest = rest.Remove(rm.Index, rm.Length).Insert(rm.Index, " ");
+            return Finish(rest, out text);
+        }
         if (rm.Success)
         {
-            if (rm.Groups["wk"].Success) repeat = "weekdays";
+            if (rm.Groups["we"].Success) { repeat = "weekends"; day = DatePhrase.Next(DayOfWeek.Saturday, now, true); if (now.DayOfWeek == DayOfWeek.Sunday) day = now.Date; }
+            else if (rm.Groups["yr"].Success) repeat = "yearly";
+            else if (rm.Groups["wk"].Success) repeat = "weekdays";
             else if (rm.Groups["dd"].Success) repeat = "daily";
             else if (rm.Groups["wd"].Success && DatePhrase.Weekday(rm.Groups["wd"].Value.Replace("'", "")) is DayOfWeek wd)
             { repeat = "weekly"; day = DatePhrase.Next(wd, now, true); dayIsWeekday = true; }
@@ -344,6 +357,9 @@ public static class Reminders
             t = repeat switch
             {
                 "weekly" => t.AddDays(7),
+                "yearly" => t.AddYears(1),
+                "weekends" => t.AddDays(t.DayOfWeek switch { DayOfWeek.Saturday => 1, DayOfWeek.Sunday => 6, _ => DayOfWeek.Saturday - t.DayOfWeek }),
+                _ when repeat.StartsWith("every:") && int.TryParse(repeat[6..], out var iv) && iv >= 5 => t.AddMinutes(iv),
                 "monthly" => ReminderParser.NextMonthDay(local.Day, t.Date.AddDays(1)).Add(local.TimeOfDay),
                 "weekdays" => t.AddDays(t.DayOfWeek == DayOfWeek.Friday ? 3 : t.DayOfWeek == DayOfWeek.Saturday ? 2 : 1),
                 _ => t.AddDays(1),
@@ -364,6 +380,9 @@ public static class Reminders
             "weekdays" => L.T("tiap hari kerja", "every weekday"),
             "weekly" => L.T("tiap ", "every ") + l.ToString("dddd", L.Culture),
             "monthly" => L.T($"tiap tanggal {l.Day}", $"monthly on the {l.Day}"),
+            "yearly" => L.T("tiap tahun ", "every year on ") + l.ToString("d MMMM", L.Culture),
+            "weekends" => L.T("tiap akhir pekan", "every weekend"),
+            _ when r.Repeat.StartsWith("every:") && int.TryParse(r.Repeat[6..], out var iv) => iv % 60 == 0 ? L.T($"tiap {iv / 60} jam", $"every {iv / 60} h") : L.T($"tiap {iv} menit", $"every {iv} min"),
             _ => "",
         };
     }
@@ -451,6 +470,7 @@ public static class Units
         A("data", 1048576, "MB", "megabyte", "megabytes", "mib");
         A("data", 1073741824, "GB", "gigabyte", "gigabytes", "gib");
         A("data", 1099511627776, "TB", "terabyte", "terabytes", "tib");
+        A("data", 1125899906842624, "PB", "petabyte", "petabytes", "pib");
         A("data", 0.125, "bit", "bits");
         A("data", 125, "kbit", "kilobit", "kilobits");
         A("data", 125000, "Mbit", "megabit", "megabits");
@@ -474,10 +494,18 @@ public static class Units
         A("area", 1e4, "hektar", "ha", "hectare", "hectares");
         A("area", 4046.8564224, "acre", "acres", "ekar");
         A("area", 0.09290304, "ft²", "ft2", "sqft");
+        A("area", 100, "are", "ares");
+        A("area", 14, "tumbak", "ru");
+        A("area", 14.0625, "bata");
+        A("area", 7096.5, "bau");
         // Suhu: dihitung khusus
         A("temp", 0, "°C", "c", "celsius", "celcius", "°c", "derajat c");
         A("temp", 0, "°F", "f", "fahrenheit", "°f");
         A("temp", 0, "K", "k", "kelvin");
+        A("temp", 0, "°R", "r", "reamur", "réaumur", "reaumur");
+        // Irit bahan bakar: dihitung khusus (berbanding terbalik)
+        A("fuel", 0, "km/l", "km/liter", "kpl", "kmpl");
+        A("fuel", 0, "l/100km", "liter/100km", "l/100 km");
         // Tekanan (pascal)
         A("press", 1, "Pa", "pascal", "pa");
         A("press", 1000, "kPa", "kilopascal", "kpa");
@@ -485,12 +513,15 @@ public static class Units
         A("press", 101325, "atm", "atmosfer", "atmosphere");
         A("press", 6894.757293168, "psi");
         A("press", 133.322387415, "mmHg", "mmhg", "torr");
+        A("press", 98066.5, "kgf/cm²", "kgf/cm2", "kg/cm2");
         // Energi (joule)
         A("energy", 1, "J", "joule", "joules", "j");
         A("energy", 1000, "kJ", "kilojoule", "kj");
         A("energy", 4.184, "kal", "kalori", "cal", "calorie", "calories");
         A("energy", 4184, "kkal", "kcal", "kilokalori", "kilocalorie", "kilocalories");
         A("energy", 3.6e6, "kWh", "kwh");
+        A("energy", 1055.05585, "BTU", "btu");
+        A("energy", 1.602176634e-19, "eV", "ev", "elektronvolt");
         // Daya (watt)
         A("power", 1, "W", "watt", "watts", "w");
         A("power", 1000, "kW", "kilowatt", "kw");
@@ -513,7 +544,8 @@ public static class Units
         if (!TryNumber(m.Groups["n"].Value, out var n)) return false;
         if (!Map.TryGetValue(Norm(m.Groups["a"].Value), out var a) || !Map.TryGetValue(Norm(m.Groups["b"].Value), out var b)) return false;
         if (a.Cat != b.Cat || a == b) return false;
-        double v = a.Cat == "temp" ? Temp(n, a.Sym, b.Sym) : n * a.F / b.F;
+        if (a.Cat == "fuel" && n == 0) return false;
+        double v = a.Cat == "temp" ? Temp(n, a.Sym, b.Sym) : a.Cat == "fuel" ? 100 / n : n * a.F / b.F;
         if (double.IsNaN(v) || double.IsInfinity(v)) return false;
         result = Short(v) + " " + b.Sym;
         from = Short(n) + " " + a.Sym;
@@ -540,8 +572,8 @@ public static class Units
 
     private static double Temp(double n, string from, string to)
     {
-        double c = from switch { "°F" => (n - 32) * 5 / 9, "K" => n - 273.15, _ => n };
-        return to switch { "°F" => c * 9 / 5 + 32, "K" => c + 273.15, _ => c };
+        double c = from switch { "°F" => (n - 32) * 5 / 9, "K" => n - 273.15, "°R" => n * 1.25, _ => n };
+        return to switch { "°F" => c * 9 / 5 + 32, "K" => c + 273.15, "°R" => c * 0.8, _ => c };
     }
 
     /// <summary>Angka yang enak dibaca: paling banyak 4 angka di belakang koma.</summary>
@@ -639,7 +671,13 @@ public static class WorldClock
         if (!m.Success) return false;
         var key = Regex.Replace(m.Groups["c"].Value.Trim().ToLowerInvariant(), @"\s+", " ");
         var city = Cities.FirstOrDefault(c => c.names.Contains(key));
-        if (city.tz == null) return false;
+        if (city.tz == null)
+        {
+            // Ratusan kota lain dari daftar zona waktu dunia dan kota-kota di Indonesia.
+            var more = MoreCities.All.FirstOrDefault(c => c.name == key);
+            if (more.tz == null) return false;
+            city = (new[] { more.name }, more.tz, more.label);
+        }
         if (!Compute(city.tz, utcNow, out time, out var day, out var gap)) return false;
         label = city.label;
         detail = $"{day}, {gap}";
@@ -651,7 +689,8 @@ public static class WorldClock
     {
         time = day = gap = "";
         var city = Cities.FirstOrDefault(c => string.Equals(c.label, label, StringComparison.OrdinalIgnoreCase));
-        return city.tz != null && Compute(city.tz, utcNow, out time, out day, out gap);
+        var tz = city.tz ?? MoreCities.All.FirstOrDefault(c => string.Equals(c.label, label, StringComparison.OrdinalIgnoreCase)).tz;
+        return tz != null && Compute(tz, utcNow, out time, out day, out gap);
     }
 
     private static bool Compute(string iana, DateTime utcNow, out string time, out string day, out string gap)

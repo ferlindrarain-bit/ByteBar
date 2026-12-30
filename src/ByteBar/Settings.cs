@@ -91,6 +91,10 @@ public sealed class Settings
     public bool WeekStartsMonday { get; set; }
     /// <summary>Tanggal Hijriah di kalender dan petunjuk jam.</summary>
     public bool ShowHijri { get; set; }
+    /// <summary>Weton (pasaran Jawa) dan fase bulan di keterangan tanggal kalender.</summary>
+    public bool ShowJavanese { get; set; }
+    /// <summary>Format tanggal di bar: "Pendek" (Kam 25 Des), "Angka" (25/12), atau "Lengkap" (25 Des 2026).</summary>
+    public string DateFormat { get; set; } = "Pendek";
     public bool CheckUpdates { get; set; } = true;
     /// <summary>Versi baru terakhir yang sudah diberitahukan lewat tip di bar.</summary>
     public string UpdateTold { get; set; } = "";
@@ -176,6 +180,7 @@ public sealed class Settings
         Current.Style ??= d.Style; Current.Align ??= d.Align; Current.IconSize ??= d.IconSize; Current.Accent ??= d.Accent;
         Current.Motion ??= d.Motion; Current.Language ??= d.Language; Current.WeatherUnit ??= d.WeatherUnit;
         if (Current.ReminderHour is < 0 or > 23) Current.ReminderHour = 9;
+        if (Current.DateFormat is not ("Pendek" or "Angka" or "Lengkap")) Current.DateFormat = "Pendek";
         if (Current.SearchEngine is not ("Google" or "Bing" or "DuckDuckGo")) Current.SearchEngine = d.SearchEngine;
     }
 

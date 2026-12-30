@@ -1,6 +1,103 @@
-# Byte Bar 2.1.0
+# Byte Bar 2.2.0
 
 Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte ada di atas layar, Byte Bar di bawah, jadi keduanya tidak saling menutupi.
+
+## Yang baru di 2.2.0
+
+100 fitur baru, ditambah 586 nama kota baru untuk jam dunia. Ketik **?** di Start untuk mencoba yang utama.
+
+### Start: alat teks
+
+- `rapikan json {...}` merapikan JSON, dan `ringkas json {...}` menjadikannya satu baris. Kalau JSON-nya salah, Byte Bar menyebut barisnya.
+- `slug Judul Artikel` jadi `judul-artikel`, cocok untuk alamat web dan nama file.
+- Gaya penamaan kode: `snake`, `camel`, `kebab`, dan `pascal`, misalnya `camel nama lengkap` jadi `namaLengkap`.
+- `rapikan spasi teks` dan `kalimat TEKS` (huruf besar hanya di awal kalimat).
+- `acak urutan a, b, c`, `urutkan pisang, apel, ceri`, `urut terbalik ...`, dan `hapus duplikat a, b, a`.
+- `hapus baris kosong teks` dan `hitung baris teks`.
+- `inisial Budi Santoso` jadi BS.
+- Sandi Morse: `morse sos` dan `dari morse ... --- ...`. Juga `rot13 teks`.
+- `ascii A` jadi 65, dan `char 65` jadi A.
+- `frasa sandi` membuat sandi dari beberapa kata yang mudah diingat, tidak masuk riwayat salinan.
+- `waktu baca teks` memperkirakan lama membacanya.
+
+### Start: angka dan statistik
+
+- `median 5 1 3 2`, `modus 1 2 2 3`, dan `stdev 2 4 4 5` (simpangan baku).
+- `bulatkan 3,456 2 desimal`, `pecahan 0,75` jadi 3/4, `akar pangkat 3 27`, dan `kuadrat 12`.
+- `faktor 360` jadi 2^3 x 3^2 x 5.
+- `ganjil genap 7`.
+- `1,5 juta` jadi 1.500.000 lengkap dengan terbilangnya. Penulisan seperti `200rb`, `12 juta`, dan `1,5jt` juga dipahami di alat uang.
+
+### Start: uang
+
+- `cicilan 12 juta 12 bulan 10%` memberi cicilan per bulan, total bayar, dan bunganya. Ini perkiraan, cek ke pemberi pinjaman.
+- `bunga 10 juta 5% 3 tahun` untuk tabungan atau investasi dengan bunga yang ditambahkan tiap tahun.
+- `zakat 100 juta` menghitung 2,5% zakat mal.
+- `tip 10% 200rb`.
+- `untung 80000 120000` memberi untung, margin, dan kenaikan dari modal.
+- `harga satuan 120rb 12 pcs`.
+- `naik 5% dari 8 juta` dan `turun 10% 50000`.
+
+### Start: perjalanan
+
+- `120 km 2 jam` memberi kecepatan rata-rata.
+- `150 km 60 km/jam` memberi waktu tempuh.
+- `300 km 20 liter` memberi irit bensin dalam km per liter dan liter per 100 km.
+- `bensin 300 km 15 km/l 10000` menghitung biaya bensin.
+
+### Start: waktu dan tanggal
+
+- `3 jam lagi` atau `45 menit lagi` memberi jam berapa nanti.
+- `berapa lama lagi jam 17`.
+- `weton` dan `weton 17 agustus 1945` (hari dan pasaran Jawa, misalnya Jumat Legi).
+- `fase bulan` memberi fase bulan malam ini dan perkiraan purnama berikutnya.
+- `dari 1 januari sampai 17 agustus` menghitung selisih hari.
+- `30 hari dari 1 januari 2027`.
+- `minggu ke 10` dan `hari ke 100` memberi tanggalnya.
+- `minggu ini`, `akhir bulan`, `kuartal`, dan `progres tahun`.
+- `gajian 25` menghitung berapa hari lagi gajian, dan menyesuaikan di bulan yang lebih pendek.
+- `5 hari kerja lagi` memberi tanggalnya, tanpa akhir pekan dan libur bertanggal tetap.
+
+### Start: jaringan
+
+- `192.168.1.10/24` memberi rentang alamat, netmask, dan jumlah perangkat yang bisa dipakai.
+
+### Start: ubah pengaturan langsung
+
+Ketik lalu Enter: `sembunyi otomatis`, `jam detik`, `12 jam`, `tampilkan tanggal`, `bahasa inggris` atau `bahasa indonesia`, `gaya penuh` atau `gaya mengambang`, `ikon kecil`, `ikon normal`, `ikon besar`, `tanpa gerak` atau `gerak lembut`, `aksen biru` (juga hijau, kuning, koral, ungu, ikut windows), `kosongkan papan klip`, `hapus riwayat salinan`, `pembersihan disk`, dan `pengaturan byte bar`.
+
+### Pengingat
+
+- **Berkala:** `ingatkan setiap 2 jam minum air` atau `tiap 30 menit peregangan` (paling sering tiap 5 menit).
+- **Tiap akhir pekan:** `ingatkan tiap akhir pekan jam 8 olahraga`.
+- **Tiap tahun:** `ingatkan setiap tahun 17 agustus upacara`.
+
+### Kalender, jam, dan bar
+
+- **Weton dan fase bulan** di keterangan kalender, di tanggal yang diklik, dan di petunjuk jam (Pengaturan > Perilaku > Weton dan fase bulan).
+- **Klik dua kali tanggal** di kalender untuk memasang pengingat di hari itu.
+- **Format tanggal di bar:** Kam 25 Des, 25/12/2026, atau 25 Des 2026.
+- **Klik tengah jam** menyalin jam dan tanggal sekarang. **Klik tengah tombol Start** membuka daftar yang bisa diketik.
+
+### Pusat cepat
+
+- Tiga ubin baru: **Riwayat salin**, **Fokus 25**, dan **Unduhan**.
+
+### Satuan
+
+- Tanah: tumbak (juga ru), bata, bau, dan are. Misalnya `10 tumbak ke m2`.
+- Suhu Reamur: `100 °C ke reamur`.
+- Irit bensin: `15 km/l ke l/100km`.
+- Petabyte, BTU, elektronvolt, dan kgf/cm².
+
+### Jam dunia
+
+- 586 nama kota baru: hampir semua kota di daftar zona waktu dunia, misalnya `jam reykjavik`, ditambah lebih dari 200 kota dan kabupaten di Indonesia, misalnya `jam purwokerto`, `jam samarinda`, atau `jam ternate`.
+
+### Keandalan
+
+- Lebih dari 90 uji otomatis baru untuk semua tambahan ini, dijalankan di Windows oleh GitHub setiap ada perubahan.
+- Pemakaian RAM tetap rendah: sekitar 61 MB saat diam dan sekitar 76 MB setelah panel dibuka, diukur dengan data contoh.
 
 ## Yang baru di 2.1.0
 

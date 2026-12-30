@@ -88,7 +88,7 @@ public sealed class Shell
             _tipHide.Start();
         };
         _launcherWin.Body = Launcher;
-        Quick = new QuickView(src) { Close = () => _quickWin.Dismiss(), OpenSettings = () => OpenSettings?.Invoke() };
+        Quick = new QuickView(src) { Close = () => _quickWin.Dismiss(), OpenSettings = () => OpenSettings?.Invoke(), OpenStart = q => Dispatcher.UIThread.Post(() => OpenLauncherWith(q), DispatcherPriority.Background) };
         // Pusat cepat juga bisa digulir di layar pendek atau dengan skala tampilan besar.
         _quickScroll = new ScrollViewer { Content = Quick, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
         _quickWin.Body = _quickScroll;
@@ -362,6 +362,16 @@ public sealed class Shell
             ShowBarMenu(bw, btn);
             return;
         }
+        // Klik tengah jam: salin jam dan tanggal sekarang. Klik tengah Start: buka Start dengan daftar ?.
+        if (m == MouseButton.Middle && btn == v.Clock)
+        {
+            var n = DateTime.Now;
+            var t = (Settings.Current.Clock12 ? n.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture) : n.ToString("HH.mm", L.Culture)) + ", " + Services.DatePhrase.Long(n.Date);
+            Src.CopyText(t);
+            ShortTip(L.T("Disalin: ", "Copied: ") + t);
+            return;
+        }
+        if (m == MouseButton.Middle && btn == v.Start) { OpenLauncherWith("?"); return; }
         if (m != MouseButton.Left) return;
         if (btn == v.Start) ToggleLauncher(bw);
         else if (btn == v.Status) Toggle(_quickWin, bw, btn, () => Quick.Refresh());

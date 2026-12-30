@@ -353,6 +353,7 @@ public sealed class ClockButton : BarButton
         var hol = Settings.Current.ShowHolidays ? Services.Holidays.On(now.Date) : null;
         if (hol != null) lines.Add(hol);
         if (Settings.Current.ShowHijri && Services.Commands.Hijri(now.Date) is { } hj) lines.Add(hj);
+        if (Settings.Current.ShowJavanese) lines.Add(Services.Commands.Weton(now.Date) + ", " + Services.Commands.MoonPhase(now));
         foreach (var c in Settings.Current.WorldClocks)
             if (Services.WorldClock.At(c, DateTime.UtcNow, out var t, out var day, out _))
                 lines.Add($"{c} {t}" + (day.Length > 0 && !string.Equals(day, now.ToString("dddd", L.Culture), StringComparison.OrdinalIgnoreCase) ? $", {day}" : ""));
@@ -385,7 +386,7 @@ public sealed class ClockButton : BarButton
         var t = new FormattedText(time, Id, FlowDirection.LeftToRight, Bold, 13, new SolidColorBrush(Tone.Bone));
         FormattedText? d = null;
         if (Settings.Current.ShowDate)
-            d = new FormattedText(now.ToString("ddd d MMM", Id), Id, FlowDirection.LeftToRight, Reg, 11, new SolidColorBrush(Tone.Ash));
+            d = new FormattedText(now.ToString(Settings.Current.DateFormat switch { "Angka" => "dd/MM/yyyy", "Lengkap" => "d MMM yyyy", _ => "ddd d MMM" }, Id), Id, FlowDirection.LeftToRight, Reg, 11, new SolidColorBrush(Tone.Ash));
         return (t, d);
     }
 

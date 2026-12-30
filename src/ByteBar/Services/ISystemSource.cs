@@ -71,6 +71,8 @@ public interface ISystemSource : IDisposable
     void LaunchAdmin(string path) => Launch(path);
     /// <summary>Membuka folder tempat file itu berada, dengan file itu terpilih.</summary>
     void Reveal(string path) { }
+    /// <summary>Mengosongkan papan klip Windows.</summary>
+    void ClearClipboard() { }
 
     /// <summary>Buka file-file dengan aplikasi tertentu (path .exe, pintasan .lnk, atau shell:AppsFolder\ID).</summary>
     void OpenWith(string app, IReadOnlyList<string> files);

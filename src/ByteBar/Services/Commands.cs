@@ -198,6 +198,8 @@ public static partial class Commands
             Tools(s, lq, now, list, lastClip);
             MathExtra(s, lq, list);
             if (list.Count == 0) More(s, lq, now, list);
+            if (list.Count == 0) More2(s, lq, now, list);
+            if (list.Count == 0) More3(s, lq, now, list);
         }
         catch (Exception e) { CrashLog.Write("Jawaban Start", e); }
         return list;

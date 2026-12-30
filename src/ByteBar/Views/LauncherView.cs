@@ -468,6 +468,49 @@ public sealed class LauncherView : Grid
             if (w == null) return Do(L.T("Cuaca belum tersedia", "No weather yet"), Weather.Note.Length > 0 ? Weather.Note : L.T("Nyalakan cuaca di Pengaturan > Perilaku.", "Turn on weather in Settings > Behavior."), "", "cloud");
             return new LaunchItem { Name = $"{Weather.Deg(w.Temp)} {Weather.Label(w.Code).ToLower(L.Culture)}", Subtitle = Weather.Summary(w) + L.T(". Enter membuka kalender dan perkiraannya.", ". Enter opens the calendar and forecast."), Kind = "device", Path = "calendar", Glyph = "cloud" };
         }
+        // Ganti pengaturan Byte Bar langsung dari Start.
+        var cur = Settings.Current;
+        LaunchItem Set(string name, string key) => Do(name, L.T("Pengaturan Byte Bar. Tekan Enter, dan bisa dikembalikan dengan cara yang sama.", "A Byte Bar setting. Press Enter; you can switch it back the same way."), "set:" + key, "gear");
+        switch (lq)
+        {
+            case "sembunyi otomatis": case "auto hide": case "autohide":
+                return Set(cur.AutoHide ? L.T("Matikan sembunyi otomatis", "Turn off auto-hide") : L.T("Nyalakan sembunyi otomatis", "Turn on auto-hide"), "autohide");
+            case "jam detik": case "tampilkan detik": case "detik": case "show seconds":
+                return Set(cur.ShowSeconds ? L.T("Sembunyikan detik di jam", "Hide seconds") : L.T("Tampilkan detik di jam", "Show seconds"), "seconds");
+            case "jam 12 jam": case "12 jam": case "12 hour": case "jam 24 jam": case "24 jam": case "24 hour":
+                return Set(cur.Clock12 ? L.T("Pakai jam 24 jam", "Use a 24-hour clock") : L.T("Pakai jam 12 jam", "Use a 12-hour clock"), "clock12");
+            case "tanggal di bar": case "tampilkan tanggal": case "show date":
+                return Set(cur.ShowDate ? L.T("Sembunyikan tanggal di bar", "Hide the date on the bar") : L.T("Tampilkan tanggal di bar", "Show the date on the bar"), "date");
+            case "bahasa inggris": case "english": case "bahasa english":
+                return Set(L.T("Ganti tampilan ke bahasa Inggris", "Use English"), "lang=" + L.En);
+            case "bahasa indonesia": case "indonesian": case "indonesia":
+                return Set(L.T("Pakai bahasa Indonesia", "Switch to Indonesian"), "lang=" + L.Id);
+            case "gaya penuh": case "bar penuh": case "full bar":
+                return Set(L.T("Bar selebar layar", "Full-width bar"), "style=Penuh");
+            case "gaya mengambang": case "bar mengambang": case "floating bar":
+                return Set(L.T("Bar mengambang di tengah", "Floating bar"), "style=Mengambang");
+            case "ikon kecil": case "small icons": return Set(L.T("Ikon kecil di bar", "Small icons"), "icons=Kecil");
+            case "ikon normal": case "normal icons": return Set(L.T("Ikon normal di bar", "Normal icons"), "icons=Normal");
+            case "ikon besar": case "large icons": case "big icons": return Set(L.T("Ikon besar di bar", "Large icons"), "icons=Besar");
+            case "tanpa gerak": case "matikan animasi": case "no animation": return Set(L.T("Matikan gerak", "Turn off motion"), "motion=Mati");
+            case "gerak lembut": case "nyalakan animasi": return Set(L.T("Pakai gerak lembut", "Gentle motion"), "motion=Lembut");
+            case "kosongkan papan klip": case "bersihkan papan klip": case "clear clipboard":
+                return Do(L.T("Kosongkan papan klip", "Clear the clipboard"), L.T("Isi papan klip dan riwayat salinan Byte Bar dihapus. Tekan Enter.", "Empties the clipboard and Byte Bar's copy history. Press Enter."), "clearclip", "copy");
+            case "hapus riwayat salinan": case "clear copy history":
+                return Do(L.T("Hapus riwayat salinan", "Clear copy history"), L.T($"{Clips.Items.Count} salinan di Start dihapus. Tekan Enter.", $"Removes {Clips.Items.Count} copies from Start. Press Enter."), "clearhistory", "copy");
+            case "pembersihan disk": case "bersihkan disk": case "disk cleanup": case "bersihkan sampah":
+                return Do(L.T("Buka Pembersihan Disk", "Open Disk Cleanup"), L.T("Alat Windows untuk menghapus file sementara. Kamu memilih sendiri yang dihapus.", "Windows' tool for removing temporary files. You choose what goes."), "uri:cleanmgr.exe", "folder");
+            case "pengaturan byte bar": case "byte bar settings": case "setelan byte bar":
+                return Do(L.T("Buka Pengaturan Byte Bar", "Open Byte Bar settings"), L.T("Tekan Enter.", "Press Enter."), "settings", "gear");
+        }
+        var am = System.Text.RegularExpressions.Regex.Match(lq, @"^(?:aksen|warna aksen|accent)\s+(?<c>.+)$");
+        if (am.Success)
+        {
+            var want = am.Groups["c"].Value.Trim();
+            var hit = Tone.Accents.FirstOrDefault(a => string.Equals(a.name, want, StringComparison.OrdinalIgnoreCase) || string.Equals(Tone.AccentLabel(a.name), want, StringComparison.OrdinalIgnoreCase)
+                || (want is "windows" or "ikut windows" or "otomatis" && a.name == Tone.FollowWindows));
+            if (hit.name != null) return Set(L.T($"Warna aksen {Tone.AccentLabel(hit.name)}", $"{Tone.AccentLabel(hit.name)} accent"), "accent=" + hit.name);
+        }
         if (lq is "baterai" or "battery" or "batre")
         {
             var st = _src.Status;
@@ -547,6 +590,11 @@ public sealed class LauncherView : Grid
         ("umur 17 agustus 1995", "Umur dan ulang tahun berikutnya", "Age and next birthday"),
         ("ingatkan nanti malam telepon ibu", "Pengingat dengan pagi, siang, sore, malam, atau minggu depan", "Reminders for this evening, tomorrow morning or next week"),
         ("pengingat", "Semua pengingat yang menunggu", "Every reminder that's waiting"),
+        ("ingatkan setiap 2 jam minum air", "Pengingat berkala, juga tiap akhir pekan dan tiap tahun", "Recurring reminders, also every weekend or every year"),
+        ("cicilan 12 juta 12 bulan 10%", "Cicilan per bulan, juga bunga, zakat, tip, dan biaya bensin", "Monthly loan payment, also interest, tips and fuel cost"),
+        ("weton 17 agustus 1945", "Hari dan pasaran Jawa, juga fase bulan", "Javanese day, also the moon phase"),
+        ("3 jam lagi", "Jam berapa nanti, dan berapa lama lagi sampai jam tertentu", "What time it will be, and how long until a time"),
+        ("aksen biru", "Ubah pengaturan Byte Bar langsung dari Start", "Change Byte Bar settings right from Start"),
         ("bluetooth", "Langsung ke halaman Pengaturan Windows", "Jump to a Windows settings page"),
     };
 
@@ -590,6 +638,10 @@ public sealed class LauncherView : Grid
         "umur 17 agustus 1995" => "age 17 august 1995",
         "ingatkan nanti malam telepon ibu" => "remind me tonight call mom",
         "pengingat" => "reminders",
+        "ingatkan setiap 2 jam minum air" => "remind me every 2 hours drink water",
+        "cicilan 12 juta 12 bulan 10%" => "loan 12000000 12 months 10%",
+        "3 jam lagi" => "3 hours from now",
+        "aksen biru" => "accent blue",
         _ => q,
     };
 
@@ -876,6 +928,10 @@ public sealed class LauncherView : Grid
             case "calendar": OpenCalendar?.Invoke(); break;
             case "focus": FocusTimer.Start(int.Parse(arg)); break;
             case "focusstop": FocusTimer.Stop(); break;
+            case "clearclip": _src.ClearClipboard(); Clips.Clear(); break;
+            case "clearhistory": Clips.Clear(); break;
+            case "settings": OpenSettings?.Invoke(); break;
+            case "set": ApplySetting(arg); break;
             case "folder":
                 var sf = arg switch
                 {
@@ -889,6 +945,27 @@ public sealed class LauncherView : Grid
                 _src.Launch(sf);
                 break;
         }
+    }
+
+    private static void ApplySetting(string arg)
+    {
+        var c = Settings.Current;
+        var eq = arg.IndexOf('=');
+        var (k, v) = eq > 0 ? (arg[..eq], arg[(eq + 1)..]) : (arg, "");
+        switch (k)
+        {
+            case "autohide": c.AutoHide = !c.AutoHide; break;
+            case "seconds": c.ShowSeconds = !c.ShowSeconds; break;
+            case "clock12": c.Clock12 = !c.Clock12; break;
+            case "date": c.ShowDate = !c.ShowDate; break;
+            case "lang": c.Language = v; break;
+            case "style": c.Style = v; break;
+            case "icons": c.IconSize = v; break;
+            case "motion": c.Motion = v; break;
+            case "accent": c.Accent = v; break;
+            default: return;
+        }
+        Settings.Save();
     }
 
     /// <summary>Membuka kalender (dari jawaban cuaca).</summary>

@@ -352,6 +352,122 @@ Check("roman roundtrip", Enumerable.Range(1, 3999).All(i => Commands.FromRoman(C
 Check("terbilang belas", Commands.Terbilang(12) == "dua belas" && Commands.Terbilang(10) == "sepuluh" && Commands.Terbilang(100) == "seratus" && Commands.Terbilang(1000) == "seribu" && Commands.Terbilang(21000) == "dua puluh satu ribu");
 Check("words en", Commands.WordsEn(1512) == "one thousand five hundred twelve");
 }
+
+{
+// ---------- 2.2 ----------
+var now = new DateTime(2026,12,30,8,56,0); // Rabu
+LaunchItem? A3(string q) => Commands.Answer(q, now).FirstOrDefault();
+void X(string q, Func<LaunchItem?, bool> ok) { var a = A3(q); if (!ok(a)) { fail++; Console.WriteLine($"GAGAL X '{q}' -> {a?.Kind} '{a?.Name}' / {a?.Path} / {a?.Subtitle}"); } }
+X("rapikan json {\"a\":1,\"b\":[1,2]}", a => a != null && a.Path.Contains("\n") && a.Path.Contains("\"a\": 1"));
+X("ringkas json { \"a\" : 1 }", a => a?.Path == "{\"a\":1}");
+X("rapikan json {rusak", a => a != null && a.Path == "");
+X("slug Halo Dunia Café!", a => a?.Path == "halo-dunia-cafe");
+X("snake Nama Lengkap Pengguna", a => a?.Path == "nama_lengkap_pengguna");
+X("camel nama lengkap pengguna", a => a?.Path == "namaLengkapPengguna");
+X("kebab Nama Lengkap", a => a?.Path == "nama-lengkap");
+X("pascal nama lengkap", a => a?.Path == "NamaLengkap");
+X("rapikan spasi a   b    c", a => a?.Path == "a b c");
+X("kalimat HALO SEMUA. APA KABAR?", a => a?.Path == "Halo semua. Apa kabar?");
+X("acak urutan a, b, c, d", a => a != null && a.Path.Split(", ").OrderBy(x => x).SequenceEqual(new[] { "a", "b", "c", "d" }));
+X("morse sos", a => a?.Path == "... --- ...");
+X("dari morse ... --- ...", a => a?.Path == "sos");
+X("rot13 Halo", a => a?.Path == "Unyb");
+X("ascii A", a => a?.Path == "65");
+X("char 65", a => a?.Path == "A");
+X("frasa sandi", a => a?.Kind == "secret" && a.Path.Split('-').Length == 5);
+X("waktu baca " + string.Join(" ", Enumerable.Repeat("kata", 50)), a => a?.Path == "Sekitar 1 menit");
+X("cicilan 12 juta 12 bulan 10%", a => a?.Path == "1.054.990,65");
+X("cicilan 12000000 12 bulan 0%", a => a?.Path == "1.000.000");
+X("bunga 10 juta 5% 3 tahun", a => a?.Path == "11.576.250");
+X("zakat 100 juta", a => a?.Path == "2.500.000");
+X("tip 10% 200rb", a => a?.Path == "220.000");
+X("1,5 juta", a => a?.Path == "1.500.000" && a.Subtitle!.StartsWith("satu juta lima ratus ribu"));
+X("120 km 2 jam", a => a?.Path == "60 km/jam");
+X("90 km dalam 45 menit", a => a?.Path == "120 km/jam");
+X("150 km 60 km/jam", a => a?.Path == "2 jam 30 menit");
+X("300 km 20 liter", a => a?.Path == "15 km/liter");
+X("bensin 300 km 15 km/l 10000", a => a?.Path == "200.000");
+X("3 jam lagi", a => a?.Path == "11.56");
+X("berapa lama lagi jam 17", a => a?.Path == "8 jam 4 menit");
+X("weton 17 agustus 1945", a => a?.Path == "Jumat Legi");
+X("weton", a => a != null && a.Path.StartsWith("Rabu "));
+X("fase bulan", a => a != null && a.Path.Length > 0);
+X("dari 1 januari sampai 17 agustus", a => a?.Path == "228");
+X("30 hari dari 1 januari 2027", a => a?.Name == "Minggu, 31 Januari 2027");
+X("minggu ke 1 2027", a => a?.Path == "4 Jan - 10 Jan 2027");
+X("hari ke 100", a => a?.Name == "Jumat, 10 April 2026");
+X("kuartal", a => a?.Path == "Q4");
+X("progres tahun", a => a != null && a.Path.StartsWith("99,"));
+X("192.168.1.10/24", a => a?.Path == "192.168.1.0 - 192.168.1.255" && a.Subtitle!.Contains("254"));
+X("subnet 10.0.0.0/8", a => a?.Path == "10.0.0.0 - 10.255.255.255");
+X("1.2.3.4/33", a => a == null);
+foreach (var q in new[] { "rapikan json ", "slug !!!", "morse ###", "dari morse ......", "char 55296", "cicilan 0 0 bulan 5%", "bunga 1 0% 999 tahun", "0 km 0 jam", "3 jam lagi jam berapa", "berapa lama lagi jam 99", "weton 31 februari", "minggu ke 60", "hari ke 0", "dari a sampai b", "999999 hari dari 1 januari" })
+  try { Commands.Answer(q, now); } catch (Exception e) { fail++; Console.WriteLine($"GAGAL aneh3 '{q}' {e.GetType().Name}"); }
+
+void R3(string q, string? exp, string rep, string? txt = null) {
+  bool ok = ReminderParser.TryParse(q, now, out var w, out var t, out _, out var rp);
+  var got = ok ? w.ToString("yyyy-MM-dd HH:mm") : null;
+  if (got != exp || (ok && rp != rep) || (txt != null && t != txt)) { fail++; Console.WriteLine($"GAGAL R3 '{q}' -> {got} '{t}' [{rp}] (mau {exp} [{rep}] '{txt}')"); }
+}
+R3("ingatkan setiap 2 jam minum air", "2026-12-30 10:56", "every:120", "Minum air");
+R3("ingatkan tiap 30 menit peregangan", "2026-12-30 09:26", "every:30", "Peregangan");
+R3("ingatkan tiap 1 menit", null, "");
+R3("ingatkan tiap akhir pekan jam 8 olahraga", "2027-01-02 08:00", "weekends", "Olahraga");
+R3("ingatkan setiap tahun 17 agustus upacara", "2027-08-17 09:00", "yearly", "Upacara");
+Check("next every", Reminders.NextAfter(new DateTime(2026,12,30,9,0,0), "every:120", new DateTime(2026,12,30,12,0,0)) == new DateTime(2026,12,30,13,0,0));
+Check("next weekend", Reminders.NextAfter(new DateTime(2027,1,2,8,0,0), "weekends", new DateTime(2027,1,2,9,0,0)) == new DateTime(2027,1,3,8,0,0)
+  && Reminders.NextAfter(new DateTime(2027,1,3,8,0,0), "weekends", new DateTime(2027,1,3,9,0,0)) == new DateTime(2027,1,9,8,0,0));
+Check("next yearly", Reminders.NextAfter(new DateTime(2026,8,17,9,0,0), "yearly", now) == new DateTime(2027,8,17,9,0,0));
+Check("repeat every text", Reminders.RepeatText(new Reminder { When = DateTime.UtcNow, Repeat = "every:120" }) == "tiap 2 jam");
+
+void U2(string q, string exp) { if (!Units.TryConvert(q, out var r, out _) || r != exp) { fail++; Console.WriteLine($"GAGAL U2 '{q}' -> {r} (mau {exp})"); } }
+U2("10 tumbak ke m2", "140 m²");
+U2("1 hektar ke are", "100 are");
+U2("100 °C ke reamur", "80 °R");
+U2("15 km/l ke l/100km", "6,667 l/100km");
+U2("1 pb ke tb", "1.024 TB");
+U2("1 kwh ke btu", "3.412,1 BTU");
+Check("kota banyak", MoreCities.All.Length > 500 && WorldClock.TryAnswer("jam reykjavik", DateTime.UtcNow, out var lb, out _, out _) && lb == "Reykjavik");
+Check("kota indonesia", WorldClock.TryAnswer("jam ternate", DateTime.UtcNow, out _, out _, out var dt) && WorldClock.TryAnswer("jam samarinda", DateTime.UtcNow, out _, out _, out _) && WorldClock.TryAnswer("jam purwokerto", DateTime.UtcNow, out _, out _, out _));
+Check("kota pin", WorldClock.At("Reykjavik", DateTime.UtcNow, out _, out _, out _));
+Check("pasaran", Commands.PasaranOf(new DateTime(1945,8,17)) == "Legi");
+Check("slug", Commands.Slug("Ünïcödé  Tést") == "unicode-test");
+Check("money", Commands.Money("1,5jt", out var mv) && mv == 1500000 && Commands.Money("500rb", out var mv2) && mv2 == 500000);
+}
+
+{
+var now = new DateTime(2026,12,30,8,56,0);
+LaunchItem? A4(string q) => Commands.Answer(q, now).FirstOrDefault();
+void Y(string q, Func<LaunchItem?, bool> ok) { var a = A4(q); if (!ok(a)) { fail++; Console.WriteLine($"GAGAL Y '{q}' -> {a?.Kind} '{a?.Name}' / {a?.Path} / {a?.Subtitle}"); } }
+Y("urutkan pisang, apel, ceri", a => a?.Path == "apel, ceri, pisang");
+Y("urutkan 10, 9, 100", a => a?.Path == "9, 10, 100");
+Y("urut terbalik a, c, b", a => a?.Path == "c, b, a");
+Y("hapus duplikat a, b, A, c", a => a?.Path == "a, b, c");
+Y("inisial Budi Santoso Wijaya", a => a?.Path == "BSW");
+Y("median 5 1 3 2", a => a?.Path == "2,5");
+Y("modus 1 2 2 3", a => a?.Path == "2");
+Y("modus 1 2 3", a => a != null && a.Name == "Tidak ada modus");
+Y("stdev 2 4 4 4 5 5 7 9", a => a?.Path == "2,14");
+Y("bulatkan 3,456 2 desimal", a => a?.Path == "3,46");
+Y("bulatkan 2,5", a => a?.Path == "3");
+Y("pecahan 0,75", a => a?.Path == "3/4");
+Y("pecahan 0,333333333", a => a?.Path == "1/3");
+Y("akar pangkat 3 27", a => a?.Path == "3");
+Y("kuadrat 12", a => a?.Path == "144");
+Y("faktor 360", a => a?.Path == "2^3 x 3^2 x 5");
+Y("ganjil genap 7", a => a?.Name == "7 ganjil");
+Y("gajian 25", a => a?.Path == "26");
+Y("gajian 31", a => a?.Path == "1");
+Y("akhir bulan", a => a?.Name == "Kamis, 31 Desember 2026");
+Y("minggu ini", a => a?.Path == "28 Des - 3 Jan 2027");
+Y("5 hari kerja lagi", a => a?.Name == "Kamis, 7 Januari 2027");
+Y("untung 80000 120000", a => a?.Path == "40.000" && a.Subtitle!.Contains("33,33%"));
+Y("harga satuan 120rb 12 pcs", a => a?.Path == "10.000");
+Y("naik 5% dari 8 juta", a => a?.Path == "8.400.000");
+Y("turun 10% 50000", a => a?.Path == "45.000");
+foreach (var q in new[] { "urutkan a", "median", "pecahan 999999999", "faktor 1", "faktor 999999999989", "gajian 0", "untung 0 0", "harga satuan 1 0" })
+  try { Commands.Answer(q, now); } catch (Exception e) { fail++; Console.WriteLine($"GAGAL aneh4 '{q}' {e.GetType().Name}"); }
+}
 try { Directory.Delete(dir, true); } catch { }
 Console.WriteLine(fail == 0 ? "SEMUA LULUS" : $"{fail} gagal");
 return fail == 0 ? 0 : 1;

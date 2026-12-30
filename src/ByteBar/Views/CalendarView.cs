@@ -472,6 +472,8 @@ public sealed class CalendarView : StackPanel
             {
                 if (e.InitialPressMouseButton == Avalonia.Input.MouseButton.Left) Pick(dd);
             };
+            // Klik dua kali: pasang pengingat di tanggal itu.
+            cell.DoubleTapped += (_, _) => RemindOn?.Invoke(dd);
             var menu = new ContextMenu();
             var mi = new MenuItem { Header = L.T("Pasang pengingat di tanggal ini", "Set a reminder on this day") };
             mi.Click += (_, _) => RemindOn?.Invoke(dd);
@@ -510,12 +512,18 @@ public sealed class CalendarView : StackPanel
             var hol = Settings.Current.ShowHolidays ? Services.Holidays.On(p) : null;
             if (hol != null) bits += ". " + hol;
             if (Settings.Current.ShowHijri && Services.Commands.Hijri(p) is { } hp) bits += ". " + hp;
+            if (Settings.Current.ShowJavanese) bits += ". " + Services.Commands.Weton(p) + L.T(", ", ", ") + Services.Commands.MoonPhase(p);
             int rc = Services.Reminders.All.Count(r => r.When.ToLocalTime().Date == p);
             if (rc > 0) bits += L.T($". {rc} pengingat", $". {rc} reminder{(rc > 1 ? "s" : "")}");
             return bits + ".";
         }
         int week = ISOWeek.GetWeekOfYear(n);
         var ny = new DateTime(n.Year + 1, 1, 1);
+        if (Settings.Current.ShowJavanese)
+        {
+            var wt = $"{Services.Commands.Weton(n)}, {Services.Commands.MoonPhase(n)}";
+            return L.T($"Minggu ke-{week}. {wt}.", $"Week {week}. {wt}.");
+        }
         var hToday = Settings.Current.ShowHolidays ? Services.Holidays.On(n) : null;
         if (hToday != null) return L.T($"Hari ini {hToday}. Minggu ke-{week}.", $"Today is {hToday}. Week {week}.");
         if (Settings.Current.ShowHolidays)

@@ -301,6 +301,7 @@ public sealed class DemoSource : ISystemSource
     public void CopySecret(string text) => Console.WriteLine("salin rahasia (" + text.Length + " karakter)");
     public void LaunchAdmin(string path) => Console.WriteLine("jalankan sebagai admin " + path);
     public void Reveal(string path) => Console.WriteLine("tampilkan di folder " + path);
+    public void ClearClipboard() => Console.WriteLine("papan klip dikosongkan");
 
     public Task<List<LaunchItem>> LoadAppsAsync() => Task.FromResult(Apps
         .Select(a => new LaunchItem { Name = a.name, Path = "demo:" + a.name, Exe = "C:\\Apps\\" + a.exe, IconSource = "demo:" + a.name })

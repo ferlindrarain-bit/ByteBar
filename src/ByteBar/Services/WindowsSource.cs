@@ -694,6 +694,11 @@ public sealed class WindowsSource : ISystemSource
         Native.SetClipboardData(fmt, mem);
     }
 
+    public void ClearClipboard()
+    {
+        try { if (Native.OpenClipboard(IntPtr.Zero)) { try { Native.EmptyClipboard(); } finally { Native.CloseClipboard(); } } } catch { }
+    }
+
     public void LaunchAdmin(string path)
     {
         try

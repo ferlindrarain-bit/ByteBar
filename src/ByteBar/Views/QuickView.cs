@@ -29,6 +29,8 @@ public sealed class QuickView : StackPanel
 
     public Action? Close { get; set; }
     public Action? OpenSettings { get; set; }
+    /// <summary>Membuka Start dengan teks pencarian.</summary>
+    public Action<string>? OpenStart { get; set; }
 
     public QuickView(ISystemSource src)
     {
@@ -40,7 +42,7 @@ public sealed class QuickView : StackPanel
         _media = new MediaCard(src);
         Children.Add(_media);
 
-        var tiles = new UniformGrid { Columns = 3, Rows = 4 };
+        var tiles = new UniformGrid { Columns = 3, Rows = 5 };
         _wifiTile = Tile("wifi", "Wi-Fi", L.T("Buka daftar jaringan", "Open network list"), () => Go("ms-availablenetworks:"));
         tiles.Children.Add(_wifiTile);
         tiles.Children.Add(Tile("bluetooth", "Bluetooth", L.T("Buka pengaturan Bluetooth", "Open Bluetooth settings"), () => Go("ms-settings:bluetooth")));
@@ -55,6 +57,9 @@ public sealed class QuickView : StackPanel
         tiles.Children.Add(Tile("plane", L.T("Mode pesawat", "Airplane mode"), L.T("Matikan semua sambungan nirkabel", "Turn off all wireless connections"), () => Go("ms-settings:network-airplanemode")));
         tiles.Children.Add(Tile("music", L.T("Suara", "Sound"), L.T("Pilih speaker, headset, dan mikrofon", "Pick speakers, headset and microphone"), () => Go("ms-settings:sound")));
         tiles.Children.Add(Tile("bell", L.T("Pemberitahuan", "Notifications"), L.T("Atur pemberitahuan dan Jangan ganggu", "Notifications and Do not disturb"), () => Go("ms-settings:notifications")));
+        tiles.Children.Add(Tile("copy", L.T("Riwayat salin", "Copy history"), L.T("Teks yang baru disalin, di Start", "Recently copied text, in Start"), () => { Close?.Invoke(); OpenStart?.Invoke(L.T("salin", "clip")); }));
+        tiles.Children.Add(Tile("timer", L.T("Fokus 25", "Focus 25"), L.T("Mulai fokus 25 menit, jam di bar menghitung mundur", "Start 25 minutes of focus"), () => { Close?.Invoke(); if (FocusTimer.Running) FocusTimer.Stop(); else FocusTimer.Start(25); }));
+        tiles.Children.Add(Tile("folder", L.T("Unduhan", "Downloads"), L.T("Buka folder Unduhan", "Open the Downloads folder"), () => { Close?.Invoke(); _src.Launch(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads")); }));
         Children.Add(tiles);
 
         // Volume
