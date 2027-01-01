@@ -170,7 +170,7 @@ public static class Profiles
     private static readonly string[] Kept =
     {
         nameof(Settings.Reminders), nameof(Settings.Notes), nameof(Settings.Shelf), nameof(Settings.Launches),
-        nameof(Settings.Profiles), nameof(Settings.FirstRunDone), nameof(Settings.PinsImported), nameof(Settings.UpdateTold),
+        nameof(Settings.Profiles), nameof(Settings.SearchHistory), nameof(Settings.FirstRunDone), nameof(Settings.PinsImported), nameof(Settings.UpdateTold),
     };
 
     public static IReadOnlyList<string> Names => Settings.Current.Profiles.Keys.OrderBy(k => k, StringComparer.CurrentCultureIgnoreCase).ToList();

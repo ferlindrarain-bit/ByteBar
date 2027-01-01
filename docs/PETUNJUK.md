@@ -1,6 +1,55 @@
-# Byte Bar 2.2.0
+# Byte Bar 3.0.0
 
-Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte ada di atas layar, Byte Bar di bawah, jadi keduanya tidak saling menutupi.
+Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte ada di atas layar dan Byte Bar biasanya di bawah, jadi keduanya tidak saling menutupi. Kalau kamu memindahkan Byte Bar ke atas, keduanya bisa bertumpuk di tengah atas layar.
+
+## Yang baru di 3.0.0
+
+Perombakan besar: bar bisa pindah ke atas layar, ikon membesar seperti dock, widget di desktop, tema, dan profil. Semua fitur lama tetap ada.
+
+### Bar dan dock
+
+- **Posisi bar:** bawah atau atas layar (Pengaturan, Tampilan, Posisi). Windows ikut memesan tempat di tepi yang dipilih, jadi jendela yang dimaksimalkan tidak menutupi bar. Panel, pratinjau, dan sembunyi otomatis ikut arahnya.
+- **Perbesar ikon:** ikon aplikasi membesar di bawah kursor seperti dock, lalu kembali pelan saat kursor pergi. Pilih kecil, sedang, atau besar. Ruang untuk ikon yang membesar tembus klik, jadi tidak menghalangi jendela di belakangnya.
+- **Kepekatan bar:** 100, 85, 70, atau 55 persen. Makin rendah, desktop makin terlihat di balik bar.
+- **Warna dasar:** hitam, malam, grafit, kopi, hutan, atau anggur. Warna ini dipakai bar dan widget.
+- Dari Start: `bar di atas`, `perbesar ikon`, `bar transparan`.
+
+### Widget desktop
+
+Buka Pengaturan, Widget, lalu nyalakan yang kamu mau. Ada 11 widget:
+
+- **Jam:** jam besar, tanggal, hari libur, dan pengingat berikutnya hari ini.
+- **Kalender:** bulan ini, hari ini ditandai, Minggu dan hari libur merah.
+- **Cuaca:** suhu dan keadaan sekarang, suhu tertinggi dan terendah hari ini.
+- **Sistem:** prosesor, memori, dan disk, dengan garis riwayat prosesor satu menit.
+- **Jaringan:** kecepatan unduh dan unggah yang dihitung langsung dari kartu jaringan, dengan grafik satu menit.
+- **Baterai:** isi, sedang diisi atau tidak, dan perkiraan sisa waktu.
+- **Penyimpanan:** sisa ruang setiap disk.
+- **Lagu:** sampul, judul, dan tombol sebelumnya, putar, berikutnya.
+- **Volume:** geser untuk mengatur, klik ikon untuk membisukan, atau putar roda tetikus di atasnya.
+- **Waktu nyala:** sudah berapa lama komputer menyala.
+- **Pintasan:** aplikasi yang kamu sematkan, satu klik untuk membuka.
+
+Seret widget untuk memindahkannya. Ctrl + roda tetikus mengubah ukurannya. Klik kanan untuk ukuran lain atau menutupnya. Letak dan ukuran diingat. Widget duduk di bawah jendela lain dan tidak muncul di Alt+Tab. Dari Start: `widget jam`, `widget cuaca`, atau `widget` untuk membuka halamannya. Kalau letaknya berantakan, tekan **Rapikan letak widget**.
+
+### Tema dan profil
+
+- **9 tema siap pakai** di Pengaturan, Tampilan: Byte, Dock, Kaca, Minimal, Malam, Kopi, Hutan, Anggur, dan Atas. Setiap tema diberi gambar kecil bar supaya terlihat sebelum dipilih.
+- **Simpan tema ke file** dan **pakai tema dari file**, untuk dibagikan ke teman. Isian yang tidak dikenal diganti nilai aman.
+- **Profil:** simpan pilihan sekarang dengan nama, misalnya Kerja dan Rumah, lalu pindah kapan saja. Tampilan, widget, dan aplikasi yang disematkan ikut. Catatan, pengingat, dan isi Saku tidak ikut, jadi pindah profil tidak menghapus apa pun.
+
+### Lainnya
+
+- **Pencarian terakhir di Start:** delapan pencarian terakhir tampil di halaman awal Start. Klik untuk mencari lagi, klik kanan untuk menghapus. Pencarian kata sandi tidak pernah diingat, dan semuanya bisa dimatikan di Perilaku.
+- **Kecepatan jaringan di Pusat cepat:** kecepatan unduh dan unggah sekarang.
+- **Mode portabel:** taruh file kosong bernama `portable.txt` di samping `ByteBar.exe`. Semua pengaturan lalu disimpan di folder `ByteBar data` di sebelahnya, jadi Byte Bar bisa dibawa di flashdisk.
+- **theme.json:** Byte Bar menulis warna dan gerak yang sedang dipakai ke `theme.json` di folder datanya, supaya aplikasi lain (misalnya Byte) bisa tampil senada.
+
+### Yang belum ada
+
+- **Tema terang.** Seluruh tampilan Byte Bar dibangun di atas warna gelap. Tema terang yang rapi perlu menggambar ulang setiap panel, jadi belum dikerjakan di versi ini.
+- **Bar di kiri atau kanan layar.** Tata letak bar saat ini mendatar. Bar tegak perlu tata letak baru.
+- **Pusat pemberitahuan Windows, GPU, dan Bluetooth.** Windows hanya membagikan pemberitahuan dan status Bluetooth ke aplikasi yang dipasang lewat Microsoft Store, dan pemakaian GPU belum punya cara baca yang andal untuk semua kartu grafis. Byte Bar tidak menampilkan angka palsu.
 
 ## Yang baru di 2.2.0
 

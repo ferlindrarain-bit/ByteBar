@@ -31,7 +31,7 @@ public static class DeskWidgets
         new("cuaca", "Cuaca", "Weather", "cloud", 244, 128),
         new("sistem", "Sistem", "System", "cpu", 264, 156),
         new("jaringan", "Jaringan", "Network", "wifi", 264, 140),
-        new("baterai", "Baterai", "Battery", "battery", 244, 118),
+        new("baterai", "Baterai", "Battery", "battery", 264, 118),
         new("penyimpanan", "Penyimpanan", "Storage", "drive", 264, 0),
         new("lagu", "Lagu", "Music", "music", 304, 112),
         new("volume", "Volume", "Volume", "volume", 264, 92),

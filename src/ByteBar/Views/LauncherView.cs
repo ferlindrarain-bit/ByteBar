@@ -201,6 +201,11 @@ public sealed class LauncherView : Grid
             }
             _body.Children.Add(wrap);
         }
+        if (Settings.Current.RememberSearches && Settings.Current.SearchHistory.Count > 0)
+        {
+            _body.Children.Add(Ui.Head(L.T("Pencarian terakhir", "Recent searches")));
+            _body.Children.Add(HistoryChips());
+        }
         var often = _apps.Where(a => Uses(a) > 0 && !TaskModel.IsPinned(a))
             .OrderByDescending(Uses).ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase).Take(6).ToList();
         if (often.Count > 0)
@@ -244,6 +249,52 @@ public sealed class LauncherView : Grid
             FontSize = 11.5, Foreground = new SolidColorBrush(Tone.WithAlpha(Tone.Ash, 0.75)), Margin = new Thickness(12, 18, 0, 4), TextWrapping = TextWrapping.Wrap,
         };
         _body.Children.Add(tip);
+    }
+
+    /// <summary>Simpan kata yang baru dicari, supaya bisa dipakai lagi dari halaman awal Start.</summary>
+    private static void Remember(string q, LaunchItem it)
+    {
+        if (!Settings.Current.RememberSearches || q.Length < 2 || q.Length > 80 || it.Kind is "example" or "secret") return;
+        // Kata sandi acak dan rumus yang mengandung angka rahasia tidak diingat.
+        var lq = q.ToLowerInvariant();
+        if (lq.StartsWith("sandi") || lq.StartsWith("password") || lq.StartsWith("pin ")) return;
+        var h = Settings.Current.SearchHistory;
+        h.RemoveAll(x => string.Equals(x, q, StringComparison.OrdinalIgnoreCase));
+        h.Insert(0, q);
+        while (h.Count > 8) h.RemoveAt(h.Count - 1);
+        Settings.Save(false);
+    }
+
+    private Control HistoryChips()
+    {
+        var wrap = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 0, 0, 14) };
+        foreach (var q in Settings.Current.SearchHistory.Take(8))
+        {
+            var text = q;
+            var chip = new Border
+            {
+                Background = new SolidColorBrush(Tone.Hair(0.06)), BorderBrush = new SolidColorBrush(Tone.Hair(0.08)), BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(14), Padding = new Thickness(11, 5), Margin = new Thickness(0, 0, 6, 6),
+                Cursor = new Cursor(StandardCursorType.Hand),
+                Child = new TextBlock { Text = q, FontSize = 12, Foreground = new SolidColorBrush(Tone.Bone), MaxWidth = 220, TextTrimming = TextTrimming.CharacterEllipsis },
+            };
+            ToolTip.SetTip(chip, L.T("Klik untuk mencari lagi, klik kanan untuk menghapus", "Click to search again, right-click to remove"));
+            chip.PointerEntered += (_, _) => chip.Background = new SolidColorBrush(Tone.Hair(0.11));
+            chip.PointerExited += (_, _) => chip.Background = new SolidColorBrush(Tone.Hair(0.06));
+            chip.PointerReleased += (_, e) =>
+            {
+                if (e.InitialPressMouseButton == MouseButton.Right)
+                {
+                    Settings.Current.SearchHistory.Remove(text);
+                    Settings.Save(false);
+                    Refresh();
+                }
+                else if (e.InitialPressMouseButton == MouseButton.Left) { SetQuery(text); }
+                e.Handled = true;
+            };
+            wrap.Children.Add(chip);
+        }
+        return wrap;
     }
 
     private static string UseKey(LaunchItem it) => (it.Path ?? "").ToLowerInvariant();
@@ -836,6 +887,7 @@ public sealed class LauncherView : Grid
 
     private void Run(LaunchItem it)
     {
+        Remember((_box.Text ?? "").Trim(), it);
         switch (it.Kind)
         {
             case "note":

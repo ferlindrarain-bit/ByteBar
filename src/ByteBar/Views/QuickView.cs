@@ -21,6 +21,7 @@ public sealed class QuickView : StackPanel
     private readonly Grid _brightRow;
     private readonly TextBlock _netLine = Ui.Text("", 12.5, null, Tone.Ash);
     private readonly TextBlock _battLine = Ui.Text("", 12.5, null, Tone.Ash);
+    private readonly TextBlock _speedLine = Ui.Text("", 12.5, null, Tone.Ash);
     private readonly TextBlock _upLine = Ui.Text("", 12.5, null, Tone.Ash);
     private readonly Button _darkTile;
     private readonly Button _wifiTile;
@@ -85,12 +86,20 @@ public sealed class QuickView : StackPanel
         };
 
         Children.Add(_meters);
-        _meterTick.Tick += (_, _) => UpdateMeters();
-        AttachedToVisualTree += (_, _) => { BuildMeters(); if (_meters.IsVisible) { UpdateMeters(); Avalonia.Threading.DispatcherTimer.RunOnce(UpdateMeters, TimeSpan.FromMilliseconds(350)); _meterTick.Start(); } };
+        _meterTick.Tick += (_, _) => { if (_meters.IsVisible) UpdateMeters(); UpdateSpeed(); };
+        AttachedToVisualTree += (_, _) =>
+        {
+            BuildMeters();
+            Views.NetMeter.Sample();
+            _speedLine.Text = L.T("Mengukur kecepatan jaringan…", "Measuring network speed…");
+            if (_meters.IsVisible) { UpdateMeters(); Avalonia.Threading.DispatcherTimer.RunOnce(UpdateMeters, TimeSpan.FromMilliseconds(350)); }
+            _meterTick.Start();
+        };
         DetachedFromVisualTree += (_, _) => _meterTick.Stop();
 
         var info = new StackPanel { Spacing = 4, Margin = new Thickness(6, 0) };
         info.Children.Add(_netLine);
+        info.Children.Add(_speedLine);
         info.Children.Add(_battLine);
         info.Children.Add(_upLine);
         // Klik baris jaringan untuk menyalin alamat IP komputer ini.
@@ -150,6 +159,14 @@ public sealed class QuickView : StackPanel
             _m[i] = (val, sub, fill, 0);
         }
         _meters.Margin = new Thickness(3, 2, 3, 2);
+    }
+
+    /// <summary>Kecepatan unduh dan unggah sekarang, dari hitungan byte kartu jaringan.</summary>
+    private void UpdateSpeed()
+    {
+        Views.NetMeter.Sample();
+        if (Views.NetMeter.History.Count == 0) return;
+        _speedLine.Text = L.T($"Unduh {Views.NetMeter.Rate(Views.NetMeter.Down)}, unggah {Views.NetMeter.Rate(Views.NetMeter.Up)}", $"Down {Views.NetMeter.Rate(Views.NetMeter.Down)}, up {Views.NetMeter.Rate(Views.NetMeter.Up)}");
     }
 
     private void UpdateMeters()

@@ -468,6 +468,74 @@ Y("turun 10% 50000", a => a?.Path == "45.000");
 foreach (var q in new[] { "urutkan a", "median", "pecahan 999999999", "faktor 1", "faktor 999999999989", "gajian 0", "untung 0 0", "harga satuan 1 0" })
   try { Commands.Answer(q, now); } catch (Exception e) { fail++; Console.WriteLine($"GAGAL aneh4 '{q}' {e.GetType().Name}"); }
 }
+
+// ---------- 3.0: posisi, pembesaran, widget, tema, profil ----------
+{
+File.WriteAllText(f, "{\"Edge\":\"Kiri\",\"BarOpacity\":10,\"Magnify\":9,\"BarTint\":\"bukan warna\",\"Widgets\":[{\"Kind\":\"jam\",\"Scale\":9},{\"Kind\":null},null],\"Profiles\":null,\"SearchHistory\":[\"a\",\"\",null]}");
+Settings.Load();
+var c = Settings.Current;
+Check("edge fix", c.Edge == "Bawah" && !c.Top);
+Check("opacity clamp", c.BarOpacity == 40);
+Check("magnify clamp", c.Magnify == 3 && Math.Abs(c.MagnifyMax - 1.6) < 1e-9);
+Check("tint fix", c.BarTint == "");
+Check("widgets fix", c.Widgets.Count == 1 && c.Widgets[0].Scale == 1.8);
+Check("profiles null", c.Profiles != null && c.Profiles.Count == 0);
+Check("history fix", c.SearchHistory.Count == 1);
+File.WriteAllText(f, "{\"BarOpacity\":0}");
+Settings.Load();
+Check("opacity zero is full", Settings.Current.BarOpacity == 100 && Settings.Current.Magnify == 0);
+Check("room off", ByteBar.Views.BarView.Room == 0);
+Settings.Current.Magnify = 3;
+Check("room on", ByteBar.Views.BarView.Room == 13 && ByteBar.Views.BarView.TotalH == 50 + 12 + 13);
+Check("pill top bottom", ByteBar.Views.BarView.PillTop == 13 + 4);
+Settings.Current.Edge = "Atas";
+Check("pill top top", ByteBar.Views.BarView.PillTop == 8);
+Settings.Current.Style = "Penuh"; Settings.Current.Magnify = 0;
+Check("full total", ByteBar.Views.BarView.TotalH == 50 && ByteBar.Views.BarView.PillTop == 0);
+// Tema
+Settings.Current.Edge = "Bawah";
+foreach (var t in Themes.Presets)
+{
+    Themes.Apply(t);
+    Check("preset " + t.Name, Themes.IsCurrent(t));
+}
+var tp = Path.Combine(dir, "tema.json");
+Themes.Apply(Themes.Presets[4]);
+Themes.Export(tp, "Uji");
+Themes.Apply(Themes.Presets[0]);
+Check("theme import", Themes.Import(tp, out var tn) && tn == "Uji" && Settings.Current.BarTint == "#12151F" && Settings.Current.Accent == "Biru");
+File.WriteAllText(tp, "{\"ByteBarTheme\":1,\"Style\":\"Aneh\",\"Edge\":\"Samping\",\"Accent\":\"Pelangi\",\"IconSize\":\"Raksasa\",\"Motion\":\"Kilat\",\"BarOpacity\":5,\"Magnify\":-4}");
+Check("theme junk safe", Themes.Import(tp, out _) && Settings.Current.Style == "Mengambang" && Settings.Current.Edge == "Bawah" && Settings.Current.BarOpacity == 40 && Settings.Current.Magnify == 0);
+File.WriteAllText(tp, "{\"Style\":\"Penuh\"}");
+Check("not a theme", !Themes.Import(tp, out _));
+File.WriteAllText(tp, "{ rusak");
+Check("broken theme", !Themes.Import(tp, out _));
+Themes.WriteShared();
+var shared = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Themes.SharedFile)).RootElement;
+Check("shared theme", shared.GetProperty("format").GetString() == "bytebar-theme" && shared.GetProperty("accent").GetString()!.StartsWith("#"));
+// Profil
+Themes.Apply(Themes.Presets[1]);
+Settings.Current.Widgets.Add(new WidgetSpec { Kind = "jam", X = 10, Y = 20 });
+Profiles.Save("Kerja");
+Themes.Apply(Themes.Presets[3]);
+Settings.Current.Widgets.Clear();
+Notes.Add("Beli kopi");
+Check("profile apply", Profiles.Apply("Kerja") && Settings.Current.Magnify == 3 && Settings.Current.Widgets.Count == 1 && Settings.Current.Widgets[0].X == 10);
+Check("profile keeps notes", Settings.Current.Notes.Any(n => n.Text == "Beli kopi") && Settings.Current.Profiles.ContainsKey("Kerja"));
+Check("profile missing", !Profiles.Apply("Tidak ada"));
+Profiles.Delete("Kerja");
+Check("profile delete", Profiles.Names.Count == 0);
+// Kecepatan jaringan
+Check("rate B", ByteBar.Views.NetMeter.Rate(512) == "512 B/d");
+Check("rate KB", ByteBar.Views.NetMeter.Rate(2500) == "2,5 KB/d");
+Check("rate MB", ByteBar.Views.NetMeter.Rate(12_400_000) == "12 MB/d");
+Check("rate MB small", ByteBar.Views.NetMeter.Rate(1_250_000) == "1,3 MB/d");
+ByteBar.Views.NetMeter.Sample(); System.Threading.Thread.Sleep(250); ByteBar.Views.NetMeter.Sample();
+Check("net sample", ByteBar.Views.NetMeter.Down >= 0 && ByteBar.Views.NetMeter.History.Count >= 1);
+// Widget
+Check("widget kinds", ByteBar.Views.DeskWidgets.Kinds.Length == 11 && ByteBar.Views.DeskWidgets.Kinds.Select(k => k.Key).Distinct().Count() == 11);
+Check("sys latest cached", SysMeter.Latest().RamTotalGb == SysMeter.Latest().RamTotalGb);
+}
 try { Directory.Delete(dir, true); } catch { }
 Console.WriteLine(fail == 0 ? "SEMUA LULUS" : $"{fail} gagal");
 return fail == 0 ? 0 : 1;

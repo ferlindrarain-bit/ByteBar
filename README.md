@@ -12,7 +12,8 @@
 - **Saku untuk file.** Seret file ke bar untuk menitipkannya, pindah ke jendela lain, lalu seret keluar ke folder, browser, atau chat. Tidak perlu lagi menata dua jendela berdampingan.
 - **Fokus di jam.** Klik kanan jam, pilih 25 menit. Jam berubah jadi hitung mundur, dan aplikasi yang minta perhatian baru ditandai setelah waktunya habis.
 - **Aplikasi aktif ditandai namanya**, pratinjau jendela yang tetap terbuka selama kursor di atasnya, dan ikon tray (Discord, OneDrive, antivirus) langsung di bar.
-- **Baru di 2.2: 100 fitur lagi dan 586 kota baru.** Ubah pengaturan langsung dari Start (`aksen biru`, `12 jam`, `sembunyi otomatis`), `cicilan 12 juta 12 bulan 10%`, `zakat 100 juta`, `gajian 25`, `weton 17 agustus 1945`, `ingatkan setiap 2 jam minum air`, rapikan JSON, statistik, biaya bensin, dan jam untuk ratusan kota di Indonesia dan dunia.
+- **Baru di 3.0: dock, widget, tema, dan profil.** Bar bisa di atas atau bawah layar, ikon membesar seperti dock di bawah kursor, 11 widget desktop yang bisa diseret dan diubah ukurannya (jam, kalender, cuaca, sistem, kecepatan jaringan asli, baterai, penyimpanan, lagu, volume, waktu nyala, pintasan), 9 tema siap pakai dengan 6 warna dasar, tema bisa disimpan dan dibagikan sebagai file, profil seperti Kerja dan Rumah, pencarian terakhir di Start, dan mode portabel untuk flashdisk.
+- **Di 2.2: 100 fitur lagi dan 586 kota baru.** Ubah pengaturan langsung dari Start (`aksen biru`, `12 jam`, `sembunyi otomatis`), `cicilan 12 juta 12 bulan 10%`, `zakat 100 juta`, `gajian 25`, `weton 17 agustus 1945`, `ingatkan setiap 2 jam minum air`, rapikan JSON, statistik, biaya bensin, dan jam untuk ratusan kota di Indonesia dan dunia.
 - **Di 2.1: lebih dari 100 tambahan.** Atur volume, kecerahan, dan mode gelap dari Start, `terbilang 1500000` untuk kuitansi, `diskon 30% 250000`, `bagi 150000 ke 4 orang`, `umur 17 agustus 1995`, tanggal Hijriah, `ingatkan nanti malam`, tunda pengingat sampai besok, tulis catatan langsung di kalender, jam 12 jam, dan minggu mulai Senin.
 - **Di 2.0: lebih dari 70 tambahan.** Pengingat berulang (`ingatkan setiap hari jam 7 minum obat`) dan bertanggal (`ingatkan 25 desember jam 9`), hitung hari (`berapa hari lagi 17 agustus`), sandi acak yang tidak masuk riwayat salinan, warna dari kode heksa, `yt` dan `w` untuk YouTube dan Wikipedia, perintah `kunci` dan `matikan`, hari libur dan nomor minggu di kalender, cadangan pengaturan, dan banyak lagi. Ketik `?` di Start untuk melihat semuanya.
 - **Start yang paham kalimat.** Ctrl + Alt + Spasi dari mana saja, lalu ketik nama aplikasi, `15% * 200`, `5 km ke mil`, `jam tokyo`, atau `ingatkan jam 7 malam telepon ibu`. Pengingat muncul di atas jam pada waktunya, bisa ditunda 10 menit atau 1 jam, dan tidak hilang walau komputer dinyalakan ulang.
@@ -24,6 +25,14 @@
 - **Ringan.** Sejak 1.8.1 memakai kurang dari separuh RAM versi sebelumnya, dan memori panel dikembalikan ke Windows setelah panel ditutup.
 - **Dua bahasa.** Tampilan otomatis mengikuti bahasa Windows, dan bisa diganti kapan saja di Pengaturan, Tampilan.
 - **Aman dicoba.** Taskbar Windows hanya disembunyikan selama Byte Bar berjalan, dan kembali sendiri saat Byte Bar ditutup atau mati.
+
+![Byte Bar 3.0 dengan widget desktop](docs/gambar/widget.png)
+
+| Ikon membesar seperti dock | Bar di atas layar |
+| --- | --- |
+| ![Dock](docs/gambar/dock.png) | ![Bar di atas layar](docs/gambar/atas.png) |
+
+![9 tema siap pakai](docs/gambar/tema.png)
 
 ![Byte Bar di desktop](docs/gambar/hero.png)
 
@@ -60,7 +69,8 @@ Byte Bar is a free replacement taskbar for Windows 10 and 11 (64-bit). It runs a
 - **Now playing in the bar:** cover, title and a live equalizer. Hover and the title turns into play, pause and skip buttons.
 - **Shelf for files:** drop files on the bar, switch windows, then drag them out wherever you need them.
 - **Focus timer in the clock:** right-click the clock for a 15, 25 or 50 minute countdown. Attention alerts from other apps wait until it ends.
-- **New in 2.2, 100 more features and 586 more cities:** change settings from Start, loan payments, paydays, recurring reminders every few hours, JSON formatting, statistics, fuel cost, and the time in hundreds of cities.
+- **New in 3.0, dock, widgets, themes and profiles:** put the bar at the top or bottom of the screen, magnify icons under the pointer like a dock, 11 desktop widgets you can drag and resize (clock, calendar, weather, system, live network speed, battery, storage, music, volume, uptime, shortcuts), 9 ready-made themes with 6 base colours, themes saved and shared as files, profiles such as Work and Home, recent searches in Start, and a portable mode for USB drives.
+- **In 2.2, 100 more features and 586 more cities:** change settings from Start, loan payments, paydays, recurring reminders every few hours, JSON formatting, statistics, fuel cost, and the time in hundreds of cities.
 - **In 2.1, over 100 more:** set volume, brightness and dark mode from Start, numbers in words, discounts and bill splitting, ages, Hijri dates, "remind me tonight", snooze until tomorrow, notes written right in the calendar, a 12-hour clock and Monday-first weeks.
 - **In 2.0, over 70 additions:** repeating and dated reminders (`remind me every day at 7am take medicine`), day counts (`days until 17 august`), random passwords kept out of copy history, colour previews from hex codes, `yt` and `w` for YouTube and Wikipedia, `lock` and `shut down` commands, holidays and week numbers in the calendar, settings backup and more. Type `?` in Start to see it all.
 - **Start that understands short sentences:** type an app name, `15% * 200`, `5 km to mi`, `time in tokyo` or `remind me at 7pm to call mom`. Reminders pop up above the clock, can be snoozed for 10 minutes or an hour and survive a restart.
@@ -72,6 +82,26 @@ Byte Bar is a free replacement taskbar for Windows 10 and 11 (64-bit). It runs a
 - Light on memory: since 1.8.1 it uses less than half the RAM of earlier versions.
 
 [Download the latest release](https://github.com/ferlindrarain-bit/ByteBar/releases/latest). If SmartScreen warns you, choose **More info** and **Run anyway**. The interface follows your Windows language (English or Indonesian), and you can switch it in Settings, Appearance.
+
+## Tema bersama (theme.json)
+
+Byte Bar menulis warna dan gerak yang sedang dipakai ke `theme.json` di folder datanya (`%APPDATA%\ByteBar`, atau `ByteBar data` dalam mode portabel), supaya aplikasi lain bisa tampil senada. File ini hanya ditulis, tidak pernah dibaca balik, dan berbentuk seperti ini:
+
+```json
+{
+  "format": "bytebar-theme",
+  "version": 1,
+  "accent": "#5AB2FF",
+  "surface": "#12151F",
+  "surfaceOpacity": 0.95,
+  "text": "#EDEDE8",
+  "textMuted": "#8C8C87",
+  "motionScale": 1,
+  "edge": "bottom",
+  "style": "floating",
+  "language": "id"
+}
+```
 
 ## Masukan
 

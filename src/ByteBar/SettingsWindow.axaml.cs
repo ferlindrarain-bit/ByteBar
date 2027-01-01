@@ -17,7 +17,7 @@ namespace ByteBar;
 /// </summary>
 public partial class SettingsWindow : Window
 {
-    public const string Version = "2.2.0";
+    public const string Version = "3.0.0";
 
     /// <summary>Sumber sistem, untuk daftar ikon tray di halaman Tampilan.</summary>
     public static ByteBar.Services.ISystemSource? Source { get; set; }
@@ -507,6 +507,8 @@ public partial class SettingsWindow : Window
                 () => Settings.Current.ClipHistory, v => Settings.Current.ClipHistory = v),
             ToggleRow(L.T("Pemakaian komputer di Pusat cepat", "System usage in Quick settings"), L.T("Prosesor, memori, dan disk. Klik untuk membuka Pengelola Tugas.", "CPU, memory and disk. Click to open Task Manager."),
                 () => Settings.Current.ShowSysMeter, v => Settings.Current.ShowSysMeter = v),
+            ToggleRow(L.T("Ingat pencarian di Start", "Remember Start searches"), L.T("Delapan pencarian terakhir tampil di halaman awal Start. Pencarian kata sandi tidak pernah diingat. Mematikannya menghapus daftarnya.", "Your last eight searches show on the Start home page. Password searches are never kept. Turning this off clears the list."),
+                () => Settings.Current.RememberSearches, v => { Settings.Current.RememberSearches = v; if (!v) Settings.Current.SearchHistory.Clear(); }),
             ToggleRow(L.T("File terbaru di Start", "Recent files in Start"), L.T("File yang baru kamu buka tampil di Start dan ikut dicari.", "Files you opened recently show in Start and come up in search."),
                 () => Settings.Current.ShowRecentFiles, v => Settings.Current.ShowRecentFiles = v),
             ToggleRow(L.T("Peringatan baterai", "Battery alerts"), L.T("Kabar saat baterai tinggal 20% dan 10%, dan saat sudah penuh waktu diisi.", "A heads-up at 20% and 10%, and when it's full while charging."),

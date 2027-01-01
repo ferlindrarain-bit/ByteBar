@@ -120,6 +120,10 @@ public sealed class Settings
     public bool FirstRunDone { get; set; }
     public bool PinsImported { get; set; }
     public List<PinnedApp> Pinned { get; set; } = new();
+    /// <summary>Pencarian terakhir di Start (yang terbaru di depan).</summary>
+    public List<string> SearchHistory { get; set; } = new();
+    /// <summary>Start mengingat pencarian terakhir.</summary>
+    public bool RememberSearches { get; set; } = true;
     /// <summary>Widget yang tampil di desktop.</summary>
     public List<WidgetSpec> Widgets { get; set; } = new();
     /// <summary>Berapa kali tiap aplikasi dibuka dari Start (kunci: path huruf kecil), untuk "Sering dipakai".</summary>
@@ -234,6 +238,8 @@ public sealed class Settings
         if (Current.Edge is not ("Bawah" or "Atas")) Current.Edge = "Bawah";
         Current.Widgets ??= new();
         Current.Profiles ??= new();
+        Current.SearchHistory ??= new();
+        Current.SearchHistory.RemoveAll(string.IsNullOrWhiteSpace);
         Current.BarTint ??= "";
         if (Current.BarTint.Length > 0 && !Avalonia.Media.Color.TryParse(Current.BarTint, out _)) Current.BarTint = "";
         Current.Widgets.RemoveAll(w => w == null || string.IsNullOrEmpty(w.Kind));
