@@ -34,7 +34,7 @@ internal sealed class AppBar
         cbSize = Marshal.SizeOf<Native.APPBARDATA>(),
         hWnd = _w.Handle,
         uCallbackMessage = _msg,
-        uEdge = Native.ABE_BOTTOM,
+        uEdge = Settings.Current.Top ? Native.ABE_TOP : Native.ABE_BOTTOM,
     };
 
     private const uint WM_SETTINGCHANGE = 0x001A, WM_DWMCOLORIZATIONCOLORCHANGED = 0x0320, WM_POWERBROADCAST = 0x0218;
@@ -93,13 +93,17 @@ internal sealed class AppBar
         return IntPtr.Zero;
     }
 
-    /// <summary>Pesan ruang setinggi bar di bawah layar. Mengembalikan batas bawah yang dipakai (piksel).</summary>
+    /// <summary>Pesan ruang setinggi bar di tepi bawah (atau atas) layar. Mengembalikan tepi bar yang menempel ke layar (piksel).</summary>
     public int Reserve(PixelRect screen, int heightPx, bool force = false)
     {
-        if (screen.Width == 0) return screen.Bottom;
-        if (_registered && !force && screen == _lastScreen && heightPx == _lastHeight) return Bottom;
+        bool top = Settings.Current.Top;
+        if (screen.Width == 0) return top ? screen.Y : screen.Bottom;
+        if (_registered && !force && screen == _lastScreen && heightPx == _lastHeight && top == _lastTop) return top ? TopEdge : Bottom;
+        // Pindah tepi: daftar ulang supaya Windows melepas ruang di tepi yang lama.
+        if (_registered && top != _lastTop) Remove();
         _lastScreen = screen;
         _lastHeight = heightPx;
+        _lastTop = top;
         try
         {
             var d = Data();
@@ -108,15 +112,22 @@ internal sealed class AppBar
                 Native.SHAppBarMessage(Native.ABM_NEW, ref d);
                 _registered = true;
             }
-            d.rc = new Native.RECT { Left = screen.X, Right = screen.Right, Top = screen.Bottom - heightPx, Bottom = screen.Bottom };
+            d.rc = top
+                ? new Native.RECT { Left = screen.X, Right = screen.Right, Top = screen.Y, Bottom = screen.Y + heightPx }
+                : new Native.RECT { Left = screen.X, Right = screen.Right, Top = screen.Bottom - heightPx, Bottom = screen.Bottom };
             Native.SHAppBarMessage(Native.ABM_QUERYPOS, ref d);
-            d.rc.Top = d.rc.Bottom - heightPx;
+            if (top) d.rc.Bottom = d.rc.Top + heightPx; else d.rc.Top = d.rc.Bottom - heightPx;
             Native.SHAppBarMessage(Native.ABM_SETPOS, ref d);
             Bottom = d.rc.Bottom;
+            TopEdge = d.rc.Top;
         }
-        catch (Exception ex) { CrashLog.Write("Appbar", ex); Bottom = screen.Bottom; }
-        return Bottom;
+        catch (Exception ex) { CrashLog.Write("Appbar", ex); Bottom = screen.Bottom; TopEdge = screen.Y; }
+        return top ? TopEdge : Bottom;
     }
+
+    private bool _lastTop;
+    /// <summary>Tepi atas ruang yang dipesan (dipakai saat bar di atas layar).</summary>
+    public int TopEdge { get; private set; }
 
     public int Bottom { get; private set; }
 

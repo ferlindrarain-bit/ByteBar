@@ -238,7 +238,7 @@ public sealed class Shell
         return PrimaryBar;
     }
 
-    private static PixelPoint? Cursor()
+    internal static PixelPoint? Cursor()
     {
 #if WINDOWS
         if (Native.GetCursorPos(out var pt)) return new PixelPoint(pt.X, pt.Y);
@@ -408,7 +408,8 @@ public sealed class Shell
     private PixelPoint Anchor(BarWindow bw, Control c, bool centerOnPill = false)
     {
         var v = bw.View;
-        double topY = v.Floating ? BarView.FloatTop : 0;
+        // Panel muncul dari tepi bar yang menghadap ke tengah layar.
+        double topY = BarView.AtTop ? BarView.PillTop + v.BarH : BarView.PillTop;
         double x = c.Bounds.X + c.Bounds.Width / 2;
         if (centerOnPill && (v.Floating || Settings.Current.Align == "Tengah"))
         {
@@ -491,7 +492,8 @@ public sealed class Shell
         _previewFor = btn;
         _previewWin.Owner2 = btn;
         bool wasOpen = _previewWin.IsOpen;
-        _previewWin.ShowAbove(Anchor(bw, btn), 8);
+        // Saat ikon membesar, pratinjau memberi jarak lebih supaya tidak menutupi ikonnya.
+        _previewWin.ShowAbove(Anchor(bw, btn), 8 + (BarView.Room > 0 ? BarView.Room - 4 : 0));
         _outsideSince = null;
         _previewClose.Stop();
         _previewKeep.Start();
@@ -513,7 +515,9 @@ public sealed class Shell
             int pad = (int)(8 * bw.Screen.Scaling);
             var icon = Grow(new PixelRect(tl, br), pad);
             // Jalur dari ikon ke kartu: selebar ikon, dari bawah kartu sampai bawah ikon.
-            var bridge = new PixelRect(icon.X, cr.Bottom - pad, icon.Width, Math.Max(1, icon.Bottom - cr.Bottom + pad));
+            var bridge = BarView.AtTop
+                ? new PixelRect(icon.X, icon.Y, icon.Width, Math.Max(1, cr.Y - icon.Y + pad))
+                : new PixelRect(icon.X, cr.Bottom - pad, icon.Width, Math.Max(1, icon.Bottom - cr.Bottom + pad));
             inside = Contains(icon, c) || Contains(Grow(cr, pad), c) || Contains(bridge, c);
         }
         if (inside) { _outsideSince = null; _previewClose.Stop(); return; }
@@ -820,15 +824,17 @@ public sealed class Shell
         {
             if (b.FullscreenHere) continue;
             var sb = b.Screen.Bounds;
-            int barTop = sb.Bottom - (int)Math.Ceiling(b.WindowH * b.Screen.Scaling);
+            int hPx = (int)Math.Ceiling(b.ReserveH * b.Screen.Scaling);
             bool inX = p.X >= sb.X && p.X < sb.Right;
+            bool top = BarView.AtTop;
             if (b.Hidden)
             {
-                if (inX && p.Y >= sb.Bottom - 2 && p.Y <= sb.Bottom + 1) b.SetHidden(false);
+                bool atEdge = top ? p.Y >= sb.Y - 1 && p.Y <= sb.Y + 2 : p.Y >= sb.Bottom - 2 && p.Y <= sb.Bottom + 1;
+                if (inX && atEdge) b.SetHidden(false);
             }
             else
             {
-                bool near = inX && p.Y >= barTop - 12;
+                bool near = inX && (top ? p.Y <= sb.Y + hPx + 12 : p.Y >= sb.Bottom - hPx - 12);
                 bool panelHere = AnyPanelOpen || _previewWin.IsOpen;
                 if (near || panelHere) { _leftAt.Remove(b); continue; }
                 if (!_leftAt.TryGetValue(b, out var t)) { _leftAt[b] = DateTime.UtcNow; continue; }

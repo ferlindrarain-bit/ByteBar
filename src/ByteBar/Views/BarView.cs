@@ -56,6 +56,25 @@ public sealed class BarView : Panel
     public double BarH => Settings.Current.BarHeight;
     public bool Floating => Settings.Current.Floating;
     public const double FloatGap = 8, FloatTop = 4;
+    public static bool AtTop => Settings.Current.Top;
+    /// <summary>Ruang kosong untuk ikon yang membesar (DIP). Ruang ini tembus klik kecuali saat ikon sedang membesar.</summary>
+    public static double Room
+    {
+        get
+        {
+            var c = Settings.Current;
+            double max = c.MagnifyMax;
+            if (max <= 1.001) return 0;
+            double over = max * c.IconPx - (c.BarHeight / 2 - 1 + c.IconPx / 2);
+            return Math.Ceiling(Math.Max(0, over)) + 6;
+        }
+    }
+    /// <summary>Jarak dari tepi atas jendela ke tepi atas pil.</summary>
+    public static double PillTop => AtTop ? (Settings.Current.Floating ? FloatGap : 0) : Room + (Settings.Current.Floating ? FloatTop : 0);
+    /// <summary>Tinggi seluruh jendela bar (DIP).</summary>
+    public static double TotalH => Settings.Current.BarHeight + (Settings.Current.Floating ? FloatGap + FloatTop : 0) + Room;
+    /// <summary>Ada ikon yang sedang membesar di bawah kursor.</summary>
+    public bool Magnifying { get; private set; }
 
     public BarView(ISystemSource src, TaskModel model)
     {
@@ -109,6 +128,7 @@ public sealed class BarView : Panel
             if (!e.Handled && e.InitialPressMouseButton == MouseButton.Right) { BackgroundMenu?.Invoke(); e.Handled = true; }
         };
         DragDrop.SetAllowDrop(this, true);
+        AddHandler(PointerMovedEvent, (_, e) => MagnifyAt(e.GetPosition(this)), Avalonia.Interactivity.RoutingStrategies.Bubble, true);
         AddHandler(DragDrop.DragEnterEvent, OnFileDrag);
         AddHandler(DragDrop.DragOverEvent, OnFileDrag);
         AddHandler(DragDrop.DragLeaveEvent, (_, _) => EndFileDrag());
@@ -441,6 +461,8 @@ public sealed class BarView : Panel
         bool fl = set.Floating;
         _backdrop.Floating = fl;
         _backdrop.Glass = set.Glass;
+        _backdrop.Top = set.Top;
+        _backdrop.Strength = set.BarOpacity / 100.0;
         _backdrop.Radius = BarH / 2;
         _backdrop.InvalidateVisual();
         _sep1.Background = Brushes.Transparent;
@@ -582,7 +604,7 @@ public sealed class BarView : Panel
     protected override Size MeasureOverride(Size availableSize)
     {
         foreach (var c in Children) c.Measure(new Size(double.PositiveInfinity, BarH));
-        return new Size(double.IsInfinity(availableSize.Width) ? 800 : availableSize.Width, Floating ? BarH + FloatGap + FloatTop : BarH);
+        return new Size(double.IsInfinity(availableSize.Width) ? 800 : availableSize.Width, TotalH);
     }
 
     private readonly List<(Control c, double x, double w)> _plan = new();
@@ -672,7 +694,7 @@ public sealed class BarView : Panel
     protected override Size ArrangeOverride(Size finalSize)
     {
         var (pl, pr) = Plan(finalSize.Width);
-        double top = Floating ? FloatTop : 0;
+        double top = PillTop;
         bool moving = false;
         if (_firstLayout && finalSize.Width > 0)
         {
@@ -793,7 +815,78 @@ public sealed class BarView : Panel
 
     /// <summary>Kotak pil sekarang dan tujuannya (DIP, dalam bar).</summary>
     public Rect PillRect => Floating
-        ? new Rect(Math.Min(_pillL.Value, _pillL.Target) - 2, FloatTop - 2, Math.Max(_pillR.Value, _pillR.Target) - Math.Min(_pillL.Value, _pillL.Target) + 4, BarH + 4)
-        : new Rect(Bounds.Size);
+        ? new Rect(Math.Min(_pillL.Value, _pillL.Target) - 2, PillTop - 2, Math.Max(_pillR.Value, _pillR.Target) - Math.Min(_pillL.Value, _pillL.Target) + 4, BarH + 4)
+        : new Rect(0, PillTop, Bounds.Width, BarH);
+
+    /// <summary>Kotak yang harus bisa diklik sekarang: bar, ditambah ruang pembesaran saat ikon sedang membesar.</summary>
+    public Rect HitRect
+    {
+        get
+        {
+            var r = PillRect;
+            if (!Magnifying || Room <= 0) return r;
+            return AtTop ? new Rect(r.X, r.Y, r.Width, r.Height + Room) : new Rect(r.X, r.Y - Room, r.Width, r.Height + Room);
+        }
+    }
+
+    // ---------- Pembesaran ikon seperti dock ----------
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        MagnifyAt(null);
+    }
+
+    private void MagnifyAt(Point? p)
+    {
+        double max = Settings.Current.MagnifyMax;
+        bool inside = p is { } q && max > 1.001 && _drag == null && !BarButton.AnyDragging
+            && q.Y >= PillTop - 2 && q.Y <= PillTop + BarH + 2;
+        bool any = false;
+        double reach = TaskW * 2.4;
+        foreach (var t in _tasks.Values)
+        {
+            double f = 0;
+            if (inside && !t.Leaving)
+            {
+                double cx = t.Bounds.X + TaskW / 2;
+                double d = Math.Abs(p!.Value.X - cx) / reach;
+                if (d < 1) f = (Math.Cos(d * Math.PI) + 1) / 2;
+            }
+            t.SetMagnify(1 + (max - 1) * f);
+            any |= f > 0.02;
+        }
+        if (any)
+        {
+            _magOff?.Stop();
+            if (!Magnifying) { Magnifying = true; PillChanged?.Invoke(); }
+            // Jaga-jaga: kalau kursor melompat keluar tanpa kabar "keluar", ikon tetap kembali ke ukuran biasa.
+            _magGuard ??= new DispatcherTimer(TimeSpan.FromMilliseconds(300), DispatcherPriority.Background, (_, _) => GuardMagnify());
+            _magGuard.Start();
+        }
+        else if (Magnifying)
+        {
+            // Area klik baru mengecil setelah ikon selesai mengecil, supaya ikon tidak terpotong.
+            _magOff ??= new DispatcherTimer(TimeSpan.FromMilliseconds(420), DispatcherPriority.Background, (s, _) =>
+            {
+                ((DispatcherTimer)s!).Stop();
+                Magnifying = false;
+                PillChanged?.Invoke();
+            });
+            _magOff.Stop();
+            _magOff.Start();
+        }
+    }
+    private DispatcherTimer? _magOff, _magGuard;
+
+    private void GuardMagnify()
+    {
+        if (!Magnifying) { _magGuard?.Stop(); return; }
+        if (Shell.Cursor() is not { } c) return;
+        var hr = HitRect;
+        var tl = this.PointToScreen(hr.TopLeft);
+        var br = this.PointToScreen(hr.BottomRight);
+        if (c.X < tl.X || c.X > br.X || c.Y < tl.Y - 2 || c.Y > br.Y + 2) { MagnifyAt(null); _magGuard?.Stop(); }
+    }
     public bool IsMoving => _loop;
 }

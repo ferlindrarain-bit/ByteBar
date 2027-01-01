@@ -114,6 +114,9 @@ public class FlyoutWindow : Window
         if (change.Property == ClientSizeProperty && IsOpen && !_closing && IsVisible) Place();
     }
 
+    /// <summary>Panel terbuka ke bawah (bar ada di atas layar).</summary>
+    public bool OpensDown { get; private set; }
+
     /// <summary>Hitung ulang posisi (misal setelah isinya berubah ukuran).</summary>
     public void Place()
     {
@@ -128,15 +131,27 @@ public class FlyoutWindow : Window
         int x = _anchor.X - w / 2;
         int minX = b.X + (int)(6 * sc) - sh, maxX = b.Right - (int)(6 * sc) + sh - w;
         x = Math.Clamp(x, minX, Math.Max(minX, maxX));
-        int y = _anchor.Y - (int)(_gap * sc) - h + sh;
-        y = Math.Max(b.Y - sh + (int)(6 * sc), y);
+        // Bar di atas layar: panel turun dari bawah bar. Bar di bawah: panel naik di atas bar.
+        bool below = _anchor.Y < b.Y + b.Height / 2;
+        int y;
+        if (below)
+        {
+            y = _anchor.Y + (int)(_gap * sc) - sh;
+            y = Math.Min(b.Bottom + sh - (int)(6 * sc) - h, y);
+        }
+        else
+        {
+            y = _anchor.Y - (int)(_gap * sc) - h + sh;
+            y = Math.Max(b.Y - sh + (int)(6 * sc), y);
+        }
+        OpensDown = below;
         Position = new PixelPoint(x, y);
         // Kartu tumbuh dari arah tombol yang membukanya, bukan selalu dari tengah.
         int cardW = w - 2 * sh;
         if (cardW > 0)
         {
             double ox = Math.Clamp((_anchor.X - (x + sh)) / (double)cardW, 0.12, 0.88);
-            Card.RenderTransformOrigin = new RelativePoint(ox, 1, RelativeUnit.Relative);
+            Card.RenderTransformOrigin = new RelativePoint(ox, below ? 0 : 1, RelativeUnit.Relative);
         }
     }
 
@@ -222,14 +237,15 @@ public class FlyoutWindow : Window
         double v = _t.Value;
         Card.Opacity = Math.Clamp(v * 1.4, 0, 1);
         double s = 0.94 + 0.06 * v;
-        var m = Matrix.CreateScale(s, s) * Matrix.CreateTranslation(0, (1 - v) * 14);
+        double dir = OpensDown ? -1 : 1;
+        var m = Matrix.CreateScale(s, s) * Matrix.CreateTranslation(0, (1 - v) * 14 * dir);
         Card.RenderTransform = new MatrixTransform(m);
         // Isinya menyusul sedikit sesudah kartunya, jadi panel terasa terbuka, bukan sekadar muncul.
         if (Card.Child is Control body && (body.RenderTransform == null || body.RenderTransform == _bodyShift))
         {
             double c = _closing ? v : Math.Clamp((v - 0.18) / 0.82, 0, 1);
             body.Opacity = Math.Clamp(c * 1.2, 0, 1);
-            _bodyShift.Y = (1 - c) * 6;
+            _bodyShift.Y = (1 - c) * 6 * dir;
             body.RenderTransform = _bodyShift;
         }
     }

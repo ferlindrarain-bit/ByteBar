@@ -22,6 +22,12 @@ public sealed class Settings
 {
     /// <summary>"Mengambang" (pil di tengah) atau "Penuh" (selebar layar).</summary>
     public string Style { get; set; } = "Mengambang";
+    /// <summary>Tepi layar tempat bar duduk: "Bawah" atau "Atas".</summary>
+    public string Edge { get; set; } = "Bawah";
+    /// <summary>Kepekatan latar bar, 40 sampai 100 persen.</summary>
+    public int BarOpacity { get; set; } = 100;
+    /// <summary>Ikon aplikasi membesar di bawah kursor, seperti dock. 0 = mati, 1 sampai 3 = kecil, sedang, besar.</summary>
+    public int Magnify { get; set; }
     /// <summary>Letak ikon: "Tengah" atau "Kiri" (hanya untuk gaya Penuh).</summary>
     public string Align { get; set; } = "Tengah";
     /// <summary>Ukuran ikon: "Kecil", "Normal" atau "Besar".</summary>
@@ -111,6 +117,11 @@ public sealed class Settings
     public double BarHeight => IconSize switch { "Kecil" => 44, "Besar" => 58, _ => 50 };
     [System.Text.Json.Serialization.JsonIgnore]
     public bool Floating => Style != "Penuh";
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Top => Edge == "Atas";
+    /// <summary>Seberapa besar ikon di bawah kursor (1 = tidak membesar).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public double MagnifyMax => Magnify switch { 1 => 1.22, 2 => 1.4, 3 => 1.6, _ => 1.0 };
     /// <summary>Pengali lama gerak pegas.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public double MotionScale => Motion switch { "Cepat" => 0.72, "Normal" => 0.86, _ => 1.0 };
@@ -123,7 +134,32 @@ public sealed class Settings
     // BYTEBAR_CONFIG_DIR hanya untuk uji, supaya pengaturan asli tidak tersentuh.
     public static string Folder =>
         Environment.GetEnvironmentVariable("BYTEBAR_CONFIG_DIR") is { Length: > 0 } test ? test :
+        PortableFolder ??
         System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "ByteBar");
+    /// <summary>
+    /// Mode portabel: kalau di samping ByteBar.exe ada file "portable.txt", semua pengaturan disimpan
+    /// di folder "ByteBar data" di sebelahnya, jadi Byte Bar bisa dibawa di flashdisk.
+    /// </summary>
+    public static string? PortableFolder
+    {
+        get
+        {
+            if (_portableChecked) return _portable;
+            _portableChecked = true;
+            try
+            {
+                var dir = AppContext.BaseDirectory;
+                if (!string.IsNullOrEmpty(dir) && File.Exists(Path.Combine(dir, "portable.txt")))
+                    _portable = Path.Combine(dir, "ByteBar data");
+            }
+            catch { }
+            return _portable;
+        }
+    }
+    private static bool _portableChecked;
+    private static string? _portable;
+    public static bool Portable => PortableFolder != null && Environment.GetEnvironmentVariable("BYTEBAR_CONFIG_DIR") is not { Length: > 0 };
+
     private static string FilePath => System.IO.Path.Combine(Folder, "settings.json");
 
     public static void Reset()
@@ -180,6 +216,9 @@ public sealed class Settings
         Current.Style ??= d.Style; Current.Align ??= d.Align; Current.IconSize ??= d.IconSize; Current.Accent ??= d.Accent;
         Current.Motion ??= d.Motion; Current.Language ??= d.Language; Current.WeatherUnit ??= d.WeatherUnit;
         if (Current.ReminderHour is < 0 or > 23) Current.ReminderHour = 9;
+        if (Current.Edge is not ("Bawah" or "Atas")) Current.Edge = "Bawah";
+        Current.BarOpacity = Math.Clamp(Current.BarOpacity == 0 ? 100 : Current.BarOpacity, 40, 100);
+        Current.Magnify = Math.Clamp(Current.Magnify, 0, 3);
         if (Current.DateFormat is not ("Pendek" or "Angka" or "Lengkap")) Current.DateFormat = "Pendek";
         if (Current.SearchEngine is not ("Google" or "Bing" or "DuckDuckGo")) Current.SearchEngine = d.SearchEngine;
     }

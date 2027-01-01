@@ -14,6 +14,10 @@ public sealed class BarSurface : Control
 {
     public bool Floating { get; set; } = true;
     public bool Glass { get; set; }
+    /// <summary>Bar menempel di tepi atas layar (garis tepi pindah ke bawah).</summary>
+    public bool Top { get; set; }
+    /// <summary>Kepekatan latar, 0.4..1. Makin kecil, desktop makin terlihat di balik bar.</summary>
+    public double Strength { get; set; } = 1;
     public double Radius { get; set; } = 24;
     /// <summary>Kotak pelat aplikasi aktif (dalam permukaan) dan kekuatannya 0..1.</summary>
     public Rect Plate { get; set; }
@@ -33,7 +37,8 @@ public sealed class BarSurface : Control
         if (b.Width < 2 || b.Height < 2) return;
         double r = Floating ? Math.Min(Radius, b.Height / 2) : 0;
         var shape = new RoundedRect(b, r);
-        var body = new SolidColorBrush(Glass && !Floating ? Color.FromArgb(0xC8, 0, 0, 0) : Color.FromArgb(0xF7, 0, 0, 0));
+        byte baseA = Glass && !Floating ? (byte)0xC8 : (byte)0xF7;
+        var body = new SolidColorBrush(Color.FromArgb((byte)Math.Round(baseA * Math.Clamp(Strength, 0.4, 1)), 0, 0, 0));
 
         if (Floating)
         {
@@ -63,7 +68,11 @@ public sealed class BarSurface : Control
 
         // Tepi: garis rambut rata di semua sisi, seperti bingkai kaca layar.
         if (Floating) ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Tone.Hair(0.13)), 1), shape.Deflate(0.5, 0.5));
-        else ctx.DrawLine(new Pen(new SolidColorBrush(Tone.Hair(0.1)), 1), new Point(0, 0.5), new Point(b.Width, 0.5));
+        else
+        {
+            double ly = Top ? b.Height - 0.5 : 0.5;
+            ctx.DrawLine(new Pen(new SolidColorBrush(Tone.Hair(0.1)), 1), new Point(0, ly), new Point(b.Width, ly));
+        }
     }
 
     /// <summary>
@@ -75,7 +84,7 @@ public sealed class BarSurface : Control
         bool on = !double.IsNaN(Progress);
         if (!on && Done < 0.01) return;
         double inset = Floating ? Math.Max(r, 12) : 0;
-        double y = b.Height - (Floating ? 2.5 : 1.5);
+        double y = Top && !Floating ? 1.5 : b.Height - (Floating ? 2.5 : 1.5);
         double x0 = inset, x1 = b.Width - inset;
         if (x1 - x0 < 10) return;
         var round = new Pen(new SolidColorBrush(Tone.Hair(0.09)), 2) { LineCap = PenLineCap.Round };

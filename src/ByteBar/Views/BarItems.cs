@@ -34,6 +34,17 @@ public sealed class TaskButton : BarButton
     public bool Playing { get; set; }
 
     private readonly Spring _drop = new(0) { Epsilon = 0.003 };
+    private readonly Spring _mag = new(1) { Epsilon = 0.002 };
+    /// <summary>Pembesaran seperti dock: 1 = ukuran biasa. Ikon tumbuh menjauhi tepi layar.</summary>
+    public void SetMagnify(double m)
+    {
+        if (Math.Abs(_mag.Target - m) < 0.004) return;
+        // Naik cepat dan luwes, turun sedikit lebih pelan supaya tidak berkedip saat kursor lewat.
+        _mag.Set(m, T(m > _mag.Value ? 0.16 : 0.24), 0.86);
+        if (!AnimControl.AnimationsEnabled) _mag.Snap(m);
+        Kick();
+    }
+    public double Magnification => _mag.Value;
     private bool _dropOn;
     /// <summary>Ada file yang sedang diseret di atas ikon ini.</summary>
     public bool DropTarget
@@ -105,6 +116,7 @@ public sealed class TaskButton : BarButton
         m |= _indA.Step(dt);
         m |= _bounce.Step(dt);
         m |= _drop.Step(dt);
+        m |= _mag.Step(dt);
         if (_launchUntil > DateTime.UtcNow) m = true;
         // Denyut perhatian berjalan beberapa detik, setelah itu kapsulnya diam menyala.
         if (_attention && (DateTime.UtcNow - _attSince).TotalSeconds < 6) m = true;
@@ -159,6 +171,11 @@ public sealed class TaskButton : BarButton
         double s = (0.6 + 0.4 * ap) * (1 - 0.06 * Math.Max(0, PressS.Value));
         double lift = -1.5 * hov + _bounce.Value * 0.05 - 2 * Math.Clamp(_drop.Value, 0, 1);
         double ip = IconPx;
+        // Saat membesar, tepi ikon yang dekat tepi layar tetap di tempat dan ikon tumbuh ke arah sebaliknya.
+        double mag = Math.Max(1, _mag.Value);
+        s *= mag;
+        double grow = (mag - 1) * ip / 2;
+        lift += Settings.Current.Top ? grow : -grow;
         var center = new Point(SlotW / 2, r.Height / 2 - 1 + lift);
         using (ctx.PushOpacity(Math.Clamp(ap, 0, 1)))
         {

@@ -49,7 +49,9 @@ public sealed class BarWindow : Window
     }
 
     public double BarH => Settings.Current.BarHeight;
-    public double WindowH => Settings.Current.Floating ? BarView.FloatTop + BarH + BarView.FloatGap : BarH;
+    public double WindowH => BarView.TotalH;
+    /// <summary>Tinggi yang dipesan dari Windows: tanpa ruang pembesaran ikon, yang tembus klik.</summary>
+    public double ReserveH => BarView.TotalH - BarView.Room;
     public IntPtr Handle => TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
     /// <summary>Bar sedang disembunyikan (sembunyi otomatis) atau sedang menyingkir untuk layar penuh.</summary>
     public bool Hidden => _hide.Target > 0.5;
@@ -91,6 +93,16 @@ public sealed class BarWindow : Window
         Height = WindowH;
         int hPx = (int)Math.Ceiling(WindowH * sc);
         int slide = (int)Math.Round(_hide.Value * hPx);
+        if (Settings.Current.Top)
+        {
+            int top = b.Y;
+#if WINDOWS
+            if (_appBar != null && !Settings.Current.AutoHide && _appBar.TopEdge >= b.Y && _appBar.TopEdge < b.Bottom) top = _appBar.TopEdge;
+#endif
+            // Di atas layar, bar sembunyi dengan naik ke luar layar.
+            Position = new PixelPoint(b.X, top - slide);
+            return;
+        }
         int bottom = b.Bottom;
 #if WINDOWS
         // Kalau taskbar Windows tetap tampil di bawah, bar duduk tepat di atasnya.
@@ -160,7 +172,7 @@ public sealed class BarWindow : Window
     {
         if (_appBar == null) return;
         if (Settings.Current.AutoHide) _appBar.Remove();
-        else _appBar.Reserve(Screen.Bounds, (int)Math.Ceiling(WindowH * Screen.Scaling));
+        else _appBar.Reserve(Screen.Bounds, (int)Math.Ceiling(ReserveH * Screen.Scaling));
         Place();
     }
 
@@ -168,7 +180,7 @@ public sealed class BarWindow : Window
     public void AppBarChanged()
     {
         if (_appBar != null && !Settings.Current.AutoHide)
-            _appBar.Reserve(Screen.Bounds, (int)Math.Ceiling(WindowH * Screen.Scaling), true);
+            _appBar.Reserve(Screen.Bounds, (int)Math.Ceiling(ReserveH * Screen.Scaling), true);
         Place();
     }
 #endif
@@ -181,9 +193,9 @@ public sealed class BarWindow : Window
         if (h == IntPtr.Zero) return;
         double s = RenderScaling;
         PixelRect r;
-        if (Settings.Current.Floating)
+        if (Settings.Current.Floating || BarView.Room > 0)
         {
-            var p = View.PillRect.Inflate(new Thickness(4, 4, 4, 2));
+            var p = View.HitRect.Inflate(Settings.Current.Floating ? new Thickness(4, 4, 4, 2) : new Thickness(0, 0, 0, 0));
             r = new PixelRect((int)Math.Floor(p.X * s), (int)Math.Floor(p.Y * s), (int)Math.Ceiling(p.Width * s), (int)Math.Ceiling(p.Height * s));
         }
         else r = new PixelRect(0, 0, (int)Math.Ceiling(Bounds.Width * s) + 2, (int)Math.Ceiling(Bounds.Height * s) + 2);
