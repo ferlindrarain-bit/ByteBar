@@ -35,6 +35,10 @@ public sealed class Settings
     public string Edge { get; set; } = "Bawah";
     /// <summary>Kepekatan latar bar, 40 sampai 100 persen.</summary>
     public int BarOpacity { get; set; } = 100;
+    /// <summary>Warna dasar bar dan widget (hex). Kosong = hitam.</summary>
+    public string BarTint { get; set; } = "";
+    /// <summary>Profil tersimpan: nama dan salinan pengaturannya (JSON).</summary>
+    public Dictionary<string, string> Profiles { get; set; } = new();
     /// <summary>Ikon aplikasi membesar di bawah kursor, seperti dock. 0 = mati, 1 sampai 3 = kecil, sedang, besar.</summary>
     public int Magnify { get; set; }
     /// <summary>Letak ikon: "Tengah" atau "Kiri" (hanya untuk gaya Penuh).</summary>
@@ -205,7 +209,7 @@ public sealed class Settings
     }
 
     /// <summary>Mengisi bagian yang kosong atau rusak di pengaturan yang dibaca dari file.</summary>
-    private static void Fix()
+    internal static void Fix()
     {
         Current.Pinned ??= new();
         Current.Pinned.RemoveAll(p => p == null || string.IsNullOrWhiteSpace(p.Path));
@@ -229,12 +233,23 @@ public sealed class Settings
         if (Current.ReminderHour is < 0 or > 23) Current.ReminderHour = 9;
         if (Current.Edge is not ("Bawah" or "Atas")) Current.Edge = "Bawah";
         Current.Widgets ??= new();
+        Current.Profiles ??= new();
+        Current.BarTint ??= "";
+        if (Current.BarTint.Length > 0 && !Avalonia.Media.Color.TryParse(Current.BarTint, out _)) Current.BarTint = "";
         Current.Widgets.RemoveAll(w => w == null || string.IsNullOrEmpty(w.Kind));
         foreach (var w in Current.Widgets) w.Scale = double.IsFinite(w.Scale) ? Math.Clamp(w.Scale <= 0 ? 1 : w.Scale, 0.7, 1.8) : 1;
         Current.BarOpacity = Math.Clamp(Current.BarOpacity == 0 ? 100 : Current.BarOpacity, 40, 100);
         Current.Magnify = Math.Clamp(Current.Magnify, 0, 3);
         if (Current.DateFormat is not ("Pendek" or "Angka" or "Lengkap")) Current.DateFormat = "Pendek";
         if (Current.SearchEngine is not ("Google" or "Bing" or "DuckDuckGo")) Current.SearchEngine = d.SearchEngine;
+    }
+
+    /// <summary>Ganti seluruh pengaturan (dipakai profil), lalu rapikan dan simpan.</summary>
+    public static void Replace(Settings s)
+    {
+        Current = s;
+        Fix();
+        Save();
     }
 
     /// <summary>Menyimpan salinan pengaturan ke file pilihan (cadangan yang bisa dipindah ke komputer lain).</summary>

@@ -190,6 +190,7 @@ public partial class SettingsWindow : Window
     private void BuildLook(StackPanel p)
     {
         Header(p, L.T("Tampilan", "Appearance"), L.T("Pilih gaya bar yang paling kamu suka. Perubahan langsung terlihat.", "Pick the bar style you like. Changes show right away."));
+        BuildThemes(p);
         p.Children.Add(Section(L.T("Bahasa", "Language")));
         p.Children.Add(Card(
             LanguageRow()));
@@ -242,10 +243,202 @@ public partial class SettingsWindow : Window
         }
         p.Children.Add(Card(Row(L.T("Warna", "Color"), L.T("Dipakai hemat, untuk ubin dan tombol yang menyala. Pilihan pertama mengikuti warna aksen Windows.", "Used sparingly, for tiles and buttons that are on. The first one follows your Windows accent color."), sw)));
 
+        var tints = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        foreach (var (hex, id, en) in Tone.Tints)
+        {
+            var c = hex.Length == 0 ? Colors.Black : Color.Parse(hex);
+            bool on = string.Equals(Settings.Current.BarTint, hex, StringComparison.OrdinalIgnoreCase);
+            var dot = new Border
+            {
+                Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = new SolidColorBrush(c),
+                BorderBrush = new SolidColorBrush(on ? Tone.Bone : Tone.Hair(0.25)), BorderThickness = new Thickness(on ? 2.5 : 1), Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
+            };
+            ToolTip.SetTip(dot, L.T(id, en));
+            var h = hex;
+            dot.PointerReleased += (_, _) => { Settings.Current.BarTint = h; Save(); ShowPage("look"); };
+            tints.Children.Add(dot);
+        }
+        p.Children.Add(Card(Row(L.T("Warna dasar", "Base color"), L.T("Warna latar bar dan widget. Semuanya gelap supaya tulisan tetap mudah dibaca.", "The background of the bar and widgets. All of them are dark so text stays easy to read."), tints)));
+
         p.Children.Add(Section(L.T("Jam", "Clock")));
         p.Children.Add(Card(
             ToggleRow(L.T("Tampilkan tanggal", "Show date"), L.T("Hari dan tanggal di bawah jam.", "Day and date under the time."), () => Settings.Current.ShowDate, v => Settings.Current.ShowDate = v),
             ToggleRow(L.T("Tampilkan detik", "Show seconds"), L.T("Jam di bar ikut menunjukkan detik.", "The clock on the bar shows seconds too."), () => Settings.Current.ShowSeconds, v => Settings.Current.ShowSeconds = v)));
+
+        BuildProfiles(p);
+    }
+
+    // ---------- Tema ----------
+
+    private void BuildThemes(StackPanel p)
+    {
+        p.Children.Add(Section(L.T("Tema", "Themes")));
+        var wrap = new WrapPanel { Orientation = Orientation.Horizontal };
+        foreach (var t in Services.Themes.Presets)
+        {
+            var tile = ThemeTile(t, Services.Themes.IsCurrent(t));
+            var theme = t;
+            tile.PointerReleased += (_, e) =>
+            {
+                if (e.InitialPressMouseButton != Avalonia.Input.MouseButton.Left) return;
+                Services.Themes.Apply(theme);
+                ShowPage("look");
+                Toast(L.T("Tema " + theme.Name + " dipakai.", theme.Name + " theme applied."));
+            };
+            wrap.Children.Add(tile);
+        }
+        var box = new Border { Background = new SolidColorBrush(Color.Parse("#0C0C0F")), CornerRadius = new CornerRadius(14), Padding = new Thickness(10), Child = wrap };
+        p.Children.Add(box);
+        var btns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 10, 0, 0) };
+        var save = new Button { Content = L.T("Simpan tema ke file", "Save theme to a file") };
+        save.Classes.Add("ghost");
+        save.Click += async (_, _) => await ExportThemeAsync();
+        var load = new Button { Content = L.T("Pakai tema dari file", "Use a theme file") };
+        load.Classes.Add("ghost");
+        load.Click += async (_, _) => await ImportThemeAsync();
+        btns.Children.Add(save);
+        btns.Children.Add(load);
+        p.Children.Add(btns);
+    }
+
+    /// <summary>Kotak kecil berisi gambar bar dalam tema itu, supaya terlihat sebelum dipilih.</summary>
+    private static Border ThemeTile(Services.ThemeData t, bool on)
+    {
+        var tint = string.IsNullOrEmpty(t.BarTint) ? Colors.Black : Color.Parse(t.BarTint);
+        var accentHex = Tone.Accents.FirstOrDefault(a => a.name == t.Accent).hex;
+        var accent = string.IsNullOrEmpty(accentHex) ? Tone.WindowsAccent : Color.Parse(accentHex);
+        bool full = t.Style == "Penuh";
+        var icons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = full && t.Align == "Kiri" ? HorizontalAlignment.Left : HorizontalAlignment.Center, Margin = new Thickness(full ? 8 : 0, 0) };
+        for (int i = 0; i < 5; i++)
+        {
+            double sz = t.Magnify > 0 && i == 2 ? 14 : 10;
+            icons.Children.Add(new Border
+            {
+                Width = sz, Height = sz, CornerRadius = new CornerRadius(3), VerticalAlignment = t.Edge == "Atas" ? VerticalAlignment.Top : VerticalAlignment.Bottom,
+                Background = new SolidColorBrush(i == 1 ? accent : Tone.Hair(0.55)),
+            });
+        }
+        var bar = new Border
+        {
+            Height = 20, CornerRadius = new CornerRadius(full ? 0 : 10),
+            Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(255 * Math.Clamp(t.BarOpacity / 100.0, 0.4, 1)), tint.R, tint.G, tint.B)),
+            BorderBrush = new SolidColorBrush(Tone.Hair(0.16)), BorderThickness = new Thickness(full ? 0 : 1),
+            Margin = full ? new Thickness(0) : new Thickness(14, 0),
+            VerticalAlignment = t.Edge == "Atas" ? VerticalAlignment.Top : VerticalAlignment.Bottom,
+            Child = icons,
+        };
+        var screen = new Border
+        {
+            Height = 56, CornerRadius = new CornerRadius(8), ClipToBounds = true,
+            Background = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+                GradientStops = { new GradientStop(Color.Parse("#4B5A70"), 0), new GradientStop(Color.Parse("#2A2F3A"), 1) },
+            },
+            Padding = new Thickness(0, full ? 0 : 5),
+            Child = bar,
+        };
+        var name = new TextBlock { Text = t.Name, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Tone.Bone), Margin = new Thickness(2, 7, 0, 0) };
+        var sp = new StackPanel();
+        sp.Children.Add(screen);
+        sp.Children.Add(name);
+        return new Border
+        {
+            Width = 140, Margin = new Thickness(4), Padding = new Thickness(7), CornerRadius = new CornerRadius(12),
+            Background = new SolidColorBrush(on ? Color.Parse("#1B1B20") : Color.Parse("#131317")),
+            BorderBrush = new SolidColorBrush(on ? Tone.Accent : Color.FromArgb(0, 0, 0, 0)), BorderThickness = new Thickness(2),
+            Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand), Child = sp,
+        };
+    }
+
+    private async System.Threading.Tasks.Task ExportThemeAsync()
+    {
+        try
+        {
+            string? path = null;
+            if (StorageProvider.CanSave)
+            {
+                var f = await StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+                {
+                    Title = L.T("Simpan tema Byte Bar", "Save Byte Bar theme"),
+                    SuggestedFileName = "Byte Bar tema.json", DefaultExtension = "json",
+                    FileTypeChoices = new[] { new Avalonia.Platform.Storage.FilePickerFileType("JSON") { Patterns = new[] { "*.json" } } },
+                });
+                if (f == null) return;
+                path = Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(f);
+            }
+            path ??= Services.Themes.ExportFileDefault;
+            Services.Themes.Export(path, System.IO.Path.GetFileNameWithoutExtension(path));
+            Toast(L.T("Tema disimpan di " + path, "Theme saved to " + path));
+        }
+        catch (Exception ex) { Services.CrashLog.Write("Menyimpan tema", ex); Toast(L.T("Tema belum bisa disimpan di situ. Coba folder lain.", "Couldn't save the theme there. Try another folder.")); }
+    }
+
+    private async System.Threading.Tasks.Task ImportThemeAsync()
+    {
+        try
+        {
+            string? path = null;
+            if (StorageProvider.CanOpen)
+            {
+                var fs = await StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+                {
+                    Title = L.T("Pilih tema Byte Bar", "Choose a Byte Bar theme"), AllowMultiple = false,
+                    FileTypeFilter = new[] { new Avalonia.Platform.Storage.FilePickerFileType("JSON") { Patterns = new[] { "*.json" } } },
+                });
+                if (fs.Count == 0) return;
+                path = Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(fs[0]);
+            }
+            path ??= Services.Themes.ExportFileDefault;
+            if (!Services.Themes.Import(path, out var name)) { Toast(L.T("File itu bukan tema Byte Bar.", "That file isn't a Byte Bar theme.")); return; }
+            ShowPage("look");
+            Toast(L.T("Tema " + name + " dipakai.", name + " theme applied."));
+        }
+        catch (Exception ex) { Services.CrashLog.Write("Memakai tema", ex); Toast(L.T("Tema belum bisa dibaca.", "Couldn't read the theme.")); }
+    }
+
+    // ---------- Profil ----------
+
+    private void BuildProfiles(StackPanel p)
+    {
+        p.Children.Add(Section(L.T("Profil", "Profiles")));
+        var rows = new List<Control>();
+        foreach (var name in Services.Profiles.Names)
+        {
+            var n = name;
+            var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            var use = new Button { Content = L.T("Pakai", "Use") };
+            use.Classes.Add("ghost");
+            use.Click += (_, _) => { if (Services.Profiles.Apply(n)) { ShowPage("look"); Toast(L.T("Profil " + n + " dipakai.", n + " profile applied.")); } };
+            var upd = new Button { Content = L.T("Perbarui", "Update") };
+            upd.Classes.Add("ghost");
+            upd.Click += (_, _) => { Services.Profiles.Save(n); Toast(L.T("Profil " + n + " diperbarui dengan pilihan sekarang.", n + " profile updated with your current choices.")); };
+            var del = new Button { Content = L.T("Hapus", "Delete") };
+            del.Classes.Add("ghost");
+            del.Click += (_, _) => { Services.Profiles.Delete(n); ShowPage("look"); };
+            right.Children.Add(use);
+            right.Children.Add(upd);
+            right.Children.Add(del);
+            rows.Add(Row(n, L.T("Tampilan, widget, aplikasi yang disematkan, dan pilihan lain.", "Look, widgets, pinned apps and other choices."), right));
+        }
+        var box = new TextBox { Watermark = L.T("Nama profil, misalnya Kerja", "Profile name, for example Work"), Width = 220 };
+        var add = new Button { Content = L.T("Simpan", "Save"), Margin = new Thickness(8, 0, 0, 0) };
+        add.Classes.Add("primary");
+        void SaveNew()
+        {
+            var n = (box.Text ?? "").Trim();
+            if (n.Length == 0) return;
+            Services.Profiles.Save(n);
+            ShowPage("look");
+            Toast(L.T("Profil " + n + " disimpan.", n + " profile saved."));
+        }
+        add.Click += (_, _) => SaveNew();
+        box.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) SaveNew(); };
+        var newRow = new StackPanel { Orientation = Orientation.Horizontal };
+        newRow.Children.Add(box);
+        newRow.Children.Add(add);
+        rows.Add(Row(L.T("Simpan pilihan sekarang", "Save current choices"), L.T("Catatan, pengingat, dan isi Saku tidak ikut, jadi pindah profil tidak menghapus apa pun.", "Notes, reminders and the Shelf stay put, so switching profiles never deletes anything."), newRow));
+        p.Children.Add(Card(rows.ToArray()));
     }
 
     private void BuildTrayList(StackPanel p)

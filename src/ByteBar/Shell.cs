@@ -149,7 +149,7 @@ public sealed class Shell
         {
             foreach (var b in Bars) b.SetFullscreen(p is { } pt && pt == b.Screen.Bounds.Position);
         });
-        Settings.Changed += () => Dispatcher.UIThread.Post(() => { CheckScreens(force: true); ApplyAutoHide(); });
+        Settings.Changed += () => Dispatcher.UIThread.Post(() => { CheckScreens(force: true); ApplyAutoHide(); Services.Themes.WriteShared(); });
 
         _slow.Tick += (_, _) => { CheckScreens(false); foreach (var b in Bars) b.KeepOnTop(); };
         _edge.Tick += (_, _) => EdgeTick();
@@ -164,6 +164,7 @@ public sealed class Shell
         _ = LoadApps();
         DeskWidgets.Request += OnWidgetRequest;
         DeskWidgets.Init(Src);
+        Services.Themes.WriteShared();
     }
 
     /// <summary>Klik di widget desktop yang membuka panel bar.</summary>

@@ -371,7 +371,8 @@ public sealed class WidgetCard : Control
         using var _ = ctx.PushTransform(Matrix.CreateScale(S, S));
         var card = new RoundedRect(new Rect(0, 0, w, h), 20);
         byte a = (byte)Math.Round(0xF2 * Math.Clamp(Settings.Current.BarOpacity / 100.0, 0.55, 1));
-        ctx.DrawRectangle(new SolidColorBrush(Color.FromArgb(a, 0, 0, 0)), null, card,
+        var tint = Tone.Surface;
+        ctx.DrawRectangle(new SolidColorBrush(Color.FromArgb(a, tint.R, tint.G, tint.B)), null, card,
             new BoxShadows(new BoxShadow { OffsetY = 6, Blur = 18, Spread = -4, Color = Color.FromArgb(120, 0, 0, 0) }));
         ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Tone.Hair(0.12)), 1), card.Deflate(0.5, 0.5));
         using (ctx.PushClip(card))

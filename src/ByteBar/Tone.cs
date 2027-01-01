@@ -88,6 +88,24 @@ public static class Tone
         }
     }
 
+    /// <summary>Warna dasar bar dan widget: hitam, atau warna gelap dari tema.</summary>
+    public static Color Surface
+    {
+        get
+        {
+            var t = Settings.Current.BarTint;
+            if (string.IsNullOrEmpty(t) || !Color.TryParse(t, out var c)) return Ink;
+            return Color.FromRgb(c.R, c.G, c.B);
+        }
+    }
+
+    /// <summary>Pilihan warna dasar bar. Semuanya gelap supaya teks putih tulang tetap terbaca.</summary>
+    public static readonly (string hex, string id, string en)[] Tints =
+    {
+        ("", "Hitam", "Black"), ("#12151F", "Malam", "Midnight"), ("#1B1B1F", "Grafit", "Graphite"),
+        ("#1C1511", "Kopi", "Espresso"), ("#0F1A15", "Hutan", "Forest"), ("#1A1022", "Anggur", "Plum"),
+    };
+
     /// <summary>Aksen yang lebih terang, untuk teks dan garis di atas latar gelap.</summary>
     public static Color AccentLight => Mix(Accent, Colors.White, 0.25);
 

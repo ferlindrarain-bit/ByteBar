@@ -38,7 +38,8 @@ public sealed class BarSurface : Control
         double r = Floating ? Math.Min(Radius, b.Height / 2) : 0;
         var shape = new RoundedRect(b, r);
         byte baseA = Glass && !Floating ? (byte)0xC8 : (byte)0xF7;
-        var body = new SolidColorBrush(Color.FromArgb((byte)Math.Round(baseA * Math.Clamp(Strength, 0.4, 1)), 0, 0, 0));
+        var tint = Tone.Surface;
+        var body = new SolidColorBrush(Color.FromArgb((byte)Math.Round(baseA * Math.Clamp(Strength, 0.4, 1)), tint.R, tint.G, tint.B));
 
         if (Floating)
         {
@@ -56,7 +57,7 @@ public sealed class BarSurface : Control
             {
                 double pr = Floating ? Math.Max(4, r - (Plate.Y - b.Y)) : Plate.Height / 2 - 2;
                 var prr = new RoundedRect(Plate, Math.Min(pr, Plate.Height / 2));
-                ctx.DrawRectangle(new SolidColorBrush(Tone.Graphite, PlateA), new Pen(new SolidColorBrush(Tone.Hair(0.07), PlateA), 1), prr.Deflate(0.5, 0.5));
+                ctx.DrawRectangle(new SolidColorBrush(tint == Tone.Ink ? Tone.Graphite : Tone.Mix(tint, Colors.White, 0.1), PlateA), new Pen(new SolidColorBrush(Tone.Hair(0.07), PlateA), 1), prr.Deflate(0.5, 0.5));
             }
             if (!double.IsNaN(DividerX))
             {
