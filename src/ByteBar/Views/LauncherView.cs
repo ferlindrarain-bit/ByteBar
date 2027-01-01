@@ -471,6 +471,16 @@ public sealed class LauncherView : Grid
         // Ganti pengaturan Byte Bar langsung dari Start.
         var cur = Settings.Current;
         LaunchItem Set(string name, string key) => Do(name, L.T("Pengaturan Byte Bar. Tekan Enter, dan bisa dikembalikan dengan cara yang sama.", "A Byte Bar setting. Press Enter; you can switch it back the same way."), "set:" + key, "gear");
+        // "widget jam", "widget cuaca": tampilkan atau sembunyikan widget desktop.
+        if (lq.StartsWith("widget ") || lq.StartsWith("widgets "))
+        {
+            var wk = lq[(lq.IndexOf(' ') + 1)..].Trim();
+            var kind = DeskWidgets.Kinds.FirstOrDefault(k => k.Key == wk || k.Id.ToLowerInvariant() == wk || k.En.ToLowerInvariant() == wk);
+            if (kind != null)
+                return Set(DeskWidgets.Has(kind.Key) ? L.T("Tutup widget ", "Close the widget ") + DeskWidgets.Label(kind).ToLower(L.Culture) : L.T("Tampilkan widget ", "Show the widget ") + DeskWidgets.Label(kind).ToLower(L.Culture) + L.T(" di desktop", " on the desktop"), "widget=" + kind.Key);
+        }
+        if (lq is "widget" or "widgets" or "widget desktop")
+            return Do(L.T("Atur widget desktop", "Manage desktop widgets"), L.T("Jam, kalender, cuaca, sistem, jaringan, baterai, penyimpanan, lagu, volume, waktu nyala, pintasan.", "Clock, calendar, weather, system, network, battery, storage, music, volume, uptime, shortcuts."), "settings:widgets", "widgets");
         switch (lq)
         {
             case "bar di atas": case "bar atas": case "pindah bar ke atas": case "bar di bawah": case "bar bawah": case "pindah bar ke bawah": case "posisi bar": case "bar on top": case "bar at bottom":
@@ -936,7 +946,7 @@ public sealed class LauncherView : Grid
             case "focusstop": FocusTimer.Stop(); break;
             case "clearclip": _src.ClearClipboard(); Clips.Clear(); break;
             case "clearhistory": Clips.Clear(); break;
-            case "settings": OpenSettings?.Invoke(); break;
+            case "settings": if (arg.Length > 0) OpenSettingsAt?.Invoke(arg); else OpenSettings?.Invoke(); break;
             case "set": ApplySetting(arg); break;
             case "folder":
                 var sf = arg switch
@@ -962,6 +972,7 @@ public sealed class LauncherView : Grid
         {
             case "autohide": c.AutoHide = !c.AutoHide; break;
             case "edge": c.Edge = c.Top ? "Bawah" : "Atas"; break;
+            case "widget": DeskWidgets.Toggle(v); break;
             case "magnify": c.Magnify = c.Magnify > 0 ? 0 : 2; break;
             case "opacity": c.BarOpacity = c.BarOpacity < 100 ? 100 : 75; break;
             case "seconds": c.ShowSeconds = !c.ShowSeconds; break;

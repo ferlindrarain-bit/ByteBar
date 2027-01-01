@@ -155,7 +155,7 @@ public sealed class QuickView : StackPanel
     private void UpdateMeters()
     {
         if (_m.Length == 0) return;
-        var r = Services.SysMeter.Read();
+        var r = Services.SysMeter.Latest();
         double diskUsed = r.DiskTotalGb > 0 ? (1 - r.DiskFreeGb / r.DiskTotalGb) * 100 : 0;
         _cpuHist.Enqueue(r.Cpu);
         while (_cpuHist.Count > 40) _cpuHist.Dequeue();

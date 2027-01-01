@@ -17,6 +17,11 @@ public static class Glyphs
     private static readonly Dictionary<string, (string? stroke, string? fill)> Defs = new()
     {
         ["search"] = ("M10.5,4 A6.5,6.5 0 1 1 10.49,4 Z M15.4,15.4 L20,20", null),
+        ["cpu"] = ("M7,7 H17 V17 H7 Z M10,10 H14 V14 H10 Z M9.5,4 V7 M14.5,4 V7 M9.5,17 V20 M14.5,17 V20 M4,9.5 H7 M4,14.5 H7 M17,9.5 H20 M17,14.5 H20", null),
+        ["drive"] = ("M3.5,7 H20.5 V17 H3.5 Z M3.5,12.5 H20.5", "M16.8,14.8 A1,1 0 1 1 16.79,14.8 Z"),
+        ["volume"] = ("M4,9.5 H7.5 L12,5.5 V18.5 L7.5,14.5 H4 Z M15.5,9.2 A4,4 0 0 1 15.5,14.8 M18,6.6 A7.5,7.5 0 0 1 18,17.4", null),
+        ["battery"] = ("M3.5,8 H18 V16 H3.5 Z M20.5,10.5 V13.5", "M5.5,10 H12 V14 H5.5 Z"),
+        ["widgets"] = ("M4,4 H10.5 V10.5 H4 Z M13.5,4 H20 V10.5 H13.5 Z M4,13.5 H10.5 V20 H4 Z M13.5,13.5 H20 V20 H13.5 Z", null),
         ["power"] = ("M12,3 V11 M7.1,6.4 A8,8 0 1 0 16.9,6.4", null),
         ["chevron-up"] = ("M6.5,14.5 L12,9 L17.5,14.5", null),
         ["chevron-down"] = ("M6.5,9.5 L12,15 L17.5,9.5", null),

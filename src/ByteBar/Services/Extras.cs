@@ -182,7 +182,24 @@ public static class SysMeter
     private static int _demo;
 #endif
 
+    private static Reading _last;
+    private static DateTime _lastAt;
+
+    /// <summary>Bacaan terbaru. Kalau ada yang baru membaca kurang dari sedetik lalu, hasil itu dipakai lagi supaya hitungan prosesor tetap benar.</summary>
+    public static Reading Latest()
+    {
+        if ((DateTime.UtcNow - _lastAt).TotalMilliseconds < 900) return _last;
+        return Read();
+    }
+
     public static Reading Read()
+    {
+        _lastAt = DateTime.UtcNow;
+        _last = ReadNow();
+        return _last;
+    }
+
+    private static Reading ReadNow()
     {
         double cpu = 0, ram = 0, used = 0, total = 0;
 #if WINDOWS

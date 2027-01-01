@@ -17,6 +17,15 @@ public sealed class PinnedApp
     public string Aumid { get; set; } = "";
 }
 
+/// <summary>Satu widget desktop: jenisnya, letaknya (piksel layar), dan besarnya.</summary>
+public sealed class WidgetSpec
+{
+    public string Kind { get; set; } = "";
+    public int X { get; set; }
+    public int Y { get; set; }
+    public double Scale { get; set; } = 1;
+}
+
 /// <summary>Pengaturan yang disimpan di %APPDATA%\ByteBar\settings.json.</summary>
 public sealed class Settings
 {
@@ -107,6 +116,8 @@ public sealed class Settings
     public bool FirstRunDone { get; set; }
     public bool PinsImported { get; set; }
     public List<PinnedApp> Pinned { get; set; } = new();
+    /// <summary>Widget yang tampil di desktop.</summary>
+    public List<WidgetSpec> Widgets { get; set; } = new();
     /// <summary>Berapa kali tiap aplikasi dibuka dari Start (kunci: path huruf kecil), untuk "Sering dipakai".</summary>
     public Dictionary<string, int> Launches { get; set; } = new();
 
@@ -217,6 +228,9 @@ public sealed class Settings
         Current.Motion ??= d.Motion; Current.Language ??= d.Language; Current.WeatherUnit ??= d.WeatherUnit;
         if (Current.ReminderHour is < 0 or > 23) Current.ReminderHour = 9;
         if (Current.Edge is not ("Bawah" or "Atas")) Current.Edge = "Bawah";
+        Current.Widgets ??= new();
+        Current.Widgets.RemoveAll(w => w == null || string.IsNullOrEmpty(w.Kind));
+        foreach (var w in Current.Widgets) w.Scale = double.IsFinite(w.Scale) ? Math.Clamp(w.Scale <= 0 ? 1 : w.Scale, 0.7, 1.8) : 1;
         Current.BarOpacity = Math.Clamp(Current.BarOpacity == 0 ? 100 : Current.BarOpacity, 40, 100);
         Current.Magnify = Math.Clamp(Current.Magnify, 0, 3);
         if (Current.DateFormat is not ("Pendek" or "Angka" or "Lengkap")) Current.DateFormat = "Pendek";

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
@@ -33,6 +34,7 @@ public partial class SettingsWindow : Window
     {
         ("home", L.T("Beranda", "Home"), "M12,2.5 L14.2,9.8 L21.5,12 L14.2,14.2 L12,21.5 L9.8,14.2 L2.5,12 L9.8,9.8 Z"),
         ("look", L.T("Tampilan", "Appearance"), "F0 M4,3 H20 A2,2 0 0 1 22,5 V17 A2,2 0 0 1 20,19 H4 A2,2 0 0 1 2,17 V5 A2,2 0 0 1 4,3 Z M6,13 H18 A1.5,1.5 0 0 1 18,16 H6 A1.5,1.5 0 0 1 6,13 Z"),
+        ("widgets", L.T("Widget", "Widgets"), "M3,3 H10.5 V10.5 H3 Z M13.5,3 H21 V10.5 H13.5 Z M3,13.5 H10.5 V21 H3 Z M13.5,13.5 H21 V21 H13.5 Z"),
         ("behavior", L.T("Perilaku", "Behavior"), "M3,5.5 H21 V7.5 H3 Z M3,11 H21 V13 H3 Z M3,16.5 H21 V18.5 H3 Z M8,3.5 A3,3 0 1 1 8,9.5 A3,3 0 1 1 8,3.5 Z M16,9 A3,3 0 1 1 16,15 A3,3 0 1 1 16,9 Z M10,14.5 A3,3 0 1 1 10,20.5 A3,3 0 1 1 10,14.5 Z"),
         ("about", L.T("Tentang", "About"), "F0 M12,2 A10,10 0 1 1 11.99,2 Z M11,10.5 H13 V17 H11 Z M11,6.5 H13 V8.5 H11 Z"),
     };
@@ -82,6 +84,7 @@ public partial class SettingsWindow : Window
         {
             case "look": BuildLook(p); break;
             case "behavior": BuildBehavior(p); break;
+            case "widgets": BuildWidgets(p); break;
             case "about": BuildAbout(p); break;
             default: BuildHome(p); break;
         }
@@ -155,6 +158,33 @@ public partial class SettingsWindow : Window
                 () => StartupManager.IsEnabled, v => StartupManager.Set(v), StartupManager.Supported),
             ToggleRow(L.T("Sembunyikan taskbar Windows", "Hide the Windows taskbar"), L.T("Taskbar bawaan disembunyikan selama Byte Bar berjalan, dan kembali saat Byte Bar ditutup.", "The built-in taskbar hides while Byte Bar runs and comes back when you close it."),
                 () => Settings.Current.HideWindowsTaskbar, v => Settings.Current.HideWindowsTaskbar = v)));
+    }
+
+    private void BuildWidgets(StackPanel p)
+    {
+        Header(p, L.T("Widget desktop", "Desktop widgets"), L.T("Kartu kecil yang duduk di desktop, di bawah jendela lain. Seret untuk memindahkan, Ctrl + roda tetikus untuk mengubah ukuran, klik kanan untuk pilihan lain.", "Small cards that sit on the desktop, behind your windows. Drag to move, Ctrl + mouse wheel to resize, right-click for more."));
+        var desc = new Dictionary<string, (string id, string en)>
+        {
+            ["jam"] = ("Jam besar dengan tanggal, hari libur, dan pengingat berikutnya hari ini.", "A large clock with the date, holidays and today's next reminder."),
+            ["kalender"] = ("Bulan ini, hari ini ditandai, hari Minggu dan libur merah.", "This month, with today marked and Sundays and holidays in red."),
+            ["cuaca"] = ("Suhu dan keadaan cuaca sekarang, dengan suhu tertinggi dan terendah hari ini.", "Current temperature and conditions, with today's high and low."),
+            ["sistem"] = ("Prosesor, memori, dan disk, dengan garis riwayat prosesor satu menit.", "CPU, memory and disk, with a one-minute CPU history line."),
+            ["jaringan"] = ("Kecepatan unduh dan unggah sekarang dan satu menit terakhir.", "Current download and upload speed and the last minute."),
+            ["baterai"] = ("Isi baterai, sedang diisi atau tidak, dan perkiraan sisa waktunya.", "Battery level, whether it's charging, and the estimated time left."),
+            ["penyimpanan"] = ("Sisa ruang setiap disk.", "Free space on each drive."),
+            ["lagu"] = ("Lagu yang sedang diputar dengan sampul dan tombol putar.", "The song that's playing, with cover art and playback buttons."),
+            ["volume"] = ("Geser untuk mengatur volume, klik ikon untuk membisukan.", "Drag to set the volume, click the icon to mute."),
+            ["nyala"] = ("Sudah berapa lama komputer menyala.", "How long the computer has been on."),
+            ["pintasan"] = ("Aplikasi yang kamu sematkan, satu klik untuk membuka.", "The apps you pinned, one click to open."),
+        };
+        p.Children.Add(Section(L.T("Tampilkan di desktop", "Show on the desktop")));
+        var rows = DeskWidgets.Kinds.Select(k => ToggleRow(DeskWidgets.Label(k), desc.TryGetValue(k.Key, out var d) ? L.T(d.id, d.en) : "",
+            () => DeskWidgets.Has(k.Key), v => { if (v != DeskWidgets.Has(k.Key)) DeskWidgets.Toggle(k.Key); })).ToArray();
+        p.Children.Add(Card(rows));
+        var tidy = new Button { Content = L.T("Rapikan letak widget", "Tidy up widget positions"), Margin = new Thickness(0, 14, 0, 0) };
+        tidy.Classes.Add("ghost");
+        tidy.Click += (_, _) => DeskWidgets.Tidy();
+        p.Children.Add(tidy);
     }
 
     private void BuildLook(StackPanel p)

@@ -162,6 +162,20 @@ public sealed class Shell
         _slow.Start();
         ApplyAutoHide();
         _ = LoadApps();
+        DeskWidgets.Request += OnWidgetRequest;
+        DeskWidgets.Init(Src);
+    }
+
+    /// <summary>Klik di widget desktop yang membuka panel bar.</summary>
+    private void OnWidgetRequest(string what)
+    {
+        var bw = PrimaryBar;
+        switch (what)
+        {
+            case "calendar": if (bw != null && !_calWin.IsOpen) Toggle(_calWin, bw, bw.View.Clock, () => Calendar.Reset()); break;
+            case "quick": if (bw != null && !_quickWin.IsOpen) Toggle(_quickWin, bw, bw.View.Status, () => Quick.Refresh()); break;
+            case "settings": OpenSettingsAt?.Invoke("widgets"); break;
+        }
     }
 
     private async System.Threading.Tasks.Task LoadApps()
@@ -793,6 +807,7 @@ public sealed class Shell
         var items = new List<MenuView.Item>
         {
             new("gear", L.T("Pengaturan Byte Bar", "Byte Bar settings"), () => OpenSettings?.Invoke()),
+            new("widgets", L.T("Widget desktop", "Desktop widgets"), () => OpenSettingsAt?.Invoke("widgets")),
             new("window", L.T("Pengelola Tugas", "Task Manager"), () => Src.Launch("taskmgr.exe")),
             new("sliders", L.T("Pengaturan taskbar Windows", "Windows taskbar settings"), () => Src.OpenUri("ms-settings:taskbar")),
             new("chevron-up", L.T("Tampilkan taskbar Windows sebentar", "Show Windows taskbar briefly"), () => Src.PeekWindowsTaskbar()),
@@ -847,6 +862,7 @@ public sealed class Shell
     {
         _slow.Stop();
         _edge.Stop();
+        DeskWidgets.CloseAll();
         foreach (var f in Flyouts) f.Close();
         foreach (var b in Bars.ToList()) b.Close();
         Bars.Clear();
