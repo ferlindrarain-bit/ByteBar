@@ -254,7 +254,8 @@ public sealed class StartButton : BarButton
 
     public StartButton()
     {
-        Tip = L.T("Start  (Ctrl + Alt + Spasi)", "Start  (Ctrl + Alt + Space)");
+        Tip = "Start  (" + Services.Hotkey.Current + ")";
+        Settings.Changed += () => Tip = "Start  (" + Services.Hotkey.Current + ")";
         Corner = 12;
     }
 

@@ -204,7 +204,7 @@ public sealed class BarView : Panel
         _tasks.Values.FirstOrDefault(t => !t.Leaving && t.Bounds.Contains(p));
 
     private static bool IsApp(string f) =>
-        f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase);
+        f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) || System.IO.Directory.Exists(f);
 
     // ---------- Saku ----------
     private bool _fileDrag;

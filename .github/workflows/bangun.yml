@@ -36,6 +36,15 @@ jobs:
           Compress-Archive -Path publish/ByteBar.exe, publish/PETUNJUK.md -DestinationPath ByteBar-windows-x64.zip
           (Get-FileHash ByteBar-windows-x64.zip -Algorithm SHA256).Hash.ToLower() | Tee-Object -FilePath ByteBar-windows-x64.zip.sha256
 
+      - name: Uji bagian khusus Windows (GPU, Bluetooth, jaringan, folder)
+        shell: pwsh
+        env:
+          BYTEBAR_CONFIG_DIR: ${{ runner.temp }}\bbself
+        run: |
+          $p = Start-Process publish/ByteBar.exe -ArgumentList "--selftest", "selftest.txt" -Wait -PassThru
+          Get-Content selftest.txt
+          if ($p.ExitCode -ne 0) { exit 1 }
+
       - name: Coba jalankan di Windows
         shell: pwsh
         env:

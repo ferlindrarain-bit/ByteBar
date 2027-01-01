@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using ByteBar.Services;
 
 namespace ByteBar.Views;
@@ -22,8 +23,11 @@ public sealed class QuickView : StackPanel
     private readonly TextBlock _netLine = Ui.Text("", 12.5, null, Tone.Ash);
     private readonly TextBlock _battLine = Ui.Text("", 12.5, null, Tone.Ash);
     private readonly TextBlock _speedLine = Ui.Text("", 12.5, null, Tone.Ash);
+    private readonly StackPanel _byteBox = new() { Spacing = 6 };
+    private string _byteKey = "";
     private readonly TextBlock _upLine = Ui.Text("", 12.5, null, Tone.Ash);
     private readonly Button _darkTile;
+    private readonly Button _btTile;
     private readonly Button _wifiTile;
     private bool _updating;
     private readonly MediaCard _media;
@@ -42,11 +46,25 @@ public sealed class QuickView : StackPanel
 
         _media = new MediaCard(src);
         Children.Add(_media);
+        // Yang sedang berjalan di Byte (pengatur waktu, unduhan, rapat), kalau Byte membagikannya.
+        _byteBox.IsVisible = false;
+        Children.Add(_byteBox);
+        Services.ByteLink.Changed += () => { if (IsAttachedToVisualTree()) UpdateByte(); };
 
         var tiles = new UniformGrid { Columns = 3, Rows = 5 };
         _wifiTile = Tile("wifi", "Wi-Fi", L.T("Buka daftar jaringan", "Open network list"), () => Go("ms-availablenetworks:"));
         tiles.Children.Add(_wifiTile);
-        tiles.Children.Add(Tile("bluetooth", "Bluetooth", L.T("Buka pengaturan Bluetooth", "Open Bluetooth settings"), () => Go("ms-settings:bluetooth")));
+        // Bluetooth: kalau radionya terbaca, ubin ini menyalakan dan mematikannya langsung.
+        // Kalau tidak (tidak ada Bluetooth atau Windows menolak), ubin membuka pengaturan Bluetooth.
+        _btTile = Tile("bluetooth", "Bluetooth", L.T("Nyalakan atau matikan Bluetooth. Klik kanan untuk pengaturan.", "Turn Bluetooth on or off. Right-click for settings."), async () =>
+        {
+            if (!Services.Bluetooth.Available) { Go("ms-settings:bluetooth"); return; }
+            if (!await Services.Bluetooth.SetOn(Services.Bluetooth.Current != Services.Bluetooth.State.On)) Go("ms-settings:bluetooth");
+            Refresh();
+        });
+        _btTile.PointerReleased += (_, e) => { if (e.InitialPressMouseButton == Avalonia.Input.MouseButton.Right) Go("ms-settings:bluetooth"); };
+        tiles.Children.Add(_btTile);
+        Services.Bluetooth.Changed += () => { if (IsAttachedToVisualTree()) Refresh(); };
         _darkTile = Tile("moon", L.T("Mode gelap", "Dark mode"), L.T("Ganti tema Windows", "Switch Windows theme"), () => { _src.SetDarkMode(!_src.DarkMode); Refresh(); });
         tiles.Children.Add(_darkTile);
         tiles.Children.Add(Tile("leaf", L.T("Hemat daya", "Battery saver"), L.T("Buka pengaturan baterai", "Open battery settings"), () => Go("ms-settings:batterysaver")));
@@ -86,11 +104,13 @@ public sealed class QuickView : StackPanel
         };
 
         Children.Add(_meters);
-        _meterTick.Tick += (_, _) => { if (_meters.IsVisible) UpdateMeters(); UpdateSpeed(); };
+        _meterTick.Tick += (_, _) => { if (_meters.IsVisible) UpdateMeters(); UpdateSpeed(); UpdateByte(); };
         AttachedToVisualTree += (_, _) =>
         {
             BuildMeters();
             Views.NetMeter.Sample();
+            _byteKey = "-";
+            UpdateByte();
             _speedLine.Text = L.T("Mengukur kecepatan jaringan…", "Measuring network speed…");
             if (_meters.IsVisible) { UpdateMeters(); Avalonia.Threading.DispatcherTimer.RunOnce(UpdateMeters, TimeSpan.FromMilliseconds(350)); }
             _meterTick.Start();
@@ -161,6 +181,50 @@ public sealed class QuickView : StackPanel
         _meters.Margin = new Thickness(3, 2, 3, 2);
     }
 
+    private void UpdateByte()
+    {
+        var list = Settings.Current.ByteLink ? Services.ByteLink.Activities() : Array.Empty<Services.ByteLink.Activity>();
+        var key = string.Join("|", list.Select(a => a.Id + a.Title + a.Subtitle + (a.Progress.HasValue ? Math.Round(a.Progress.Value, 2).ToString() : "")));
+        if (key == _byteKey) return;
+        _byteKey = key;
+        _byteBox.Children.Clear();
+        _byteBox.IsVisible = list.Count > 0;
+        if (list.Count == 0) return;
+        var head = Ui.Text(L.T("Berjalan di Byte", "Running in Byte"), 12, FontWeight.SemiBold, Tone.Muted);
+        head.Margin = new Thickness(6, 0, 0, 0);
+        _byteBox.Children.Add(head);
+        foreach (var a in list.Take(4))
+        {
+            var color = a.Color.Length == 7 ? Color.Parse(a.Color) : Tone.Accent;
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("10,*,Auto") };
+            g.Children.Add(new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(color), VerticalAlignment = VerticalAlignment.Center });
+            var texts = new StackPanel { Spacing = 1, Margin = new Thickness(6, 0, 8, 0) };
+            texts.Children.Add(Ui.Text(a.Title, 12.5, FontWeight.Medium));
+            if (a.Subtitle.Length > 0) texts.Children.Add(Ui.Text(a.Subtitle, 11, null, Tone.Ash));
+            Grid.SetColumn(texts, 1);
+            g.Children.Add(texts);
+            if (a.Progress is double p)
+            {
+                var pct = Ui.Text($"{Math.Round(p * 100)}%", 11.5, FontWeight.Medium, Tone.Ash);
+                Grid.SetColumn(pct, 2);
+                g.Children.Add(pct);
+            }
+            var row = new StackPanel { Spacing = 5 };
+            row.Children.Add(g);
+            if (a.Progress is double p2)
+            {
+                double f = Math.Clamp(p2, 0.01, 0.999);
+                var track = new Grid { Height = 4, Margin = new Thickness(16, 0, 0, 0), ColumnDefinitions = new ColumnDefinitions($"{f.ToString(System.Globalization.CultureInfo.InvariantCulture)}*,{(1 - f).ToString(System.Globalization.CultureInfo.InvariantCulture)}*") };
+                var back = new Border { CornerRadius = new CornerRadius(2), Background = new SolidColorBrush(Tone.Hair(0.09)) };
+                Grid.SetColumnSpan(back, 2);
+                track.Children.Add(back);
+                track.Children.Add(new Border { CornerRadius = new CornerRadius(2), Background = new SolidColorBrush(color) });
+                row.Children.Add(track);
+            }
+            _byteBox.Children.Add(new Border { Padding = new Thickness(10, 8), CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(Tone.Hair(0.05)), Child = row });
+        }
+    }
+
     /// <summary>Kecepatan unduh dan unggah sekarang, dari hitungan byte kartu jaringan.</summary>
     private void UpdateSpeed()
     {
@@ -177,7 +241,9 @@ public sealed class QuickView : StackPanel
         _cpuHist.Enqueue(r.Cpu);
         while (_cpuHist.Count > 40) _cpuHist.Dequeue();
         double peak = _cpuHist.Max();
-        Set(0, r.Cpu, _cpuHist.Count >= 4 ? L.T($"puncak {Math.Round(peak)}%", $"peak {Math.Round(peak)}%") : L.T("dipakai sekarang", "in use now"));
+        double gpu = Services.GpuMeter.Read();
+        string gpuText = double.IsNaN(gpu) ? "" : $", GPU {Math.Round(gpu)}%";
+        Set(0, r.Cpu, (_cpuHist.Count >= 4 ? L.T($"puncak {Math.Round(peak)}%", $"peak {Math.Round(peak)}%") : L.T("sekarang", "now")) + gpuText);
         Set(1, r.Ram, r.RamTotalGb > 0 ? $"{Gb(r.RamUsedGb)} / {Gb(r.RamTotalGb)} GB" : "");
         Set(2, diskUsed, r.DiskTotalGb > 0 ? L.T($"{r.Drive} sisa {Gb(r.DiskFreeGb)} GB", $"{r.Drive} {Gb(r.DiskFreeGb)} GB free") : "");
     }
@@ -200,6 +266,8 @@ public sealed class QuickView : StackPanel
         Close?.Invoke();
         _src.OpenUri(uri);
     }
+
+    private bool IsAttachedToVisualTree() => this.GetVisualRoot() != null;
 
     private static Button Tile(string glyph, string label, string tip, Action click)
     {
@@ -241,6 +309,8 @@ public sealed class QuickView : StackPanel
         _brightRow.IsVisible = br != null;
         if (br is { } bv) { _bright.Value = bv; _brightText.Text = $"{bv}%"; }
         _darkTile.Classes.Set("on", _src.DarkMode);
+        _btTile.Classes.Set("on", Services.Bluetooth.Current == Services.Bluetooth.State.On);
+        ToolTip.SetTip(_btTile, Services.Bluetooth.Available ? Services.Bluetooth.Text + L.T(". Klik untuk mengganti, klik kanan untuk pengaturan.", ". Click to switch, right-click for settings.") : Services.Bluetooth.Text + L.T(". Klik untuk membuka pengaturan Bluetooth.", ". Click to open Bluetooth settings."));
         _wifiTile.Classes.Set("on", st.Net == NetKind.Wifi);
         _netLine.Text = st.Net switch
         {

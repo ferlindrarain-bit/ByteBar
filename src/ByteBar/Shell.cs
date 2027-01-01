@@ -22,7 +22,7 @@ public sealed class Shell
     public List<BarWindow> Bars { get; } = new();
 
     private readonly Window _probe = new() { Width = 1, Height = 1 };
-    private readonly FlyoutWindow _launcherWin = new(true), _quickWin = new(true), _calWin = new(true), _menuWin = new(true), _trayWin = new(true), _shelfWin = new(true);
+    private readonly FlyoutWindow _launcherWin = new(true), _quickWin = new(true), _calWin = new(true), _menuWin = new(true), _trayWin = new(true), _shelfWin = new(true), _stackWin = new(true);
     private readonly TrayView _trayView = new();
     private ShelfView _shelfView = null!;
     private readonly FlyoutWindow _previewWin = new(false), _tipWin = new(false), _alertWin = new(false);
@@ -50,7 +50,8 @@ public sealed class Shell
     /// <summary>Buka Pengaturan di halaman tertentu.</summary>
     public Action<string>? OpenSettingsAt { get; set; }
     public Action? Quit { get; set; }
-    public FlyoutWindow[] Flyouts => new[] { _launcherWin, _quickWin, _calWin, _menuWin, _trayWin, _shelfWin, _previewWin, _tipWin, _alertWin };
+    public FlyoutWindow[] Flyouts => new[] { _launcherWin, _quickWin, _calWin, _menuWin, _trayWin, _shelfWin, _stackWin, _previewWin, _tipWin, _alertWin };
+    private StackView _stackView = null!;
 
     public Shell(ISystemSource src)
     {
@@ -105,6 +106,8 @@ public sealed class Shell
 
         _shelfView = new ShelfView(src) { Close = () => _shelfWin.Dismiss() };
         _shelfWin.Body = _shelfView;
+        _stackView = new StackView(src) { Close = () => _stackWin.Dismiss() };
+        _stackWin.Body = _stackView;
         ShelfStore.Changed += () => { if (_shelfWin.IsOpen && ShelfStore.Items.Count == 0) _shelfWin.Dismiss(); };
 
         _trayWin.Body = _trayView;
@@ -120,7 +123,7 @@ public sealed class Shell
             _trayView.SetIcons(bw.View.TrayOverflow);
         };
 
-        foreach (var f in new[] { _launcherWin, _quickWin, _calWin, _menuWin, _trayWin, _shelfWin })
+        foreach (var f in new[] { _launcherWin, _quickWin, _calWin, _menuWin, _trayWin, _shelfWin, _stackWin })
         {
             f.StartedClosing += () => Dispatcher.UIThread.Post(UpdateOpenMarks);
             f.Dismissed += Services.MemoryTrim.Schedule;
@@ -163,6 +166,8 @@ public sealed class Shell
         ApplyAutoHide();
         _ = LoadApps();
         DeskWidgets.Request += OnWidgetRequest;
+        Services.Bluetooth.Start();
+        Services.ByteLink.Start();
         DeskWidgets.Init(Src);
         Services.Themes.WriteShared();
     }
@@ -176,6 +181,7 @@ public sealed class Shell
             case "calendar": if (bw != null && !_calWin.IsOpen) Toggle(_calWin, bw, bw.View.Clock, () => Calendar.Reset()); break;
             case "quick": if (bw != null && !_quickWin.IsOpen) Toggle(_quickWin, bw, bw.View.Status, () => Quick.Refresh()); break;
             case "settings": OpenSettingsAt?.Invoke("widgets"); break;
+            case "note": OpenLauncherWith(L.T("catat ", "note ")); break;
         }
     }
 
@@ -318,6 +324,13 @@ public sealed class Shell
             _previewWin.Dismiss();
             Model.Launch(g);
             btn.Launched();
+            return;
+        }
+        // Folder yang disematkan terbuka sebagai tumpukan isinya.
+        if (m == MouseButton.Left && g.Pin is { } pin && g.Windows.Count == 0 && System.IO.Directory.Exists(pin.Path))
+        {
+            _previewWin.Dismiss();
+            Toggle(_stackWin, bw, btn, () => _stackView.Show(pin.Path, g.Name));
             return;
         }
         var visible = g.Windows.Where(bw.View.VisibleFilter).ToList();
@@ -471,7 +484,7 @@ public sealed class Shell
             if (f != except && f != _alertWin && f.IsOpen) f.Dismiss();
     }
 
-    public bool AnyPanelOpen => _launcherWin.IsOpen || _quickWin.IsOpen || _calWin.IsOpen || _menuWin.IsOpen || _trayWin.IsOpen || _shelfWin.IsOpen;
+    public bool AnyPanelOpen => _launcherWin.IsOpen || _quickWin.IsOpen || _calWin.IsOpen || _menuWin.IsOpen || _trayWin.IsOpen || _shelfWin.IsOpen || _stackWin.IsOpen;
 
     /// <summary>Beri tahu jendela tray letak bar utama, untuk aplikasi yang menanyakan letak taskbar.</summary>
     private void TrayRect(BarWindow bw)
@@ -669,9 +682,9 @@ public sealed class Shell
 
     private void OnReminderDue(IReadOnlyList<Services.Reminder> due, bool late)
     {
-#if WINDOWS
-        if (Settings.Current.ReminderSound) Native.MessageBeep(0x30);
-#endif
+        Services.Sounds.Reminder();
+        foreach (var r in due.Take(3))
+            Services.ByteLink.Notice(r.Text.Length > 0 ? r.Text : L.T("Waktunya habis", "Time's up"), L.T("Pengingat dari Byte Bar", "Reminder from Byte Bar"));
         var bw = PrimaryBar;
         if (bw == null) return;
         // Bar yang sedang tersembunyi dimunculkan supaya pengingatnya terlihat.
@@ -864,6 +877,7 @@ public sealed class Shell
         _slow.Stop();
         _edge.Stop();
         DeskWidgets.CloseAll();
+        Services.ByteLink.Stop();
         foreach (var f in Flyouts) f.Close();
         foreach (var b in Bars.ToList()) b.Close();
         Bars.Clear();

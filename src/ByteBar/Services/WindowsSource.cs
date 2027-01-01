@@ -338,6 +338,12 @@ public sealed class WindowsSource : ISystemSource
     {
         try
         {
+            // Folder disematkan sebagai tumpukan: klik membuka isinya di atas bar.
+            if (System.IO.Directory.Exists(path))
+            {
+                var dn = new System.IO.DirectoryInfo(path).Name;
+                return new PinnedApp { Name = dn.Length > 0 ? dn : path, Path = path };
+            }
             var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
             var name = System.IO.Path.GetFileNameWithoutExtension(path);
             if (ext == ".exe")

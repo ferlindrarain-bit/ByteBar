@@ -9,8 +9,35 @@ internal static class Program
     private static Mutex? _mutex;
 
     [STAThread]
+    /// <summary>Uji singkat bagian yang hanya bisa dicoba di Windows (dipakai GitHub Actions). Hasilnya ditulis ke file.</summary>
+    private static int SelfTest(string outFile)
+    {
+        var lines = new System.Collections.Generic.List<string>();
+        try
+        {
+            ByteBar.Settings.Load();
+            Services.GpuMeter.Read();
+            System.Threading.Thread.Sleep(1200);
+            var gpu = Services.GpuMeter.Read();
+            lines.Add("GPU: " + (Services.GpuMeter.Available ? (double.IsNaN(gpu) ? "terbaca, belum ada angka" : System.Math.Round(gpu, 1) + "%") : "tidak tersedia di komputer ini"));
+            var bt = Services.Bluetooth.Probe().GetAwaiter().GetResult();
+            lines.Add("Bluetooth: " + bt);
+            Views.NetMeter.Sample(); System.Threading.Thread.Sleep(600); Views.NetMeter.Sample();
+            lines.Add("Jaringan: unduh " + System.Math.Round(Views.NetMeter.Down) + " B/d, unggah " + System.Math.Round(Views.NetMeter.Up) + " B/d");
+            var sys = Services.SysMeter.Read(); System.Threading.Thread.Sleep(500); sys = Services.SysMeter.Read();
+            lines.Add($"Prosesor {System.Math.Round(sys.Cpu)}%, memori {System.Math.Round(sys.Ram)}%, disk {sys.Drive} sisa {System.Math.Round(sys.DiskFreeGb)} GB");
+            var entries = Views.StackView.Entries(System.Environment.GetFolderPath(System.Environment.SpecialFolder.Windows));
+            lines.Add("Tumpukan folder Windows: " + entries.Count + " isi terbaca");
+            lines.Add("SELFTEST SELESAI");
+        }
+        catch (System.Exception e) { lines.Add("SELFTEST GAGAL: " + e); }
+        try { System.IO.File.WriteAllLines(outFile, lines); } catch { return 1; }
+        return lines[^1] == "SELFTEST SELESAI" ? 0 : 1;
+    }
+
     public static int Main(string[] args)
     {
+        if (args.Length > 1 && args[0] == "--selftest") return SelfTest(args[1]);
 #if WINDOWS
         // Jalan khusus tanpa tampilan: kembalikan taskbar Windows, atau jaga taskbar saat Byte Bar berjalan.
         if (args.Length > 0 && args[0] == "--restore-taskbar") { Services.TaskbarHider.Restore(force: true); return 0; }

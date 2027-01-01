@@ -533,8 +533,56 @@ Check("rate MB small", ByteBar.Views.NetMeter.Rate(1_250_000) == "1,3 MB/d");
 ByteBar.Views.NetMeter.Sample(); System.Threading.Thread.Sleep(250); ByteBar.Views.NetMeter.Sample();
 Check("net sample", ByteBar.Views.NetMeter.Down >= 0 && ByteBar.Views.NetMeter.History.Count >= 1);
 // Widget
-Check("widget kinds", ByteBar.Views.DeskWidgets.Kinds.Length == 11 && ByteBar.Views.DeskWidgets.Kinds.Select(k => k.Key).Distinct().Count() == 11);
+Check("widget kinds", ByteBar.Views.DeskWidgets.Kinds.Length == 13 && ByteBar.Views.DeskWidgets.Kinds.Select(k => k.Key).Distinct().Count() == 13);
 Check("sys latest cached", SysMeter.Latest().RamTotalGb == SysMeter.Latest().RamTotalGb);
+}
+
+// ---------- 3.1: Byte, pintasan, suara, tumpukan folder ----------
+{
+var home = Path.Combine(dir, "appdata");
+Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", home);
+Environment.SetEnvironmentVariable("APPDATA", home);
+Check("byte none", ByteLink.Activities().Count == 0 && ByteLink.Theme() == null && !ByteLink.ByteInstalled);
+Directory.CreateDirectory(ByteLink.SharedDir);
+var la = Path.Combine(ByteLink.SharedDir, "live-activities.json");
+var now = DateTimeOffset.Now;
+File.WriteAllText(la, "{\"format\":1,\"updated\":\"" + now.ToString("o") + "\",\"activities\":[{\"id\":\"media\",\"title\":\"Lagu\",\"progress\":0.5,\"priority\":2},{\"id\":\"timer\",\"title\":\"" + new string('x', 200) + "\",\"progress\":40,\"color\":\"#FF9F0A\",\"priority\":3},{\"title\":\"\"},{\"id\":\"dl\",\"title\":\"Unduh\",\"progress\":null,\"color\":\"merah\"}]}");
+var acts = ByteLink.Activities();
+Check("byte acts", acts.Count == 3 && acts[0].Id == "timer" && acts[0].Title.Length == 60 && Math.Abs(acts[0].Progress!.Value - 0.4) < 1e-9 && acts[0].Color == "#FF9F0A");
+Check("byte acts null progress", acts[2].Progress == null && acts[2].Color == "");
+Check("byte stale", ByteLink.Activities(now.AddMinutes(2)).Count == 0);
+File.WriteAllText(la, "{ rusak");
+Check("byte broken", ByteLink.Activities().Count == 0);
+File.WriteAllText(Path.Combine(ByteLink.SharedDir, "theme.json"), "{\"format\":1,\"theme\":\"pastel\",\"fill\":\"#F0E0FF\",\"accent\":\"#eb7041\",\"opacity\":3}");
+var th = ByteLink.Theme();
+Check("byte theme", th != null && th.Accent == "#EB7041" && th.Opacity == 1 && th.Theme == "pastel");
+var dark = ByteLink.DarkFill(th!);
+var dc = Avalonia.Media.Color.Parse(dark!);
+Check("byte dark fill", (0.2126 * dc.R + 0.7152 * dc.G + 0.0722 * dc.B) / 255 <= 0.225);
+Check("byte dark keeps dark", ByteLink.DarkFill(th! with { Fill = "#24262E" }) == "#24262E");
+File.WriteAllText(Path.Combine(ByteLink.SharedDir, "theme.json"), "{\"fill\":\"javascript:\",\"accent\":\"#12\"}");
+Check("byte theme junk", ByteLink.Theme() == null);
+// Tombol pintas dan suara
+Check("hotkey labels", Hotkey.Choices.Length == 4 && Hotkey.Choices.Select(Hotkey.Label).Distinct().Count() == 4 && Hotkey.Label("CtrlAltSpace") == "Ctrl + Alt + Spasi");
+File.WriteAllText(f, "{\"StartHotkey\":\"Win+Q\",\"ReminderTone\":\"Gong\",\"ByteAccent\":null}");
+Settings.Load();
+Check("hotkey fix", Settings.Current.StartHotkey == "CtrlAltSpace" && Settings.Current.ReminderTone == "Lonceng" && Settings.Current.ByteAccent == "" && Settings.Current.ByteLink);
+Check("sounds", Sounds.Code("Ding") == 0x40 && Sounds.Code("Peringatan") == 0x10 && Sounds.Code("apa") == 0x30);
+Settings.Current.FollowByteTheme = true; Settings.Current.ByteAccent = "#EB7041";
+Check("accent follows byte", ByteBar.Tone.Accent == Avalonia.Media.Color.Parse("#EB7041"));
+Settings.Current.FollowByteTheme = false;
+Check("accent own", ByteBar.Tone.Accent != Avalonia.Media.Color.Parse("#EB7041"));
+// Tumpukan folder
+var stack = Path.Combine(dir, "tumpuk");
+Directory.CreateDirectory(stack);
+File.WriteAllText(Path.Combine(stack, "lama.txt"), "a"); File.SetLastWriteTimeUtc(Path.Combine(stack, "lama.txt"), DateTime.UtcNow.AddDays(-3));
+File.WriteAllText(Path.Combine(stack, "baru.txt"), "b");
+File.WriteAllText(Path.Combine(stack, ".tersembunyi"), "c");
+Directory.CreateDirectory(Path.Combine(stack, "sub")); Directory.SetLastWriteTimeUtc(Path.Combine(stack, "sub"), DateTime.UtcNow.AddDays(-1));
+var en = ByteBar.Views.StackView.Entries(stack);
+Check("stack order", en.Count == 3 && en[0].Name == "baru.txt" && en[1].Name == "sub" && en[2].Name == "lama.txt");
+Check("stack missing", ByteBar.Views.StackView.Entries(Path.Combine(dir, "tidak-ada")).Count == 0);
+Check("gpu reads", !double.IsInfinity(GpuMeter.Read()));
 }
 try { Directory.Delete(dir, true); } catch { }
 Console.WriteLine(fail == 0 ? "SEMUA LULUS" : $"{fail} gagal");

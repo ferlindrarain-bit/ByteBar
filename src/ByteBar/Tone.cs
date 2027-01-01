@@ -81,7 +81,9 @@ public static class Tone
     {
         get
         {
-            var name = Settings.Current.Accent;
+            var cur = Settings.Current;
+            if (cur.ByteLink && cur.FollowByteTheme && cur.ByteAccent.Length == 7 && Color.TryParse(cur.ByteAccent, out var fromByte)) return fromByte;
+            var name = cur.Accent;
             foreach (var (n, h) in Accents)
                 if (n == name) return h.Length == 0 ? WindowsAccent : Color.Parse(h);
             return WindowsAccent;

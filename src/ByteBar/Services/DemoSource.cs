@@ -101,6 +101,7 @@ public sealed class DemoSource : ISystemSource
 
     public PinnedApp? PinFromFile(string path)
     {
+        if (System.IO.Directory.Exists(path)) return new PinnedApp { Name = new System.IO.DirectoryInfo(path).Name, Path = path };
         var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
         if (ext is not (".exe" or ".lnk")) return null;
         var name = System.IO.Path.GetFileNameWithoutExtension(path);

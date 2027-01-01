@@ -29,14 +29,16 @@ public static class DeskWidgets
         new("jam", "Jam", "Clock", "clock", 260, 132),
         new("kalender", "Kalender", "Calendar", "calendar", 244, 236),
         new("cuaca", "Cuaca", "Weather", "cloud", 244, 128),
-        new("sistem", "Sistem", "System", "cpu", 264, 156),
+        new("sistem", "Sistem", "System", "cpu", 264, 0),
         new("jaringan", "Jaringan", "Network", "wifi", 264, 140),
+        new("koneksi", "Koneksi", "Connections", "bluetooth", 264, 124),
         new("baterai", "Baterai", "Battery", "battery", 264, 118),
         new("penyimpanan", "Penyimpanan", "Storage", "drive", 264, 0),
         new("lagu", "Lagu", "Music", "music", 304, 112),
         new("volume", "Volume", "Volume", "volume", 264, 92),
         new("nyala", "Waktu nyala", "Uptime", "power", 228, 104),
         new("pintasan", "Pintasan", "Shortcuts", "apps", 264, 0),
+        new("catatan", "Catatan", "Notes", "doc", 264, 0),
     };
 
     public static Kind? Find(string key) => Kinds.FirstOrDefault(k => k.Key == key);
@@ -57,6 +59,9 @@ public static class DeskWidgets
         src.MediaChanged += _ => Dispatcher.UIThread.Post(() => Redraw("lagu"));
         src.StatusChanged += _ => Dispatcher.UIThread.Post(() => { Redraw("baterai"); Redraw("volume"); });
         Weather.Changed += () => Dispatcher.UIThread.Post(() => Redraw("cuaca"));
+        Bluetooth.Changed += () => Redraw("koneksi");
+        Notes.Changed += () => Dispatcher.UIThread.Post(() => { foreach (var w in Open) if (w.Spec.Kind == "catatan") { w.Card.InvalidateMeasure(); w.Card.InvalidateVisual(); } });
+        src.StatusChanged += _ => Dispatcher.UIThread.Post(() => Redraw("koneksi"));
         Settings.Changed += () => Dispatcher.UIThread.Post(Sync);
     }
 
@@ -236,11 +241,13 @@ public static class NetMeter
 public static class SysHistory
 {
     public static SysMeter.Reading Last { get; private set; }
+    public static double Gpu { get; private set; } = double.NaN;
     public static readonly Queue<double> Cpu = new();
 
     public static void Sample()
     {
         Last = SysMeter.Latest();
+        Gpu = GpuMeter.Read();
         Cpu.Enqueue(Last.Cpu);
         while (Cpu.Count > 60) Cpu.Dequeue();
     }
@@ -343,6 +350,8 @@ public sealed class WidgetCard : Control
     private double BaseH => K.H > 0 ? K.H : Spec.Kind switch
     {
         "penyimpanan" => 52 + 40 * Math.Max(1, Drives().Count),
+        "sistem" => GpuMeter.Available ? 191 : 156,
+        "catatan" => 52 + 32 * Math.Min(6, Notes.All.Count) + 40,
         "pintasan" => 52 + 64 * Math.Max(1, (int)Math.Ceiling(Math.Min(8, Settings.Current.Pinned.Count) / 4.0)),
         _ => 120,
     };
@@ -355,8 +364,10 @@ public sealed class WidgetCard : Control
         switch (Spec.Kind)
         {
             case "kalender": if (DateTime.Now.Second == 0) InvalidateVisual(); break;
+            case "sistem": InvalidateMeasure(); InvalidateVisual(); break;
+            case "koneksi": if (DateTime.Now.Second % 5 == 0) InvalidateVisual(); break;
             case "penyimpanan": if (DateTime.Now.Second % 20 == 0) { InvalidateMeasure(); InvalidateVisual(); } break;
-            case "pintasan": case "cuaca": case "baterai": case "volume": break;
+            case "catatan": case "pintasan": case "cuaca": case "baterai": case "volume": break;
             case "nyala": if (DateTime.Now.Second == 0) InvalidateVisual(); break;
             default: InvalidateVisual(); break;
         }
@@ -385,11 +396,13 @@ public sealed class WidgetCard : Control
                 case "sistem": DrawSystem(ctx, w, h); break;
                 case "jaringan": DrawNetwork(ctx, w, h); break;
                 case "baterai": DrawBattery(ctx, w, h); break;
+                case "koneksi": DrawConnections(ctx, w, h); break;
                 case "penyimpanan": DrawStorage(ctx, w, h); break;
                 case "lagu": DrawMusic(ctx, w, h); break;
                 case "volume": DrawVolume(ctx, w, h); break;
                 case "nyala": DrawUptime(ctx, w, h); break;
                 case "pintasan": DrawShortcuts(ctx, w, h); break;
+                case "catatan": DrawNotes(ctx, w, h); break;
             }
         }
     }
@@ -530,6 +543,9 @@ public sealed class WidgetCard : Control
             (L.T("Memori", "Memory"), r.Ram, r.RamTotalGb > 0 ? $"{r.RamUsedGb.ToString("0.0", L.Culture)} / {r.RamTotalGb.ToString("0", L.Culture)} GB" : ""),
             (L.T("Disk ", "Disk ") + r.Drive, diskUsed, r.DiskTotalGb > 0 ? L.T($"sisa {r.DiskFreeGb.ToString("0", L.Culture)} GB", $"{r.DiskFreeGb.ToString("0", L.Culture)} GB free") : ""),
         };
+        double gpu = SysHistory.Gpu;
+        if (GpuMeter.Available)
+            rows = rows.Take(2).Append(("GPU", double.IsNaN(gpu) ? 0 : gpu, double.IsNaN(gpu) ? L.T("membaca…", "reading…") : "")).Append(rows[2]).ToArray();
         double y = 46;
         foreach (var (name, pct, sub) in rows)
         {
@@ -572,6 +588,40 @@ public sealed class WidgetCard : Control
     {
         _wifiAt = DateTime.UtcNow;
         try { _wifi = await _src.WifiNameAsync(); InvalidateVisual(); } catch { }
+    }
+
+    private void DrawConnections(DrawingContext ctx, double w, double h)
+    {
+        var st = _src.Status;
+        if (st.Net == NetKind.Wifi && _wifiAt < DateTime.UtcNow.AddSeconds(-30)) LoadWifi();
+        // Baris 1: jaringan
+        var net = new Rect(14, 14, w - 28, 44);
+        ctx.DrawRectangle(new SolidColorBrush(Tone.Hair(_hover == "netset" ? 0.09 : 0.05)), null, new RoundedRect(net, 12));
+        Glyphs.Draw(ctx, st.Net == NetKind.Ethernet ? "ethernet" : "wifi", new Rect(net.X + 12, net.Y + 12, 20, 20), st.Net == NetKind.None ? Tone.Ash : Tone.Accent, 1.7);
+        string name = st.Net switch
+        {
+            NetKind.Wifi => _wifi is { Length: > 0 } ? _wifi : "Wi-Fi",
+            NetKind.Ethernet => "Ethernet",
+            _ => L.T("Tidak tersambung", "Not connected"),
+        };
+        Txt(ctx, name, 12.5, Bold, Tone.Bone, net.X + 42, net.Y + 6, net.Width - 54);
+        string sub = st.Net == NetKind.None ? L.T("Klik untuk memilih jaringan", "Click to pick a network") : st.Internet ? L.T("Tersambung ke internet", "Connected to the internet") : L.T("Tanpa internet", "No internet");
+        Txt(ctx, sub, 11, Reg, st.Net != NetKind.None && !st.Internet ? Tone.Danger : Tone.Ash, net.X + 42, net.Y + 24, net.Width - 54);
+        _hits.Add((net, "netset"));
+        // Baris 2: Bluetooth, dengan sakelar kalau radionya terbaca.
+        var bt = new Rect(14, 64, w - 28, 44);
+        ctx.DrawRectangle(new SolidColorBrush(Tone.Hair(_hover == "bt" ? 0.09 : 0.05)), null, new RoundedRect(bt, 12));
+        bool on = Bluetooth.Current == Bluetooth.State.On;
+        Glyphs.Draw(ctx, "bluetooth", new Rect(bt.X + 12, bt.Y + 12, 20, 20), on ? Tone.Accent : Tone.Ash, 1.7);
+        Txt(ctx, "Bluetooth", 12.5, Bold, Tone.Bone, bt.X + 42, bt.Y + 6, bt.Width - 100);
+        Txt(ctx, Bluetooth.Text, 11, Reg, Tone.Ash, bt.X + 42, bt.Y + 24, bt.Width - 100);
+        if (Bluetooth.Available)
+        {
+            var sw = new Rect(bt.Right - 50, bt.Y + 13, 38, 20);
+            ctx.DrawRectangle(new SolidColorBrush(on ? Tone.Accent : Tone.Hair(0.18)), null, new RoundedRect(sw, 10));
+            ctx.DrawEllipse(new SolidColorBrush(on ? Tone.OnAccent : Tone.Bone), null, new Point(on ? sw.Right - 10 : sw.X + 10, sw.Center.Y), 7, 7);
+        }
+        _hits.Add((bt, "bt"));
     }
 
     private void DrawBattery(DrawingContext ctx, double w, double h)
@@ -741,6 +791,31 @@ public sealed class WidgetCard : Control
         }
     }
 
+    private void DrawNotes(DrawingContext ctx, double w, double h)
+    {
+        Label(ctx, "doc", L.T("Catatan", "Notes"), 18, 14);
+        var list = Notes.All.Take(6).ToList();
+        if (Notes.All.Count > 6) Txt(ctx, L.T($"+{Notes.All.Count - 6} lagi", $"+{Notes.All.Count - 6} more"), 11, Reg, Tone.Ash, w - 18, 14, 80, right: true);
+        double y = 44;
+        for (int i = 0; i < list.Count; i++)
+        {
+            var n = list[i];
+            var box = new Rect(16, y + 4, 18, 18);
+            string act = "done:" + i;
+            ctx.DrawEllipse(_hover == act ? new SolidColorBrush(Tone.WithAlpha(Tone.Accent, 0.35)) : null, new Pen(new SolidColorBrush(_hover == act ? Tone.Accent : Tone.Hair(0.35)), 1.5), box.Center, 8, 8);
+            if (_hover == act) Glyphs.Draw(ctx, "check", box.Deflate(3), Tone.Bone, 2);
+            Txt(ctx, n.Text, 12.5, Reg, Tone.Bone, 42, y + 4, w - 58);
+            _hits.Add((new Rect(10, y, 30, 28), act));
+            y += 32;
+        }
+        if (list.Count == 0) { Txt(ctx, L.T("Belum ada catatan", "No notes yet"), 12, Reg, Tone.Ash, 18, y + 2); y += 32; }
+        var add = new Rect(12, h - 42, w - 24, 30);
+        ctx.DrawRectangle(new SolidColorBrush(Tone.Hair(_hover == "note" ? 0.1 : 0.05)), null, new RoundedRect(add, 10));
+        Glyphs.Draw(ctx, "plus", new Rect(add.X + 10, add.Y + 8, 14, 14), Tone.Accent, 2);
+        Txt(ctx, L.T("Tulis catatan", "Write a note"), 12, Bold, Tone.Bone, add.X + 32, add.Y + 7);
+        _hits.Add((add, "note"));
+    }
+
     // ---------------- Masukan ----------------
 
     private string? HitAt(Point p)
@@ -766,7 +841,7 @@ public sealed class WidgetCard : Control
             return;
         }
         var h = HitAt(p);
-        string? hv = h != null && (h.StartsWith("media:") || h == "mute" || h.StartsWith("pin:")) ? h : null;
+        string? hv = h != null && (h.StartsWith("media:") || h == "mute" || h.StartsWith("pin:") || h.StartsWith("done:") || h is "bt" or "netset" or "note") ? h : null;
         Cursor = new Cursor(h is not null and not ("calendar" or "taskmgr" or "quick" or "battery" or "explorer") ? StandardCursorType.Hand : StandardCursorType.Arrow);
         if (hv != _hover) { _hover = hv; InvalidateVisual(); }
     }
@@ -793,11 +868,13 @@ public sealed class WidgetCard : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        e.Pointer.Capture(null);
-        if (_volDrag) { _volDrag = false; return; }
-        if (_pressScreen == null) return;
+        // Baca keadaan dulu: melepas tangkapan kursor memicu OnPointerCaptureLost yang mengosongkannya.
+        bool vol = _volDrag, pressed = _pressScreen != null, moved = _moved;
+        _volDrag = false;
         _pressScreen = null;
-        if (_moved) { _win.SavePosition(); _win.Sink(); return; }
+        e.Pointer.Capture(null);
+        if (vol || !pressed) return;
+        if (moved) { _win.SavePosition(); _win.Sink(); return; }
         if (e.InitialPressMouseButton != MouseButton.Left) return;
         Run(HitAt(e.GetPosition(this)));
     }
@@ -839,12 +916,31 @@ public sealed class WidgetCard : Control
             case "taskmgr": _src.Launch("taskmgr.exe"); break;
             case "explorer": _src.Launch(OperatingSystem.IsWindows() ? "explorer.exe" : "demo:files"); break;
             case "battery": _src.OpenUri("ms-settings:batterysaver"); break;
+            case "netset": _src.OpenUri("ms-availablenetworks:"); break;
+            case "bt":
+                if (Bluetooth.Available) _ = ToggleBluetooth();
+                else _src.OpenUri("ms-settings:bluetooth");
+                break;
             default:
                 if (act.StartsWith("pin:") && int.TryParse(act[4..], out var i) && i < Settings.Current.Pinned.Count)
                     _src.Launch(Settings.Current.Pinned[i].Path);
+                else if (act.StartsWith("done:") && int.TryParse(act[5..], out var ni) && ni < Notes.All.Count)
+                {
+                    // Dicentang: catatan selesai dan hilang dari daftar, sama seperti di kalender.
+                    Notes.Remove(Notes.All[ni]);
+                    _hover = null;
+                    InvalidateMeasure();
+                    InvalidateVisual();
+                }
                 else DeskWidgets.Ask(act);
                 break;
         }
+    }
+
+    private async System.Threading.Tasks.Task ToggleBluetooth()
+    {
+        if (!await Bluetooth.SetOn(Bluetooth.Current != Bluetooth.State.On)) _src.OpenUri("ms-settings:bluetooth");
+        InvalidateVisual();
     }
 
     private void Resize(double scale)

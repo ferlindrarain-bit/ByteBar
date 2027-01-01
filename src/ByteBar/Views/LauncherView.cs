@@ -531,7 +531,7 @@ public sealed class LauncherView : Grid
                 return Set(DeskWidgets.Has(kind.Key) ? L.T("Tutup widget ", "Close the widget ") + DeskWidgets.Label(kind).ToLower(L.Culture) : L.T("Tampilkan widget ", "Show the widget ") + DeskWidgets.Label(kind).ToLower(L.Culture) + L.T(" di desktop", " on the desktop"), "widget=" + kind.Key);
         }
         if (lq is "widget" or "widgets" or "widget desktop")
-            return Do(L.T("Atur widget desktop", "Manage desktop widgets"), L.T("Jam, kalender, cuaca, sistem, jaringan, baterai, penyimpanan, lagu, volume, waktu nyala, pintasan.", "Clock, calendar, weather, system, network, battery, storage, music, volume, uptime, shortcuts."), "settings:widgets", "widgets");
+            return Do(L.T("Atur widget desktop", "Manage desktop widgets"), L.T("Jam, kalender, cuaca, sistem, jaringan, koneksi, baterai, penyimpanan, lagu, volume, waktu nyala, pintasan, catatan.", "Clock, calendar, weather, system, network, connections, battery, storage, music, volume, uptime, shortcuts, notes."), "settings:widgets", "widgets");
         switch (lq)
         {
             case "bar di atas": case "bar atas": case "pindah bar ke atas": case "bar di bawah": case "bar bawah": case "pindah bar ke bawah": case "posisi bar": case "bar on top": case "bar at bottom":

@@ -17,7 +17,7 @@ namespace ByteBar;
 /// </summary>
 public partial class SettingsWindow : Window
 {
-    public const string Version = "3.0.0";
+    public const string Version = "3.1.0";
 
     /// <summary>Sumber sistem, untuk daftar ikon tray di halaman Tampilan.</summary>
     public static ByteBar.Services.ISystemSource? Source { get; set; }
@@ -45,7 +45,7 @@ public partial class SettingsWindow : Window
     {
         AvaloniaXamlLoader.Load(this);
         this.FindControl<TextBlock>("SideVersion")!.Text = L.T("Versi ", "Version ") + Version;
-        this.FindControl<TextBlock>("SideHint")!.Text = L.T("Ctrl + Alt + Spasi membuka Start", "Ctrl + Alt + Space opens Start");
+        this.FindControl<TextBlock>("SideHint")!.Text = Services.Hotkey.Current + L.T(" membuka Start", " opens Start");
         Title = L.T("Pengaturan Byte Bar", "Byte Bar settings");
         var nav = this.FindControl<StackPanel>("Nav")!;
         foreach (var (key, label, icon) in Pages)
@@ -142,7 +142,7 @@ public partial class SettingsWindow : Window
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,10,*,10,*"), RowDefinitions = new RowDefinitions("Auto,10,Auto,10,Auto") };
         AddTip(grid, 0, 0, "mouse", L.T("Diam di atas ikon", "Hover an icon"), L.T("Lihat isi jendela yang terbuka dan pilih yang mau dibuka.", "See what's in each open window and pick one."));
         AddTip(grid, 0, 2, "drag", L.T("Seret ikon", "Drag icons"), L.T("Atur urutan aplikasi yang disematkan sesukamu.", "Put your pinned apps in any order."));
-        AddTip(grid, 0, 4, "keyboard", "Ctrl + Alt + Spasi", L.T("Buka Start lalu langsung ketik nama aplikasi atau hitungan.", "Open Start and type an app name or a sum."));
+        AddTip(grid, 0, 4, "keyboard", Services.Hotkey.Current, L.T("Buka Start lalu langsung ketik nama aplikasi atau hitungan.", "Open Start and type an app name or a sum."));
         AddTip(grid, 2, 0, "bell", L.T("Ketik di Start", "Type in Start"), L.T("Coba \"ingatkan 10 menit lagi angkat jemuran\" atau \"5 km ke mil\". Ketik ? untuk contoh lainnya.", "Try \"remind me in 10 min to call mom\" or \"5 km to mi\". Type ? for more."));
         AddTip(grid, 2, 2, "sliders", L.T("Klik ikon status", "Click the status icons"), L.T("Wi-Fi, volume, kecerahan, mode gelap, dan tangkap layar.", "Wi-Fi, volume, brightness, dark mode and screenshots."));
         AddTip(grid, 2, 4, "pin", L.T("Klik kanan", "Right-click"), L.T("Sematkan atau lepas aplikasi, tutup jendela, dan menu lainnya.", "Pin or unpin apps, close windows and more."));
@@ -168,13 +168,15 @@ public partial class SettingsWindow : Window
             ["jam"] = ("Jam besar dengan tanggal, hari libur, dan pengingat berikutnya hari ini.", "A large clock with the date, holidays and today's next reminder."),
             ["kalender"] = ("Bulan ini, hari ini ditandai, hari Minggu dan libur merah.", "This month, with today marked and Sundays and holidays in red."),
             ["cuaca"] = ("Suhu dan keadaan cuaca sekarang, dengan suhu tertinggi dan terendah hari ini.", "Current temperature and conditions, with today's high and low."),
-            ["sistem"] = ("Prosesor, memori, dan disk, dengan garis riwayat prosesor satu menit.", "CPU, memory and disk, with a one-minute CPU history line."),
+            ["sistem"] = ("Prosesor, memori, GPU, dan disk, dengan garis riwayat prosesor satu menit.", "CPU, memory, GPU and disk, with a one-minute CPU history line."),
             ["jaringan"] = ("Kecepatan unduh dan unggah sekarang dan satu menit terakhir.", "Current download and upload speed and the last minute."),
+            ["koneksi"] = ("Jaringan yang tersambung, status internet, dan sakelar Bluetooth.", "The network you're on, internet status, and a Bluetooth switch."),
             ["baterai"] = ("Isi baterai, sedang diisi atau tidak, dan perkiraan sisa waktunya.", "Battery level, whether it's charging, and the estimated time left."),
             ["penyimpanan"] = ("Sisa ruang setiap disk.", "Free space on each drive."),
             ["lagu"] = ("Lagu yang sedang diputar dengan sampul dan tombol putar.", "The song that's playing, with cover art and playback buttons."),
             ["volume"] = ("Geser untuk mengatur volume, klik ikon untuk membisukan.", "Drag to set the volume, click the icon to mute."),
             ["nyala"] = ("Sudah berapa lama komputer menyala.", "How long the computer has been on."),
+            ["catatan"] = ("Catatanmu dari Start dan kalender. Centang untuk menyelesaikan, tulis yang baru lewat Start.", "Your notes from Start and the calendar. Tick to finish, write new ones through Start."),
             ["pintasan"] = ("Aplikasi yang kamu sematkan, satu klik untuk membuka.", "The apps you pinned, one click to open."),
         };
         p.Children.Add(Section(L.T("Tampilkan di desktop", "Show on the desktop")));
@@ -547,7 +549,19 @@ public partial class SettingsWindow : Window
                 new[] { ("7", "07.00"), ("8", "08.00"), ("9", "09.00"), ("10", "10.00") },
                 () => Settings.Current.ReminderHour.ToString(), v => Settings.Current.ReminderHour = int.Parse(v)),
             ToggleRow(L.T("Bunyi pengingat", "Reminder sound"), L.T("Bunyi singkat saat kartu pengingat muncul.", "A short sound when a reminder pops up."),
-                () => Settings.Current.ReminderSound, v => Settings.Current.ReminderSound = v)));
+                () => Settings.Current.ReminderSound, v => Settings.Current.ReminderSound = v),
+            ChoiceRow(L.T("Suara pengingat", "Reminder tone"), L.T("Suara sistem Windows yang dipakai. Terdengar sekali saat dipilih.", "Which Windows system sound to use. It plays once when you pick it."),
+                new[] { ("Lonceng", L.T("Lonceng", "Chime")), ("Ding", "Ding"), ("Peringatan", L.T("Peringatan", "Alert")), ("Pelan", L.T("Pelan", "Soft")) },
+                () => Settings.Current.ReminderTone, v => { Settings.Current.ReminderTone = v; Services.Sounds.Reminder(force: true); })));
+
+        p.Children.Add(Section("Byte"));
+        p.Children.Add(Card(
+            ToggleRow(L.T("Tersambung dengan Byte", "Connect with Byte"), L.T("Kalau Byte terpasang, waktu Fokus dan pengingat ikut tampil di pulau Byte, dan yang sedang berjalan di Byte tampil di Pusat cepat. Hanya lewat file di komputer ini.", "If Byte is installed, Focus and reminders also show on the Byte island, and what's running in Byte shows in Quick settings. Only through files on this computer."),
+                () => Settings.Current.ByteLink, v => Settings.Current.ByteLink = v),
+            ToggleRow(L.T("Ikuti warna Byte", "Match Byte's colors"), Services.ByteLink.Theme() != null
+                    ? L.T("Warna aksen dan warna dasar bar ikut gaya pulau Byte, dan berganti saat gaya Byte berganti.", "The accent and base color follow the Byte island's style, and change when Byte's style changes.")
+                    : L.T("Belum ada gaya yang dibagikan Byte di komputer ini. Nyalakan Berbagi dengan Byte Bar di Pengaturan Byte.", "Byte hasn't shared a style on this computer yet. Turn on Share with Byte Bar in Byte's settings."),
+                () => Settings.Current.FollowByteTheme, v => { Settings.Current.FollowByteTheme = v; if (!v) Settings.Current.BarTint = ""; })));
 
         p.Children.Add(Section(L.T("Cuaca", "Weather")));
         p.Children.Add(Card(
@@ -635,7 +649,9 @@ public partial class SettingsWindow : Window
 
         p.Children.Add(Section(L.T("Pintasan", "Shortcuts")));
         p.Children.Add(Card(
-            Row(L.T("Buka Start", "Open Start"), L.T("Bisa dipakai dari aplikasi apa pun.", "Works from any app."), Key(L.T("Ctrl + Alt + Spasi", "Ctrl + Alt + Space"))),
+            ChoiceRow(L.T("Buka Start", "Open Start"), L.T("Bisa dipakai dari aplikasi apa pun. Kalau pilihanmu sudah dipakai aplikasi lain, Byte Bar memberi tahu di sini.", "Works from any app. If another app already uses your pick, Byte Bar says so here.") + (Services.Hotkey.Registered || !OperatingSystem.IsWindows() ? "" : L.T(" Pintasan ini sedang dipakai aplikasi lain.", " This shortcut is taken by another app.")),
+                Services.Hotkey.Choices.Select(c => (c, Services.Hotkey.Label(c))).ToArray(),
+                () => Settings.Current.StartHotkey, v => Settings.Current.StartHotkey = v),
             Row(L.T("Buka jendela baru", "Open a new window"), L.T("Klik tengah, atau tahan Shift lalu klik ikon aplikasi.", "Middle-click, or hold Shift and click an app icon."), Key(L.T("Shift + klik", "Shift + click"))),
             Row(L.T("Buka file di aplikasi", "Open a file in an app"), L.T("Seret file ke ikon aplikasi lalu lepas. Tahan sebentar untuk memunculkan jendelanya.", "Drop a file on an app icon. Hold it there a moment to bring up its window."), Key(L.T("Seret", "Drag"))),
             Row(L.T("Sematkan aplikasi", "Pin an app"), L.T("Seret file .exe atau pintasan ke bagian kosong bar.", "Drop an .exe or shortcut on an empty part of the bar."), Key(L.T("Seret", "Drag"))),

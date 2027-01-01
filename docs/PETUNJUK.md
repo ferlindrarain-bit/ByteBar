@@ -1,6 +1,18 @@
-# Byte Bar 3.0.0
+# Byte Bar 3.1.0
 
 Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte ada di atas layar dan Byte Bar biasanya di bawah, jadi keduanya tidak saling menutupi. Kalau kamu memindahkan Byte Bar ke atas, keduanya bisa bertumpuk di tengah atas layar.
+
+## Yang baru di 3.1.0
+
+- **Bluetooth:** ubin Bluetooth di Pusat cepat sekarang menyalakan dan mematikan Bluetooth langsung, dan menyala biru saat Bluetooth aktif. Klik kanan membuka pengaturan Bluetooth. Kalau komputer tidak punya Bluetooth atau Windows tidak mengizinkan, ubin tetap membuka pengaturannya.
+- **Widget Koneksi baru:** jaringan yang tersambung, status internet, dan sakelar Bluetooth.
+- **GPU:** pemakaian GPU tampil di widget Sistem dan di Pusat cepat, dibaca dari penghitung kinerja Windows yang juga dipakai Pengelola Tugas. Kalau komputer tidak menyediakannya, barisnya tidak ditampilkan.
+- **Folder di bar:** seret folder ke bar untuk menyematkannya. Klik folder itu dan isinya terbuka di atas bar sebagai kisi, yang terbaru di depan. Klik untuk membuka, atau seret file keluar ke jendela lain.
+- **Widget Catatan baru:** catatanmu dari Start dan kalender. Centang untuk menyelesaikan, dan **Tulis catatan** membuka Start dengan `catat` siap diketik.
+- **Pintasan Start bisa dipilih:** Ctrl + Alt + Spasi, Alt + Spasi, Ctrl + Spasi, atau Win + Alt + Spasi (Pengaturan, Tentang, Pintasan). Kalau pilihanmu sudah dipakai aplikasi lain, Pengaturan memberi tahu.
+- **Suara pengingat bisa dipilih:** Lonceng, Ding, Peringatan, atau Pelan, dari suara sistem Windows.
+- **Tersambung dengan Byte:** kalau Byte terpasang, waktu Fokus tampil sebagai aktivitas di pulau Byte dengan cincin sisa waktu, pengingat ikut muncul di pulau, dan yang sedang berjalan di Byte (pengatur waktu, unduhan) tampil di Pusat cepat. Bisa juga **Ikuti warna Byte**, supaya aksen dan warna dasar bar berganti bersama gaya pulau. Semuanya lewat file di komputer ini saja, dan Byte Bar tetap jalan penuh tanpa Byte. Pengaturannya di Perilaku, Byte.
+- **Perbaikan:** di 3.0, klik di widget (tombol lagu, pintasan, centang) tidak berjalan karena tertelan oleh kode seret. Sekarang sudah jalan.
 
 ## Yang baru di 3.0.0
 
@@ -49,7 +61,7 @@ Seret widget untuk memindahkannya. Ctrl + roda tetikus mengubah ukurannya. Klik 
 
 - **Tema terang.** Seluruh tampilan Byte Bar dibangun di atas warna gelap. Tema terang yang rapi perlu menggambar ulang setiap panel, jadi belum dikerjakan di versi ini.
 - **Bar di kiri atau kanan layar.** Tata letak bar saat ini mendatar. Bar tegak perlu tata letak baru.
-- **Pusat pemberitahuan Windows, GPU, dan Bluetooth.** Windows hanya membagikan pemberitahuan dan status Bluetooth ke aplikasi yang dipasang lewat Microsoft Store, dan pemakaian GPU belum punya cara baca yang andal untuk semua kartu grafis. Byte Bar tidak menampilkan angka palsu.
+- **Pusat pemberitahuan Windows.** Windows hanya membagikan pemberitahuan aplikasi lain ke aplikasi yang dipasang lewat Microsoft Store. (GPU dan Bluetooth sudah ada sejak 3.1.)
 
 ## Yang baru di 2.2.0
 

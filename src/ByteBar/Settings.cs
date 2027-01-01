@@ -124,6 +124,16 @@ public sealed class Settings
     public List<string> SearchHistory { get; set; } = new();
     /// <summary>Start mengingat pencarian terakhir.</summary>
     public bool RememberSearches { get; set; } = true;
+    /// <summary>Berbagi dengan Byte lewat file: Fokus dan pengingat tampil di pulau, aktivitas Byte tampil di Pusat cepat.</summary>
+    public bool ByteLink { get; set; } = true;
+    /// <summary>Warna aksen dan warna dasar bar ikut gaya pulau Byte.</summary>
+    public bool FollowByteTheme { get; set; }
+    /// <summary>Warna aksen terakhir dari Byte (dipakai saat mengikuti Byte).</summary>
+    public string ByteAccent { get; set; } = "";
+    /// <summary>Pintasan untuk membuka Start.</summary>
+    public string StartHotkey { get; set; } = "CtrlAltSpace";
+    /// <summary>Suara pengingat: "Lonceng", "Ding", "Peringatan", atau "Pelan".</summary>
+    public string ReminderTone { get; set; } = "Lonceng";
     /// <summary>Widget yang tampil di desktop.</summary>
     public List<WidgetSpec> Widgets { get; set; } = new();
     /// <summary>Berapa kali tiap aplikasi dibuka dari Start (kunci: path huruf kecil), untuk "Sering dipakai".</summary>
@@ -238,6 +248,9 @@ public sealed class Settings
         if (Current.Edge is not ("Bawah" or "Atas")) Current.Edge = "Bawah";
         Current.Widgets ??= new();
         Current.Profiles ??= new();
+        Current.ByteAccent ??= "";
+        if (Current.StartHotkey is not ("CtrlAltSpace" or "AltSpace" or "CtrlSpace" or "WinAltSpace")) Current.StartHotkey = "CtrlAltSpace";
+        if (Current.ReminderTone is not ("Lonceng" or "Ding" or "Peringatan" or "Pelan")) Current.ReminderTone = "Lonceng";
         Current.SearchHistory ??= new();
         Current.SearchHistory.RemoveAll(string.IsNullOrWhiteSpace);
         Current.BarTint ??= "";
