@@ -166,7 +166,6 @@ public sealed class Shell
         ApplyAutoHide();
         _ = LoadApps();
         DeskWidgets.Request += OnWidgetRequest;
-        Services.Bluetooth.Start();
         Services.ByteLink.Start();
         DeskWidgets.Init(Src);
         Services.Themes.WriteShared();

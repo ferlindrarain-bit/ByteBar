@@ -108,6 +108,8 @@ public sealed class QuickView : StackPanel
         AttachedToVisualTree += (_, _) =>
         {
             BuildMeters();
+            // Bluetooth baru dibaca saat dibutuhkan, supaya Byte Bar tidak memuat API radio kalau tidak dipakai.
+            Services.Bluetooth.Start();
             Views.NetMeter.Sample();
             _byteKey = "-";
             UpdateByte();

@@ -592,6 +592,7 @@ public sealed class WidgetCard : Control
 
     private void DrawConnections(DrawingContext ctx, double w, double h)
     {
+        Bluetooth.Start();
         var st = _src.Status;
         if (st.Net == NetKind.Wifi && _wifiAt < DateTime.UtcNow.AddSeconds(-30)) LoadWifi();
         // Baris 1: jaringan
