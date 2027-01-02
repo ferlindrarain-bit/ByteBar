@@ -91,7 +91,7 @@ public static class Themes
             // Nilai yang tidak dikenal diganti yang aman, supaya file rusak tidak merusak bar.
             var d = new ThemeData();
             if (t.Style is not ("Mengambang" or "Penuh")) t.Style = d.Style;
-            if (t.Edge is not ("Bawah" or "Atas")) t.Edge = d.Edge;
+            if (t.Edge is not ("Bawah" or "Atas" or "Kiri" or "Kanan")) t.Edge = d.Edge;
             if (t.Align is not ("Tengah" or "Kiri")) t.Align = d.Align;
             if (t.IconSize is not ("Kecil" or "Normal" or "Besar")) t.IconSize = d.IconSize;
             if (t.Motion is not ("Lembut" or "Normal" or "Cepat" or "Mati")) t.Motion = d.Motion;
@@ -145,7 +145,7 @@ public static class Themes
                 ["text"] = "#EDEDE8",
                 ["textMuted"] = "#8C8C87",
                 ["motionScale"] = c.Motion == "Mati" ? 0 : c.MotionScale,
-                ["edge"] = c.Top ? "top" : "bottom",
+                ["edge"] = c.Edge switch { "Atas" => "top", "Kiri" => "left", "Kanan" => "right", _ => "bottom" },
                 ["style"] = c.Floating ? "floating" : "full",
                 ["language"] = L.English ? "en" : "id",
             };

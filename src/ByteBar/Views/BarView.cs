@@ -56,7 +56,10 @@ public sealed class BarView : Panel
     public double BarH => Settings.Current.BarHeight;
     public bool Floating => Settings.Current.Floating;
     public const double FloatGap = 8, FloatTop = 4;
-    public static bool AtTop => Settings.Current.Top;
+    /// <summary>Sisi pil yang menghadap tengah layar ada di bagian bawah tampilan (bar di atas atau di kanan).</summary>
+    public static bool AtTop => Settings.Current.FlipSide;
+    /// <summary>Bar tegak: seluruh tampilan diputar 90 derajat, dan isi tiap tombol diputar balik supaya tetap tegak.</summary>
+    public static bool Vertical => Settings.Current.Vertical;
     /// <summary>Ruang kosong untuk ikon yang membesar (DIP). Ruang ini tembus klik kecuali saat ikon sedang membesar.</summary>
     public static double Room
     {
@@ -394,7 +397,7 @@ public sealed class BarView : Panel
 
     private bool WeatherShown => Settings.Current.WeatherOn && Weather.HasData;
 
-    private bool MediaShown => Settings.Current.MediaPill && _mediaNow != null && !string.IsNullOrWhiteSpace(_mediaNow.Title);
+    private bool MediaShown => Settings.Current.MediaPill && !Vertical && _mediaNow != null && !string.IsNullOrWhiteSpace(_mediaNow.Title);
 
     /// <summary>Cocokkan sumber media dengan tombol aplikasinya, lalu nyalakan equalizer kecil di sana.</summary>
     private void MarkPlaying()
@@ -461,7 +464,7 @@ public sealed class BarView : Panel
         bool fl = set.Floating;
         _backdrop.Floating = fl;
         _backdrop.Glass = set.Glass;
-        _backdrop.Top = set.Top;
+        _backdrop.Top = set.FlipSide;
         _backdrop.Strength = set.BarOpacity / 100.0;
         _backdrop.Radius = BarH / 2;
         _backdrop.InvalidateVisual();
@@ -599,7 +602,7 @@ public sealed class BarView : Panel
 
     /// <summary>Lebar tujuan tombol aplikasi: lebih lebar untuk aplikasi aktif yang memperlihatkan namanya.</summary>
     private double WidthOf(TaskButton t) =>
-        TaskW + (Settings.Current.ActiveLabel && t.IsActive && !t.Leaving && t != _drag ? t.LabelW : 0);
+        TaskW + (Settings.Current.ActiveLabel && !Vertical && t.IsActive && !t.Leaving && t != _drag ? t.LabelW : 0);
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -886,7 +889,9 @@ public sealed class BarView : Panel
         var hr = HitRect;
         var tl = this.PointToScreen(hr.TopLeft);
         var br = this.PointToScreen(hr.BottomRight);
-        if (c.X < tl.X || c.X > br.X || c.Y < tl.Y - 2 || c.Y > br.Y + 2) { MagnifyAt(null); _magGuard?.Stop(); }
+        // Bar tegak diputar, jadi sudut-sudutnya bisa tertukar: pakai yang terkecil dan terbesar.
+        int x0 = Math.Min(tl.X, br.X), x1 = Math.Max(tl.X, br.X), y0 = Math.Min(tl.Y, br.Y), y1 = Math.Max(tl.Y, br.Y);
+        if (c.X < x0 - 2 || c.X > x1 + 2 || c.Y < y0 - 2 || c.Y > y1 + 2) { MagnifyAt(null); _magGuard?.Stop(); }
     }
     public bool IsMoving => _loop;
 }

@@ -203,7 +203,7 @@ public partial class SettingsWindow : Window
                 new[] { ("Mengambang", L.T("Mengambang", "Floating")), ("Penuh", L.T("Penuh", "Full")) },
                 () => Settings.Current.Style, v => Settings.Current.Style = v),
             ChoiceRow(L.T("Posisi", "Position"), L.T("Tepi layar tempat bar duduk. Panel dan pratinjau ikut terbuka ke arah tengah layar.", "The screen edge the bar sits on. Panels and previews open toward the middle of the screen."),
-                new[] { ("Bawah", L.T("Bawah", "Bottom")), ("Atas", L.T("Atas", "Top")) },
+                new[] { ("Bawah", L.T("Bawah", "Bottom")), ("Atas", L.T("Atas", "Top")), ("Kiri", L.T("Kiri", "Left")), ("Kanan", L.T("Kanan", "Right")) },
                 () => Settings.Current.Edge, v => Settings.Current.Edge = v),
             ChoiceRow(L.T("Letak ikon", "Icon position"), L.T("Berlaku untuk gaya Penuh.", "For the Full style."),
                 new[] { ("Tengah", L.T("Tengah", "Center")), ("Kiri", L.T("Kiri", "Left")) },

@@ -31,7 +31,7 @@ public sealed class Settings
 {
     /// <summary>"Mengambang" (pil di tengah) atau "Penuh" (selebar layar).</summary>
     public string Style { get; set; } = "Mengambang";
-    /// <summary>Tepi layar tempat bar duduk: "Bawah" atau "Atas".</summary>
+    /// <summary>Tepi layar tempat bar duduk: "Bawah", "Atas", "Kiri", atau "Kanan".</summary>
     public string Edge { get; set; } = "Bawah";
     /// <summary>Kepekatan latar bar, 40 sampai 100 persen.</summary>
     public int BarOpacity { get; set; } = 100;
@@ -148,6 +148,12 @@ public sealed class Settings
     public bool Floating => Style != "Penuh";
     [System.Text.Json.Serialization.JsonIgnore]
     public bool Top => Edge == "Atas";
+    /// <summary>Bar tegak di kiri atau kanan layar.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Vertical => Edge is "Kiri" or "Kanan";
+    /// <summary>Sisi pil yang menghadap tengah layar ada di bawah jendela bar (atas dan kanan), bukan di atas.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool FlipSide => Edge is "Atas" or "Kanan";
     /// <summary>Seberapa besar ikon di bawah kursor (1 = tidak membesar).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public double MagnifyMax => Magnify switch { 1 => 1.22, 2 => 1.4, 3 => 1.6, _ => 1.0 };
@@ -245,7 +251,7 @@ public sealed class Settings
         Current.Style ??= d.Style; Current.Align ??= d.Align; Current.IconSize ??= d.IconSize; Current.Accent ??= d.Accent;
         Current.Motion ??= d.Motion; Current.Language ??= d.Language; Current.WeatherUnit ??= d.WeatherUnit;
         if (Current.ReminderHour is < 0 or > 23) Current.ReminderHour = 9;
-        if (Current.Edge is not ("Bawah" or "Atas")) Current.Edge = "Bawah";
+        if (Current.Edge is not ("Bawah" or "Atas" or "Kiri" or "Kanan")) Current.Edge = "Bawah";
         Current.Widgets ??= new();
         Current.Profiles ??= new();
         Current.ByteAccent ??= "";

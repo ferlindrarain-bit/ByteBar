@@ -34,7 +34,7 @@ internal sealed class AppBar
         cbSize = Marshal.SizeOf<Native.APPBARDATA>(),
         hWnd = _w.Handle,
         uCallbackMessage = _msg,
-        uEdge = Settings.Current.Top ? Native.ABE_TOP : Native.ABE_BOTTOM,
+        uEdge = Settings.Current.Edge switch { "Atas" => Native.ABE_TOP, "Kiri" => Native.ABE_LEFT, "Kanan" => Native.ABE_RIGHT, _ => Native.ABE_BOTTOM },
     };
 
     private const uint WM_SETTINGCHANGE = 0x001A, WM_DWMCOLORIZATIONCOLORCHANGED = 0x0320, WM_POWERBROADCAST = 0x0218;
@@ -93,17 +93,17 @@ internal sealed class AppBar
         return IntPtr.Zero;
     }
 
-    /// <summary>Pesan ruang setinggi bar di tepi bawah (atau atas) layar. Mengembalikan tepi bar yang menempel ke layar (piksel).</summary>
+    /// <summary>Pesan ruang setebal bar di tepi layar yang dipilih. Mengembalikan tepi bar yang menempel ke layar (piksel).</summary>
     public int Reserve(PixelRect screen, int heightPx, bool force = false)
     {
-        bool top = Settings.Current.Top;
-        if (screen.Width == 0) return top ? screen.Y : screen.Bottom;
-        if (_registered && !force && screen == _lastScreen && heightPx == _lastHeight && top == _lastTop) return top ? TopEdge : Bottom;
+        string edge = Settings.Current.Edge;
+        if (screen.Width == 0) return screen.Bottom;
+        if (_registered && !force && screen == _lastScreen && heightPx == _lastHeight && edge == _lastEdge) return Bottom;
         // Pindah tepi: daftar ulang supaya Windows melepas ruang di tepi yang lama.
-        if (_registered && top != _lastTop) Remove();
+        if (_registered && edge != _lastEdge) Remove();
         _lastScreen = screen;
         _lastHeight = heightPx;
-        _lastTop = top;
+        _lastEdge = edge;
         try
         {
             var d = Data();
@@ -112,20 +112,35 @@ internal sealed class AppBar
                 Native.SHAppBarMessage(Native.ABM_NEW, ref d);
                 _registered = true;
             }
-            d.rc = top
-                ? new Native.RECT { Left = screen.X, Right = screen.Right, Top = screen.Y, Bottom = screen.Y + heightPx }
-                : new Native.RECT { Left = screen.X, Right = screen.Right, Top = screen.Bottom - heightPx, Bottom = screen.Bottom };
+            d.rc = edge switch
+            {
+                "Atas" => new Native.RECT { Left = screen.X, Right = screen.Right, Top = screen.Y, Bottom = screen.Y + heightPx },
+                "Kiri" => new Native.RECT { Left = screen.X, Right = screen.X + heightPx, Top = screen.Y, Bottom = screen.Bottom },
+                "Kanan" => new Native.RECT { Left = screen.Right - heightPx, Right = screen.Right, Top = screen.Y, Bottom = screen.Bottom },
+                _ => new Native.RECT { Left = screen.X, Right = screen.Right, Top = screen.Bottom - heightPx, Bottom = screen.Bottom },
+            };
             Native.SHAppBarMessage(Native.ABM_QUERYPOS, ref d);
-            if (top) d.rc.Bottom = d.rc.Top + heightPx; else d.rc.Top = d.rc.Bottom - heightPx;
+            switch (edge)
+            {
+                case "Atas": d.rc.Bottom = d.rc.Top + heightPx; break;
+                case "Kiri": d.rc.Right = d.rc.Left + heightPx; break;
+                case "Kanan": d.rc.Left = d.rc.Right - heightPx; break;
+                default: d.rc.Top = d.rc.Bottom - heightPx; break;
+            }
             Native.SHAppBarMessage(Native.ABM_SETPOS, ref d);
             Bottom = d.rc.Bottom;
             TopEdge = d.rc.Top;
+            LeftEdge = d.rc.Left;
+            RightEdge = d.rc.Right;
         }
-        catch (Exception ex) { CrashLog.Write("Appbar", ex); Bottom = screen.Bottom; TopEdge = screen.Y; }
-        return top ? TopEdge : Bottom;
+        catch (Exception ex) { CrashLog.Write("Appbar", ex); Bottom = screen.Bottom; TopEdge = screen.Y; LeftEdge = screen.X; RightEdge = screen.Right; }
+        return Bottom;
     }
 
-    private bool _lastTop;
+    private string _lastEdge = "";
+    public int LeftEdge { get; private set; }
+    public int RightEdge { get; private set; }
+
     /// <summary>Tepi atas ruang yang dipesan (dipakai saat bar di atas layar).</summary>
     public int TopEdge { get; private set; }
 

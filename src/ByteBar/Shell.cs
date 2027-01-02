@@ -493,7 +493,7 @@ public sealed class Shell
         var r = bw.View.PillRect;
         var a = bw.View.PointToScreen(r.TopLeft);
         var b = bw.View.PointToScreen(r.BottomRight);
-        ws.SetTrayRect(new PixelRect(a, b));
+        ws.SetTrayRect(Norm(a, b));
 #endif
     }
 
@@ -540,11 +540,15 @@ public sealed class Shell
             var tl = btn.PointToScreen(new Point(0, 0));
             var br = btn.PointToScreen(new Point(btn.Bounds.Width, btn.Bounds.Height));
             int pad = (int)(8 * bw.Screen.Scaling);
-            var icon = Grow(new PixelRect(tl, br), pad);
+            var icon = Grow(Norm(tl, br), pad);
             // Jalur dari ikon ke kartu: selebar ikon, dari bawah kartu sampai bawah ikon.
-            var bridge = BarView.AtTop
-                ? new PixelRect(icon.X, icon.Y, icon.Width, Math.Max(1, cr.Y - icon.Y + pad))
-                : new PixelRect(icon.X, cr.Bottom - pad, icon.Width, Math.Max(1, icon.Bottom - cr.Bottom + pad));
+            var bridge = Settings.Current.Edge switch
+            {
+                "Kiri" => new PixelRect(icon.X, icon.Y, Math.Max(1, cr.X - icon.X + pad), icon.Height),
+                "Kanan" => new PixelRect(cr.Right - pad, icon.Y, Math.Max(1, icon.Right - cr.Right + pad), icon.Height),
+                "Atas" => new PixelRect(icon.X, icon.Y, icon.Width, Math.Max(1, cr.Y - icon.Y + pad)),
+                _ => new PixelRect(icon.X, cr.Bottom - pad, icon.Width, Math.Max(1, icon.Bottom - cr.Bottom + pad)),
+            };
             inside = Contains(icon, c) || Contains(Grow(cr, pad), c) || Contains(bridge, c);
         }
         if (inside) { _outsideSince = null; _previewClose.Stop(); return; }
@@ -552,6 +556,10 @@ public sealed class Shell
         // Ada jeda sebelum menutup, supaya geseran kursor yang sedikit meleset tidak langsung menutupnya.
         if ((DateTime.UtcNow - _outsideSince.Value).TotalMilliseconds > 420) _previewWin.Dismiss();
     }
+
+    /// <summary>Kotak dari dua sudut yang bisa tertukar (bar tegak diputar 90 derajat).</summary>
+    private static PixelRect Norm(PixelPoint a, PixelPoint b) =>
+        new(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Abs(b.X - a.X), Math.Abs(b.Y - a.Y));
 
     private static PixelRect Grow(PixelRect r, int d) => new(r.X - d, r.Y - d, r.Width + 2 * d, r.Height + 2 * d);
     private static bool Contains(PixelRect r, PixelPoint p) => p.X >= r.X && p.X < r.Right && p.Y >= r.Y && p.Y < r.Bottom;
@@ -853,16 +861,29 @@ public sealed class Shell
             if (b.FullscreenHere) continue;
             var sb = b.Screen.Bounds;
             int hPx = (int)Math.Ceiling(b.ReserveH * b.Screen.Scaling);
-            bool inX = p.X >= sb.X && p.X < sb.Right;
-            bool top = BarView.AtTop;
+            string edge = Settings.Current.Edge;
+            bool vert = edge is "Kiri" or "Kanan";
+            bool inX = vert ? p.Y >= sb.Y && p.Y < sb.Bottom : p.X >= sb.X && p.X < sb.Right;
             if (b.Hidden)
             {
-                bool atEdge = top ? p.Y >= sb.Y - 1 && p.Y <= sb.Y + 2 : p.Y >= sb.Bottom - 2 && p.Y <= sb.Bottom + 1;
+                bool atEdge = edge switch
+                {
+                    "Atas" => p.Y >= sb.Y - 1 && p.Y <= sb.Y + 2,
+                    "Kiri" => p.X >= sb.X - 1 && p.X <= sb.X + 2,
+                    "Kanan" => p.X >= sb.Right - 2 && p.X <= sb.Right + 1,
+                    _ => p.Y >= sb.Bottom - 2 && p.Y <= sb.Bottom + 1,
+                };
                 if (inX && atEdge) b.SetHidden(false);
             }
             else
             {
-                bool near = inX && (top ? p.Y <= sb.Y + hPx + 12 : p.Y >= sb.Bottom - hPx - 12);
+                bool near = inX && edge switch
+                {
+                    "Atas" => p.Y <= sb.Y + hPx + 12,
+                    "Kiri" => p.X <= sb.X + hPx + 12,
+                    "Kanan" => p.X >= sb.Right - hPx - 12,
+                    _ => p.Y >= sb.Bottom - hPx - 12,
+                };
                 bool panelHere = AnyPanelOpen || _previewWin.IsOpen;
                 if (near || panelHere) { _leftAt.Remove(b); continue; }
                 if (!_leftAt.TryGetValue(b, out var t)) { _leftAt[b] = DateTime.UtcNow; continue; }

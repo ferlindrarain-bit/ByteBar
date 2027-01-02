@@ -39,7 +39,8 @@ public sealed class BarWindow : Window
         WindowStartupLocation = WindowStartupLocation.Manual;
         Title = "Byte Bar";
         View = new BarView(src, model) { Monitor = screen.Bounds.Position };
-        Content = View;
+        _turn = new LayoutTransformControl { Child = View };
+        Content = _turn;
         ApplyTransparency();
         View.PillChanged += UpdateRegion;
         View.Settled += UpdateRegion;
@@ -56,8 +57,19 @@ public sealed class BarWindow : Window
     /// <summary>Bar sedang disembunyikan (sembunyi otomatis) atau sedang menyingkir untuk layar penuh.</summary>
     public bool Hidden => _hide.Target > 0.5;
 
+    private readonly LayoutTransformControl _turn;
+
+    /// <summary>Bar tegak: seluruh tampilan diputar 90 derajat searah jarum jam.</summary>
+    private void ApplyTurn()
+    {
+        bool v = Settings.Current.Vertical;
+        if (v && _turn.LayoutTransform == null) _turn.LayoutTransform = new RotateTransform(90);
+        else if (!v && _turn.LayoutTransform != null) _turn.LayoutTransform = null;
+    }
+
     private void ApplyTransparency()
     {
+        ApplyTurn();
         var s = Settings.Current;
         TransparencyLevelHint = !s.Floating && s.Glass
             ? new[] { WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Blur, WindowTransparencyLevel.Transparent }
@@ -89,15 +101,35 @@ public sealed class BarWindow : Window
     {
         var b = Screen.Bounds;
         double sc = Screen.Scaling;
+        var set = Settings.Current;
+        if (set.Vertical)
+        {
+            // Bar tegak: jendela setinggi layar, setebal bar, menempel di tepi kiri atau kanan.
+            Width = WindowH;
+            Height = b.Height / sc;
+            int wPx = (int)Math.Ceiling(WindowH * sc);
+            int sv = (int)Math.Round(_hide.Value * wPx);
+            int left = set.Edge == "Kiri" ? b.X : b.Right - wPx;
+#if WINDOWS
+            if (_appBar != null && !set.AutoHide)
+            {
+                if (set.Edge == "Kiri" && _appBar.LeftEdge >= b.X && _appBar.LeftEdge < b.Right) left = _appBar.LeftEdge;
+                if (set.Edge == "Kanan" && _appBar.RightEdge > b.X && _appBar.RightEdge <= b.Right) left = _appBar.RightEdge - wPx;
+            }
+#endif
+            // Sembunyi otomatis: bar bergeser keluar lewat tepinya sendiri.
+            Position = new PixelPoint(set.Edge == "Kiri" ? left - sv : left + sv, b.Y);
+            return;
+        }
         Width = b.Width / sc;
         Height = WindowH;
         int hPx = (int)Math.Ceiling(WindowH * sc);
         int slide = (int)Math.Round(_hide.Value * hPx);
-        if (Settings.Current.Top)
+        if (set.Top)
         {
             int top = b.Y;
 #if WINDOWS
-            if (_appBar != null && !Settings.Current.AutoHide && _appBar.TopEdge >= b.Y && _appBar.TopEdge < b.Bottom) top = _appBar.TopEdge;
+            if (_appBar != null && !set.AutoHide && _appBar.TopEdge >= b.Y && _appBar.TopEdge < b.Bottom) top = _appBar.TopEdge;
 #endif
             // Di atas layar, bar sembunyi dengan naik ke luar layar.
             Position = new PixelPoint(b.X, top - slide);
@@ -106,7 +138,7 @@ public sealed class BarWindow : Window
         int bottom = b.Bottom;
 #if WINDOWS
         // Kalau taskbar Windows tetap tampil di bawah, bar duduk tepat di atasnya.
-        if (_appBar != null && !Settings.Current.AutoHide && _appBar.Bottom > b.Y && _appBar.Bottom <= b.Bottom) bottom = _appBar.Bottom;
+        if (_appBar != null && !set.AutoHide && _appBar.Bottom > b.Y && _appBar.Bottom <= b.Bottom) bottom = _appBar.Bottom;
 #endif
         Position = new PixelPoint(b.X, bottom - hPx + slide);
     }
@@ -192,13 +224,12 @@ public sealed class BarWindow : Window
         var h = Handle;
         if (h == IntPtr.Zero) return;
         double s = RenderScaling;
-        PixelRect r;
-        if (Settings.Current.Floating || BarView.Room > 0)
-        {
-            var p = View.HitRect.Inflate(Settings.Current.Floating ? new Thickness(4, 4, 4, 2) : new Thickness(0, 0, 0, 0));
-            r = new PixelRect((int)Math.Floor(p.X * s), (int)Math.Floor(p.Y * s), (int)Math.Ceiling(p.Width * s), (int)Math.Ceiling(p.Height * s));
-        }
-        else r = new PixelRect(0, 0, (int)Math.Ceiling(Bounds.Width * s) + 2, (int)Math.Ceiling(Bounds.Height * s) + 2);
+        // Kotak yang bisa diklik, dipetakan dari tampilan bar ke jendela (ikut putaran bar tegak).
+        var hr = Settings.Current.Floating ? View.HitRect.Inflate(new Thickness(4, 4, 4, 2)) : View.HitRect;
+        var a = View.TranslatePoint(hr.TopLeft, this) ?? hr.TopLeft;
+        var c = View.TranslatePoint(hr.BottomRight, this) ?? hr.BottomRight;
+        double x0 = Math.Min(a.X, c.X), y0 = Math.Min(a.Y, c.Y), x1 = Math.Max(a.X, c.X), y1 = Math.Max(a.Y, c.Y);
+        PixelRect r = new((int)Math.Floor(x0 * s), (int)Math.Floor(y0 * s), (int)Math.Ceiling((x1 - x0) * s) + 2, (int)Math.Ceiling((y1 - y0) * s) + 2);
         if (r == _lastRegion) return;
         _lastRegion = r;
         var rgn = Native.CreateRectRgn(r.X, r.Y, r.Right, r.Bottom);

@@ -116,6 +116,8 @@ public class FlyoutWindow : Window
 
     /// <summary>Panel terbuka ke bawah (bar ada di atas layar).</summary>
     public bool OpensDown { get; private set; }
+    /// <summary>Panel terbuka ke samping: 1 ke kanan (bar di kiri), -1 ke kiri (bar di kanan), 0 tidak.</summary>
+    public int Side { get; private set; }
 
     /// <summary>Hitung ulang posisi (misal setelah isinya berubah ukuran).</summary>
     public void Place()
@@ -128,12 +130,32 @@ public class FlyoutWindow : Window
         int w = (int)Math.Ceiling(size.Width * sc), h = (int)Math.Ceiling(size.Height * sc);
         int sh = (int)(Shadow * sc);
         var b = screen.Bounds;
-        int x = _anchor.X - w / 2;
+        string edge = Settings.Current.Edge;
+        int x, y;
+        if (edge is "Kiri" or "Kanan")
+        {
+            // Bar tegak: panel terbuka ke samping, sejajar dengan tombol yang membukanya.
+            Side = edge == "Kiri" ? 1 : -1;
+            OpensDown = false;
+            x = edge == "Kiri" ? _anchor.X + (int)(_gap * sc) - sh : _anchor.X - (int)(_gap * sc) - w + sh;
+            y = _anchor.Y - h / 2;
+            int minY = b.Y + (int)(6 * sc) - sh, maxY = b.Bottom - (int)(6 * sc) + sh - h;
+            y = Math.Clamp(y, minY, Math.Max(minY, maxY));
+            Position = new PixelPoint(x, y);
+            int cardH = h - 2 * sh;
+            if (cardH > 0)
+            {
+                double oy = Math.Clamp((_anchor.Y - (y + sh)) / (double)cardH, 0.12, 0.88);
+                Card.RenderTransformOrigin = new RelativePoint(edge == "Kiri" ? 0 : 1, oy, RelativeUnit.Relative);
+            }
+            return;
+        }
+        Side = 0;
+        x = _anchor.X - w / 2;
         int minX = b.X + (int)(6 * sc) - sh, maxX = b.Right - (int)(6 * sc) + sh - w;
         x = Math.Clamp(x, minX, Math.Max(minX, maxX));
         // Bar di atas layar: panel turun dari bawah bar. Bar di bawah: panel naik di atas bar.
         bool below = _anchor.Y < b.Y + b.Height / 2;
-        int y;
         if (below)
         {
             y = _anchor.Y + (int)(_gap * sc) - sh;
@@ -238,14 +260,17 @@ public class FlyoutWindow : Window
         Card.Opacity = Math.Clamp(v * 1.4, 0, 1);
         double s = 0.94 + 0.06 * v;
         double dir = OpensDown ? -1 : 1;
-        var m = Matrix.CreateScale(s, s) * Matrix.CreateTranslation(0, (1 - v) * 14 * dir);
+        var m = Side != 0
+            ? Matrix.CreateScale(s, s) * Matrix.CreateTranslation(-(1 - v) * 14 * Side, 0)
+            : Matrix.CreateScale(s, s) * Matrix.CreateTranslation(0, (1 - v) * 14 * dir);
         Card.RenderTransform = new MatrixTransform(m);
         // Isinya menyusul sedikit sesudah kartunya, jadi panel terasa terbuka, bukan sekadar muncul.
         if (Card.Child is Control body && (body.RenderTransform == null || body.RenderTransform == _bodyShift))
         {
             double c = _closing ? v : Math.Clamp((v - 0.18) / 0.82, 0, 1);
             body.Opacity = Math.Clamp(c * 1.2, 0, 1);
-            _bodyShift.Y = (1 - c) * 6 * dir;
+            if (Side != 0) { _bodyShift.X = -(1 - c) * 6 * Side; _bodyShift.Y = 0; }
+            else { _bodyShift.X = 0; _bodyShift.Y = (1 - c) * 6 * dir; }
             body.RenderTransform = _bodyShift;
         }
     }

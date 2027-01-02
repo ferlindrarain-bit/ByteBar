@@ -148,12 +148,28 @@ public class BarButton : AnimControl, Avalonia.Rendering.ICustomHitTest
     {
         var r = new Rect(Bounds.Size);
         var s = PressScale;
+        if (BarView.Vertical && CounterRotate)
+        {
+            // Bar tegak diputar 90 derajat searah jarum jam. Isi tombol diputar balik, jadi digambar tegak
+            // di kotak yang lebar dan tingginya tertukar: lebarnya tebal bar, tingginya panjang tombol.
+            var up = new Rect(0, 0, r.Height, r.Width);
+            var m = Matrix.CreateTranslation(-up.Width / 2, -up.Height / 2) * Matrix.CreateScale(s, s) * Matrix.CreateRotation(-Math.PI / 2) * Matrix.CreateTranslation(r.Width / 2, r.Height / 2);
+            using (ctx.PushTransform(m))
+            {
+                DrawBackground(ctx, up);
+                RenderContent(ctx, up);
+            }
+            return;
+        }
         using (ctx.PushTransform(Matrix.CreateTranslation(-r.Width / 2, -r.Height / 2) * Matrix.CreateScale(s, s) * Matrix.CreateTranslation(r.Width / 2, r.Height / 2)))
         {
             DrawBackground(ctx, r);
             RenderContent(ctx, r);
         }
     }
+
+    /// <summary>Isi diputar balik di bar tegak (garis pemisah tipis tidak perlu).</summary>
+    protected virtual bool CounterRotate => true;
 
     protected virtual void RenderContent(DrawingContext ctx, Rect r) { }
 

@@ -536,6 +536,10 @@ public sealed class LauncherView : Grid
         {
             case "bar di atas": case "bar atas": case "pindah bar ke atas": case "bar di bawah": case "bar bawah": case "pindah bar ke bawah": case "posisi bar": case "bar on top": case "bar at bottom":
                 return Set(cur.Top ? L.T("Pindahkan bar ke bawah layar", "Move the bar to the bottom") : L.T("Pindahkan bar ke atas layar", "Move the bar to the top"), "edge");
+            case "bar di kiri": case "bar kiri": case "pindah bar ke kiri": case "bar on the left":
+                return Set(L.T("Pindahkan bar ke kiri layar", "Move the bar to the left"), "edge=Kiri");
+            case "bar di kanan": case "bar kanan": case "pindah bar ke kanan": case "bar on the right":
+                return Set(L.T("Pindahkan bar ke kanan layar", "Move the bar to the right"), "edge=Kanan");
             case "perbesar ikon": case "efek dock": case "dock": case "magnify": case "zoom ikon":
                 return Set(cur.Magnify > 0 ? L.T("Matikan pembesaran ikon", "Turn off icon magnification") : L.T("Perbesar ikon di bawah kursor seperti dock", "Magnify icons under the pointer like a dock"), "magnify");
             case "bar transparan": case "transparan": case "transparent bar": case "bar pekat":
@@ -1023,7 +1027,7 @@ public sealed class LauncherView : Grid
         switch (k)
         {
             case "autohide": c.AutoHide = !c.AutoHide; break;
-            case "edge": c.Edge = c.Top ? "Bawah" : "Atas"; break;
+            case "edge": c.Edge = v.Length > 0 ? v : c.Top ? "Bawah" : "Atas"; break;
             case "widget": DeskWidgets.Toggle(v); break;
             case "magnify": c.Magnify = c.Magnify > 0 ? 0 : 2; break;
             case "opacity": c.BarOpacity = c.BarOpacity < 100 ? 100 : 75; break;

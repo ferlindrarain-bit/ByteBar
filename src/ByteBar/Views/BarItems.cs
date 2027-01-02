@@ -154,13 +154,13 @@ public sealed class TaskButton : BarButton
         if (dp > 0.01)
         {
             // Tempat jatuh file: kotak terang dengan garis aksen, terbaca jelas di atas pelat aktif.
-            var rr = new Rect(0, 0, SlotW, r.Height).Deflate(new Thickness(1, 4));
+            var rr = new Rect(0, 0, BarView.Vertical ? r.Width : SlotW, r.Height).Deflate(new Thickness(BarView.Vertical ? 4 : 1, BarView.Vertical ? 1 : 4));
             ctx.DrawRectangle(new SolidColorBrush(Tone.WithAlpha(Tone.Accent, 0.16 * dp)),
                 new Pen(new SolidColorBrush(Tone.WithAlpha(Tone.Accent, 0.9 * dp)), 1.5), rr, Corner, Corner);
             return;
         }
         if (_active) return;
-        DrawHover(ctx, new Rect(0, 0, SlotW, r.Height).Deflate(new Thickness(1, 6)));
+        DrawHover(ctx, BarView.Vertical ? r.Deflate(new Thickness(6, 1)) : new Rect(0, 0, SlotW, r.Height).Deflate(new Thickness(1, 6)));
     }
 
     protected override void RenderContent(DrawingContext ctx, Rect r)
@@ -175,8 +175,11 @@ public sealed class TaskButton : BarButton
         double mag = Math.Max(1, _mag.Value);
         s *= mag;
         double grow = (mag - 1) * ip / 2;
-        lift += Settings.Current.Top ? grow : -grow;
-        var center = new Point(SlotW / 2, r.Height / 2 - 1 + lift);
+        double sw = BarView.Vertical ? r.Width : SlotW;
+        double side = 0;
+        if (BarView.Vertical) side = Settings.Current.Edge == "Kiri" ? grow : -grow;
+        else lift += Settings.Current.FlipSide ? grow : -grow;
+        var center = new Point(sw / 2 + side, r.Height / 2 - 1 + lift);
         using (ctx.PushOpacity(Math.Clamp(ap, 0, 1)))
         {
             using (ctx.PushTransform(Matrix.CreateTranslation(-center.X, -center.Y) * Matrix.CreateScale(s, s) * Matrix.CreateTranslation(center.X, center.Y)))
@@ -190,7 +193,7 @@ public sealed class TaskButton : BarButton
             }
             // Nama aplikasi aktif, muncul seiring pelat melebar.
             double extra = r.Width - SlotW;
-            if (extra > 4)
+            if (extra > 4 && !BarView.Vertical)
             {
                 var t = Label();
                 double show = Math.Clamp((extra - 6) / Math.Max(1, t.Width), 0, 1);
@@ -203,7 +206,7 @@ public sealed class TaskButton : BarButton
             if (_launchUntil > DateTime.UtcNow)
             {
                 double pulse = 0.3 + 0.7 * (0.5 + 0.5 * Math.Sin(DateTime.UtcNow.TimeOfDay.TotalSeconds * 7));
-                ctx.DrawEllipse(new SolidColorBrush(Tone.Bone, pulse), null, new Point(SlotW / 2, y), 1.8, 1.8);
+                ctx.DrawEllipse(new SolidColorBrush(Tone.Bone, pulse), null, new Point(sw / 2, y), 1.8, 1.8);
             }
             double al = Math.Clamp(_indA.Value, 0, 1);
             if (_attention)
@@ -212,7 +215,7 @@ public sealed class TaskButton : BarButton
                 double age = (DateTime.UtcNow - _attSince).TotalSeconds;
                 double pulse = age < 6 ? 0.55 + 0.45 * (0.5 + 0.5 * Math.Cos(age * Math.PI * 2 / 1.1)) : 1;
                 var brush = new SolidColorBrush(AttentionColor, pulse);
-                ctx.DrawRectangle(brush, null, new RoundedRect(new Rect(SlotW / 2 - 9, r.Height - 7, 18, 3), 1.5));
+                ctx.DrawRectangle(brush, null, new RoundedRect(new Rect(sw / 2 - 9, r.Height - 7, 18, 3), 1.5));
             }
             else if (Playing)
             {
@@ -224,7 +227,7 @@ public sealed class TaskButton : BarButton
                 {
                     double ph = t * (5.1 + i * 1.7) + i * 1.9;
                     double h = 2 + 4.5 * (0.5 + 0.5 * Math.Sin(ph)) * (0.6 + 0.4 * Math.Abs(Math.Sin(ph * 0.37)));
-                    double x = SlotW / 2 - 4 + i * 3.2;
+                    double x = sw / 2 - 4 + i * 3.2;
                     ctx.DrawRectangle(eq, null, new RoundedRect(new Rect(x - 0.8, baseY - h, 1.6, h), 0.8));
                 }
             }
@@ -233,10 +236,10 @@ public sealed class TaskButton : BarButton
                 var b = new SolidColorBrush(Tone.WithAlpha(Tone.Bone, 0.6), al);
                 if (_windows > 1)
                 {
-                    ctx.DrawEllipse(b, null, new Point(SlotW / 2 - 3, y), 1.6, 1.6);
-                    ctx.DrawEllipse(b, null, new Point(SlotW / 2 + 3, y), 1.6, 1.6);
+                    ctx.DrawEllipse(b, null, new Point(sw / 2 - 3, y), 1.6, 1.6);
+                    ctx.DrawEllipse(b, null, new Point(sw / 2 + 3, y), 1.6, 1.6);
                 }
-                else ctx.DrawEllipse(b, null, new Point(SlotW / 2, y), 1.6, 1.6);
+                else ctx.DrawEllipse(b, null, new Point(sw / 2, y), 1.6, 1.6);
             }
         }
     }
@@ -315,13 +318,37 @@ public sealed class StatusPill : BarButton
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        if (BarView.Vertical)
+        {
+            // Bar tegak: ikon disusun ke bawah, persen baterai di bawah ikonnya.
+            double h = 10 + 18 + 8 + 18 + 10;
+            if (_s.HasBattery) h += 6 + 20 + 14;
+            return new Size(h, availableSize.Height);
+        }
         double w = 12 + 18 + 8 + 18 + 12;
         if (_s.HasBattery) w += 8 + 22 + 4 + (Pct()?.Width ?? 24);
         return new Size(w, availableSize.Height);
     }
 
+    private void RenderVertical(DrawingContext ctx, Rect r)
+    {
+        var c = Tone.Bone;
+        double x = (r.Width - 18) / 2, y = 10;
+        var net = _s.Net switch { NetKind.Ethernet => "ethernet", NetKind.Wifi => "wifi", _ => "globe" };
+        Glyphs.Draw(ctx, net, new Rect(x, y, 18, 18), _s.Net == NetKind.None || !_s.Internet ? Tone.WithAlpha(c, 0.45) : c);
+        y += 18 + 8;
+        Glyphs.Volume(ctx, new Rect(x, y, 18, 18), c, _vol.Value, _s.Muted);
+        y += 18;
+        if (!_s.HasBattery) return;
+        y += 6;
+        Glyphs.Battery(ctx, new Rect((r.Width - 20) / 2, y, 20, 20), c, _s.Battery, _s.Charging);
+        var t = new FormattedText(_s.Battery + "%", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Face, 10, new SolidColorBrush(Tone.Bone));
+        ctx.DrawText(t, new Point((r.Width - t.Width) / 2, y + 19));
+    }
+
     protected override void RenderContent(DrawingContext ctx, Rect r)
     {
+        if (BarView.Vertical) { RenderVertical(ctx, r); return; }
         var c = Tone.Bone;
         double y = (r.Height - 18) / 2 - 1;
         double x = 12;
@@ -408,14 +435,39 @@ public sealed class ClockButton : BarButton
         return (t, d);
     }
 
+    /// <summary>Bar tegak: jam dan tanggal pendek yang muat di tebal bar.</summary>
+    private (FormattedText t, FormattedText d) VerticalTexts()
+    {
+        var now = DateTime.Now;
+        string time = Services.FocusTimer.Running ? Services.FocusTimer.LeftText
+            : Settings.Current.Clock12 ? now.ToString("h:mm", CultureInfo.InvariantCulture) : now.ToString("HH.mm", Id);
+        var t = new FormattedText(time, Id, FlowDirection.LeftToRight, Bold, 12, new SolidColorBrush(Services.FocusTimer.Running ? Tone.Accent : Tone.Bone));
+        var d = new FormattedText(now.ToString("d MMM", Id), Id, FlowDirection.LeftToRight, Reg, 9.5, new SolidColorBrush(Tone.Ash));
+        return (t, d);
+    }
+
     protected override Size MeasureOverride(Size availableSize)
     {
+        if (BarView.Vertical)
+        {
+            var (vt, vd) = VerticalTexts();
+            return new Size(Math.Ceiling(vt.Height + vd.Height) + 12, availableSize.Height);
+        }
         var (t, d) = Texts();
         return new Size(Math.Ceiling(Math.Max(t.Width, d?.Width ?? 0)) + 22, availableSize.Height);
     }
 
     protected override void RenderContent(DrawingContext ctx, Rect r)
     {
+        if (BarView.Vertical)
+        {
+            var (vt, vd) = VerticalTexts();
+            if (_soon) ctx.DrawEllipse(new SolidColorBrush(Tone.Accent), null, new Point(r.Width - 6, 6), 2.5, 2.5);
+            double top = (r.Height - vt.Height - vd.Height + 2) / 2;
+            ctx.DrawText(vt, new Point((r.Width - vt.Width) / 2, top));
+            ctx.DrawText(vd, new Point((r.Width - vd.Width) / 2, top + vt.Height - 2));
+            return;
+        }
         var (t, d) = Texts();
         if (_soon) ctx.DrawEllipse(new SolidColorBrush(Tone.Accent), null, new Point(r.Width - 6, 9), 2.5, 2.5);
         if (d == null)
@@ -479,6 +531,7 @@ public sealed class WeatherButton : BarButton
     protected override Size MeasureOverride(Size availableSize)
     {
         var t = Text();
+        if (BarView.Vertical) return new Size(t == null ? 0 : 6 + 20 + 1 + Math.Ceiling(t.Height) + 6, availableSize.Height);
         return new Size(t == null ? 0 : 8 + 20 + 5 + Math.Ceiling(t.Width) + 4, availableSize.Height);
     }
 
@@ -487,6 +540,12 @@ public sealed class WeatherButton : BarButton
         var w = Services.Weather.Current;
         var t = Text();
         if (w == null || t == null) return;
+        if (BarView.Vertical)
+        {
+            WeatherIcon.Draw(ctx, new Rect((r.Width - 20) / 2, 6, 20, 20), Services.Weather.KindOf(w.Code), w.IsDay);
+            ctx.DrawText(t, new Point((r.Width - t.Width) / 2, 27));
+            return;
+        }
         double y = (r.Height - 20) / 2 - 1;
         WeatherIcon.Draw(ctx, new Rect(8, y, 20, 20), Services.Weather.KindOf(w.Code), w.IsDay);
         ctx.DrawText(t, new Point(8 + 20 + 5, (r.Height - t.Height) / 2 - 1));

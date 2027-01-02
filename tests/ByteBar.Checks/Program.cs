@@ -471,7 +471,7 @@ foreach (var q in new[] { "urutkan a", "median", "pecahan 999999999", "faktor 1"
 
 // ---------- 3.0: posisi, pembesaran, widget, tema, profil ----------
 {
-File.WriteAllText(f, "{\"Edge\":\"Kiri\",\"BarOpacity\":10,\"Magnify\":9,\"BarTint\":\"bukan warna\",\"Widgets\":[{\"Kind\":\"jam\",\"Scale\":9},{\"Kind\":null},null],\"Profiles\":null,\"SearchHistory\":[\"a\",\"\",null]}");
+File.WriteAllText(f, "{\"Edge\":\"Samping\",\"BarOpacity\":10,\"Magnify\":9,\"BarTint\":\"bukan warna\",\"Widgets\":[{\"Kind\":\"jam\",\"Scale\":9},{\"Kind\":null},null],\"Profiles\":null,\"SearchHistory\":[\"a\",\"\",null]}");
 Settings.Load();
 var c = Settings.Current;
 Check("edge fix", c.Edge == "Bawah" && !c.Top);
@@ -583,6 +583,20 @@ var en = ByteBar.Views.StackView.Entries(stack);
 Check("stack order", en.Count == 3 && en[0].Name == "baru.txt" && en[1].Name == "sub" && en[2].Name == "lama.txt");
 Check("stack missing", ByteBar.Views.StackView.Entries(Path.Combine(dir, "tidak-ada")).Count == 0);
 Check("gpu reads", !double.IsInfinity(GpuMeter.Read()));
+}
+
+// ---------- 3.2: bar tegak ----------
+{
+File.WriteAllText(f, "{\"Edge\":\"Kiri\"}");
+Settings.Load();
+Check("edge left", Settings.Current.Vertical && !Settings.Current.FlipSide && !Settings.Current.Top);
+Settings.Current.Edge = "Kanan";
+Check("edge right", Settings.Current.Vertical && Settings.Current.FlipSide && ByteBar.Views.BarView.AtTop);
+Settings.Current.Edge = "Atas";
+Check("edge top", !Settings.Current.Vertical && Settings.Current.FlipSide);
+File.WriteAllText(f, "{\"Edge\":\"Tengah\"}");
+Settings.Load();
+Check("edge junk", Settings.Current.Edge == "Bawah" && !Settings.Current.Vertical);
 }
 try { Directory.Delete(dir, true); } catch { }
 Console.WriteLine(fail == 0 ? "SEMUA LULUS" : $"{fail} gagal");
