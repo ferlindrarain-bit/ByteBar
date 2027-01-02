@@ -128,6 +128,7 @@ jobs:
           if ($before -and -not $back) { Write-Error "Taskbar Windows tidak kembali setelah Byte Bar dihentikan paksa"; exit 1 }
 
       - name: Uji penjaga pembaruan (berhasil dan dikembalikan)
+        timeout-minutes: 6
         shell: pwsh
         env:
           BYTEBAR_CONFIG_DIR: ${{ runner.temp }}\bbupd
@@ -150,7 +151,9 @@ jobs:
           Copy-Item publish/ByteBar.exe (Join-Path $d2 "ByteBar.old.exe")
           Set-Content (Join-Path $d2 "ByteBar.exe") "rusak"
           $bad = Start-Process pwsh -ArgumentList "-NoProfile","-Command","Start-Sleep 4; exit 3" -PassThru
-          $g2 = Start-Process (Join-Path $d2 "ByteBar.old.exe") -ArgumentList "--update-guard",$bad.Id -PassThru -Wait
+          # Tanpa -Wait: -Wait ikut menunggu Byte Bar yang dibuka lagi oleh penjaga.
+          $g2 = Start-Process (Join-Path $d2 "ByteBar.old.exe") -ArgumentList "--update-guard",$bad.Id -PassThru
+          if (-not $g2.WaitForExit(60000)) { $out += "Penjaga tidak selesai dalam 60 detik" }
           Start-Sleep -Seconds 8
           $size = (Get-Item (Join-Path $d2 "ByteBar.exe")).Length
           $reopened = (Get-Process ByteBar -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $d2 "ByteBar.exe") } | Measure-Object).Count
