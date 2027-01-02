@@ -155,6 +155,8 @@ jobs:
           $size = (Get-Item (Join-Path $d2 "ByteBar.exe")).Length
           $reopened = (Get-Process ByteBar -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $d2 "ByteBar.exe") } | Measure-Object).Count
           $out += "Dikembalikan: kode penjaga $($g2.ExitCode), ukuran ByteBar.exe $size, versi lama dibuka lagi $reopened, tanda gagal $(Test-Path (Join-Path $d2 'ByteBar.update-failed'))"
+          $gt = Join-Path $d2 "ByteBar.update-guard.txt"
+          if (Test-Path $gt) { $out += "--- galat penjaga ---"; $out += Get-Content $gt }
           $badPass = $g2.ExitCode -eq 1 -and $size -gt 1000000 -and $reopened -ge 1
           Get-Process ByteBar -ErrorAction SilentlyContinue | Stop-Process -Force
           Start-Process publish/ByteBar.exe -ArgumentList "--restore-taskbar" -Wait

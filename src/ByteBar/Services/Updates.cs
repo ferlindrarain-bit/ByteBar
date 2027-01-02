@@ -259,26 +259,44 @@ public static class Updates
     public static int Guard(int pid)
     {
         var me = Environment.ProcessPath ?? "";
-        var exe = Path.Combine(Path.GetDirectoryName(me)!, "ByteBar.exe");
-        Process? p = null;
-        try { p = Process.GetProcessById(pid); } catch { }
-        var until = DateTime.UtcNow.AddSeconds(120);
-        while (DateTime.UtcNow < until)
+        var dir = Path.GetDirectoryName(me) ?? ".";
+        var exe = Path.Combine(dir, "ByteBar.exe");
+        try
         {
-            if (File.Exists(OkMarker(exe))) return 0;
-            if (p != null && p.HasExited)
+            Process? p = null;
+            try
             {
-                if (p.ExitCode == 0) return 0;
-                if (Rollback(exe))
-                {
-                    try { File.WriteAllText(Path.Combine(Path.GetDirectoryName(exe)!, "ByteBar.update-failed"), p.ExitCode.ToString()); } catch { }
-                    try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, ArgumentList = { "--restart", "about" } }); } catch { }
-                }
-                return 1;
+                p = Process.GetProcessById(pid);
+                // Pegang handle sekarang, supaya kode keluarnya masih bisa dibaca setelah proses itu selesai.
+                _ = p.SafeHandle;
             }
-            System.Threading.Thread.Sleep(500);
+            catch { p = null; }
+            var until = DateTime.UtcNow.AddSeconds(120);
+            while (DateTime.UtcNow < until)
+            {
+                if (File.Exists(OkMarker(exe))) return 0;
+                bool gone = p == null || p.HasExited;
+                if (gone)
+                {
+                    int code;
+                    try { code = p?.ExitCode ?? -1; } catch { code = -1; }
+                    if (code == 0) return 0;
+                    if (Rollback(exe))
+                    {
+                        try { File.WriteAllText(Path.Combine(dir, "ByteBar.update-failed"), code.ToString()); } catch { }
+                        try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, ArgumentList = { "--restart", "about" } }); } catch { }
+                    }
+                    return 1;
+                }
+                System.Threading.Thread.Sleep(500);
+            }
+            return 0;
         }
-        return 0;
+        catch (Exception e)
+        {
+            try { File.WriteAllText(Path.Combine(dir, "ByteBar.update-guard.txt"), e.ToString()); } catch { }
+            return 2;
+        }
     }
 
     /// <summary>Dipanggil versi baru setelah menyala: beri tanda aman ke penjaga, lalu bersihkan ByteBar.old.exe.</summary>

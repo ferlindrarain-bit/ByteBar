@@ -1,6 +1,27 @@
-# Byte Bar 3.1.0
+# Byte Bar 3.2.0
 
 Taskbar baru untuk Windows 10 dan 11 (64-bit), satu keluarga dengan Byte. Byte ada di atas layar dan Byte Bar biasanya di bawah, jadi keduanya tidak saling menutupi. Kalau kamu memindahkan Byte Bar ke atas, keduanya bisa bertumpuk di tengah atas layar.
+
+## Yang baru di 3.2.0
+
+- **Bar di kiri atau kanan layar:** Pengaturan, Tampilan, Posisi sekarang punya Kiri dan Kanan. Ikon berdiri bersusun, jam menampilkan jam dan tanggal, dan Start, kalender, Pusat cepat, serta pratinjau jendela terbuka ke samping ke arah tengah layar. Perbesar ikon ikut tumbuh ke arah tengah. Bisa juga lewat Start: ketik `bar di kiri` atau `bar di kanan`.
+- **Atur jendela dari bar:** klik kanan ikon aplikasi yang sedang terbuka untuk **Taruh di kiri layar**, **Taruh di kanan layar**, **Perbesar penuh**, **Kecilkan jendela lain**, atau **Kecilkan semua** jendela aplikasi itu. Letaknya dihitung dari layar tempat jendela itu berada, tanpa celah bingkai.
+- **Empat widget baru (jadi 17):**
+  - **Pengingat:** empat pengingat berikutnya, yang kurang dari sejam diberi warna aksen, dan tombol **Pasang pengingat** membuka Start dengan `ingatkan` siap diketik.
+  - **Fokus:** mulai 15, 25, atau 50 menit, tambah 5 menit, atau berhenti, dengan cincin sisa waktu.
+  - **Hitung mundur:** 1, 5, 10, atau 25 menit, bisa dijeda. Saat habis, kartu dan suara pengingat muncul, dan kalau Byte terpasang, hitung mundurnya tampil di pulau Byte.
+  - **Stopwatch:** mulai, jeda, putaran, ulang.
+- **Sudut bisa diatur:** Bulat, Sedang, atau Kotak untuk bar mengambang dan widget desktop (Pengaturan, Tampilan).
+- **Pusat cepat:** ubin **Mode daya** sekarang menunjukkan mode Windows yang aktif (hemat daya, seimbang, atau daya penuh) dan menggantinya tiap diklik. Kalau Windows tidak mengizinkan, ubin membuka pengaturan daya. Di bawah ada baris layar: resolusi, kecepatan segar, dan skala.
+- **Pembaruan dari dalam Byte Bar:** saat ada versi baru, Pengaturan, Tentang menampilkan catatan rilisnya dan tombol **Pasang sekarang**. Byte Bar mengunduh zip dari halaman rilis GitHub (dengan bilah kemajuan), mencocokkan sidik SHA-256 yang dicatat GitHub, menukar ByteBar.exe, lalu membuka versi baru. Versi lama disimpan sebentar sebagai ByteBar.old.exe: kalau versi baru berhenti dengan galat di menit pertama, versi lama dipasang dan dibuka lagi sendiri. Pengaturan tidak tersentuh. Tidak ada yang diunduh tanpa kamu menekan tombol itu. Kalau folder Byte Bar tidak bisa ditulis (misalnya di Program Files), Byte Bar memberi tahu dan kamu bisa mengunduh dari halaman rilis seperti biasa. Pembaruan dari dalam aplikasi ini berlaku mulai dari 3.2.0 ke versi sesudahnya.
+- **Perbaikan:** di Pengaturan, baris pilihan yang panjang (pintasan Start, suara pengingat) tidak lagi membuat judulnya terjepit jadi satu huruf per baris.
+
+### Yang belum ada
+
+- **Tema terang.** Seluruh tampilan Byte Bar dibangun di atas warna gelap. Tema terang yang rapi perlu menggambar ulang setiap panel.
+- **Pusat pemberitahuan Windows dan Jangan ganggu.** Windows hanya membagikan pemberitahuan aplikasi lain ke aplikasi dari Microsoft Store, dan tidak menyediakan cara resmi bagi aplikasi lain untuk menyalakan Jangan ganggu. Ubin Pemberitahuan membuka pengaturannya.
+- **Suhu prosesor dan GPU.** Windows hanya memberikannya ke program yang berjalan sebagai administrator, dan Byte Bar sengaja tidak meminta itu.
+- **Tema dan tata letak widget berbeda per layar, paket ikon, plugin, dan pencarian AI.** Belum dikerjakan, supaya yang sudah ada tetap ringan dan rapi.
 
 ## Yang baru di 3.1.0
 
@@ -56,12 +77,6 @@ Seret widget untuk memindahkannya. Ctrl + roda tetikus mengubah ukurannya. Klik 
 - **Kecepatan jaringan di Pusat cepat:** kecepatan unduh dan unggah sekarang.
 - **Mode portabel:** taruh file kosong bernama `portable.txt` di samping `ByteBar.exe`. Semua pengaturan lalu disimpan di folder `ByteBar data` di sebelahnya, jadi Byte Bar bisa dibawa di flashdisk.
 - **theme.json:** Byte Bar menulis warna dan gerak yang sedang dipakai ke `theme.json` di folder datanya, supaya aplikasi lain (misalnya Byte) bisa tampil senada.
-
-### Yang belum ada
-
-- **Tema terang.** Seluruh tampilan Byte Bar dibangun di atas warna gelap. Tema terang yang rapi perlu menggambar ulang setiap panel, jadi belum dikerjakan di versi ini.
-- **Bar di kiri atau kanan layar.** Tata letak bar saat ini mendatar. Bar tegak perlu tata letak baru.
-- **Pusat pemberitahuan Windows.** Windows hanya membagikan pemberitahuan aplikasi lain ke aplikasi yang dipasang lewat Microsoft Store. (GPU dan Bluetooth sudah ada sejak 3.1.)
 
 ## Yang baru di 2.2.0
 
