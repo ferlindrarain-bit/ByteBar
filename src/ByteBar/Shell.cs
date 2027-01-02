@@ -166,6 +166,9 @@ public sealed class Shell
         ApplyAutoHide();
         _ = LoadApps();
         DeskWidgets.Request += OnWidgetRequest;
+        // Hitung mundur dari widget selesai: kabari seperti pengingat, dengan kartu dan suara.
+        Services.Countdown.Finished += len => Dispatcher.UIThread.Post(() =>
+            OnReminderDue(new List<Services.Reminder> { new() { When = DateTime.UtcNow, Text = L.T($"Waktu {Services.Countdown.Format(len)} sudah habis", $"Your {Services.Countdown.Format(len)} is up") } }, false, true));
         Services.ByteLink.Start();
         DeskWidgets.Init(Src);
         Services.Themes.WriteShared();
@@ -181,6 +184,7 @@ public sealed class Shell
             case "quick": if (bw != null && !_quickWin.IsOpen) Toggle(_quickWin, bw, bw.View.Status, () => Quick.Refresh()); break;
             case "settings": OpenSettingsAt?.Invoke("widgets"); break;
             case "note": OpenLauncherWith(L.T("catat ", "note ")); break;
+            case "remind": OpenLauncherWith(L.T("ingatkan ", "remind me ")); break;
         }
     }
 
@@ -687,7 +691,9 @@ public sealed class Shell
         _batteryShown = kind;
     }
 
-    private void OnReminderDue(IReadOnlyList<Services.Reminder> due, bool late)
+    private void OnReminderDue(IReadOnlyList<Services.Reminder> due, bool late) => OnReminderDue(due, late, false);
+
+    private void OnReminderDue(IReadOnlyList<Services.Reminder> due, bool late, bool timer)
     {
         Services.Sounds.Reminder();
         foreach (var r in due.Take(3))
@@ -703,7 +709,7 @@ public sealed class Shell
             ? L.T($"Pengingat yang terlewat, {Services.Reminders.WhenText(due[0].When.ToLocalTime(), DateTime.Now)}", $"Missed reminder, {Services.Reminders.WhenText(due[0].When.ToLocalTime(), DateTime.Now)}")
             : L.T("Pengingat", "Reminder");
         if (_tipWin.IsOpen) _tipWin.HideNow();
-        var view = new AlertView(head, what);
+        var view = timer ? new AlertView(L.T("Hitung mundur", "Countdown"), what, false, "timer") : new AlertView(head, what);
         view.Snooze += mins =>
         {
             _alertWin.Dismiss();
@@ -742,6 +748,16 @@ public sealed class Shell
         _menuWin.ShowAbove(Anchor(bw, anchor), 8);
     }
 
+    /// <summary>Semua jendela aplikasi lain dikecilkan, jendela aplikasi ini dibawa ke depan.</summary>
+    private void MinimizeOthers(AppGroup keep)
+    {
+        var mine = keep.Windows.Select(w => w.Handle).ToHashSet();
+        foreach (var g in Model.Groups)
+            foreach (var w in g.Windows)
+                if (!mine.Contains(w.Handle) && !w.Minimized) Src.Minimize(w.Handle);
+        if (keep.Windows.FirstOrDefault() is { } first) Src.Activate(first.Handle);
+    }
+
     private void ShowTaskMenu(BarWindow bw, TaskButton btn)
     {
         var g = btn.Group;
@@ -752,6 +768,17 @@ public sealed class Shell
                 ? new("unpin", L.T("Lepas dari bar", "Unpin from bar"), () => Model.Unpin(g))
                 : new("pin", L.T("Sematkan ke bar", "Pin to bar"), () => Model.Pin(g)),
         };
+        if (g.Windows.Count > 0)
+        {
+            // Atur jendela: jendela yang paling baru dipakai dari aplikasi ini.
+            var w = g.Windows.FirstOrDefault(x => x.Handle == Model.Foreground) ?? g.Windows[0];
+            items.Add(MenuView.Sep);
+            items.Add(new("half-left", L.T("Taruh di kiri layar", "Snap to the left"), () => Src.Arrange(w.Handle, "kiri")));
+            items.Add(new("half-right", L.T("Taruh di kanan layar", "Snap to the right"), () => Src.Arrange(w.Handle, "kanan")));
+            items.Add(new("maximize", L.T("Perbesar penuh", "Maximize"), () => Src.Arrange(w.Handle, "penuh")));
+            items.Add(new("minimize-others", L.T("Kecilkan jendela lain", "Minimize other windows"), () => MinimizeOthers(g)));
+            if (g.Windows.Count > 1) items.Add(new("window", L.T($"Kecilkan semua ({g.Windows.Count})", $"Minimize all ({g.Windows.Count})"), () => { foreach (var x in g.Windows.ToList()) Src.Minimize(x.Handle); }));
+        }
         if (g.Windows.Count == 1) { items.Add(MenuView.Sep); items.Add(new("close", L.T("Tutup jendela", "Close window"), () => Src.CloseWindow(g.Windows[0].Handle), true)); }
         else if (g.Windows.Count > 1) { items.Add(MenuView.Sep); items.Add(new("close", L.T($"Tutup semua jendela ({g.Windows.Count})", $"Close all windows ({g.Windows.Count})"), () => Model.CloseAll(g), true)); }
         ShowMenu(bw, btn, g.Name, items);

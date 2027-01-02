@@ -38,6 +38,8 @@ internal static class Program
     public static int Main(string[] args)
     {
         if (args.Length > 1 && args[0] == "--selftest") return SelfTest(args[1]);
+        // Penjaga pembaruan, berjalan dari ByteBar.old.exe tanpa tampilan.
+        if (args.Length > 1 && args[0] == "--update-guard" && int.TryParse(args[1], out var newPid)) return Services.Updates.Guard(newPid);
 #if WINDOWS
         // Jalan khusus tanpa tampilan: kembalikan taskbar Windows, atau jaga taskbar saat Byte Bar berjalan.
         if (args.Length > 0 && args[0] == "--restore-taskbar") { Services.TaskbarHider.Restore(force: true); return 0; }

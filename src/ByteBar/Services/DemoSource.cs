@@ -84,6 +84,12 @@ public sealed class DemoSource : ISystemSource
         ForegroundChanged?.Invoke(Foreground);
     }
 
+    public void Arrange(IntPtr h, string how) => Console.WriteLine($"atur {h} {how}");
+    private string _power = "seimbang";
+    public string PowerMode => _power;
+    public bool SetPowerMode(string mode) { _power = mode; Console.WriteLine("daya " + mode); return true; }
+    public (int W, int H, int Hz)? Display => (2560, 1440, 144);
+
     public void CloseWindow(IntPtr h)
     {
         _wins.RemoveAll(w => w.Handle == h);

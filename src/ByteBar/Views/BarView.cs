@@ -466,7 +466,7 @@ public sealed class BarView : Panel
         _backdrop.Glass = set.Glass;
         _backdrop.Top = set.FlipSide;
         _backdrop.Strength = set.BarOpacity / 100.0;
-        _backdrop.Radius = BarH / 2;
+        _backdrop.Radius = set.Corner(BarH / 2);
         _backdrop.InvalidateVisual();
         _sep1.Background = Brushes.Transparent;
         _sep2.Background = Brushes.Transparent;

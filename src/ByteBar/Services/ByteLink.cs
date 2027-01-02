@@ -38,6 +38,7 @@ public static class ByteLink
     public static void Start()
     {
         FocusTimer.Changed += SyncFocus;
+        Countdown.Changed += SyncCountdown;
         FocusTimer.Finished += _ => SyncFocus();
         Settings.Changed += () => { SyncFocus(); Watch(); };
         CleanOwn();
@@ -164,6 +165,27 @@ public static class ByteLink
         WriteAtomic(path, o.ToJsonString());
     }
 
+    /// <summary>Hitung mundur dari widget juga tampil di pulau Byte selama berjalan.</summary>
+    private static void SyncCountdown()
+    {
+        var path = Path.Combine(ActivitiesDir, "bytebar-timer.json");
+        if (!(Settings.Current.ByteLink && ByteInstalled && Countdown.Running)) { TryDelete(path); return; }
+        var ends = DateTime.UtcNow + Countdown.Left;
+        var o = new JsonObject
+        {
+            ["id"] = "bytebar-timer",
+            ["title"] = L.T("Hitung mundur", "Countdown"),
+            ["subtitle"] = Countdown.Format(Countdown.Length) + L.T(" dari Byte Bar", " from Byte Bar"),
+            ["started"] = new DateTimeOffset(ends - Countdown.Length, TimeSpan.Zero).ToString("o", CultureInfo.InvariantCulture),
+            ["expires"] = new DateTimeOffset(ends, TimeSpan.Zero).ToString("o", CultureInfo.InvariantCulture),
+            ["icon"] = "timer",
+            ["color"] = AccentHex(),
+            ["priority"] = 1,
+            ["source"] = "Byte Bar",
+        };
+        WriteAtomic(path, o.ToJsonString());
+    }
+
     /// <summary>Pengingat yang sampai waktunya juga muncul sebagai pemberitahuan di pulau Byte.</summary>
     public static void Notice(string title, string subtitle, string icon = "bell")
     {
@@ -192,7 +214,11 @@ public static class ByteLink
         catch { }
     }
 
-    public static void Stop() => TryDelete(Path.Combine(ActivitiesDir, FocusFile));
+    public static void Stop()
+    {
+        TryDelete(Path.Combine(ActivitiesDir, FocusFile));
+        TryDelete(Path.Combine(ActivitiesDir, "bytebar-timer.json"));
+    }
 
     // ---------- Bantuan ----------
 

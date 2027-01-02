@@ -127,6 +127,43 @@ jobs:
           if (-not $alive) { exit 1 }
           if ($before -and -not $back) { Write-Error "Taskbar Windows tidak kembali setelah Byte Bar dihentikan paksa"; exit 1 }
 
+      - name: Uji penjaga pembaruan (berhasil dan dikembalikan)
+        shell: pwsh
+        env:
+          BYTEBAR_CONFIG_DIR: ${{ runner.temp }}\bbupd
+        run: |
+          New-Item -ItemType Directory -Force $env:BYTEBAR_CONFIG_DIR | Out-Null
+          '{"FirstRunDone":true,"PinsImported":true,"HideWindowsTaskbar":false}' | Set-Content (Join-Path $env:BYTEBAR_CONFIG_DIR "settings.json")
+          $out = @()
+          # 1. Versi baru menyala dengan baik: penjaga selesai dan ByteBar.old.exe dibersihkan.
+          $d = Join-Path $env:RUNNER_TEMP "upd-ok"; New-Item -ItemType Directory -Force $d | Out-Null
+          Copy-Item publish/ByteBar.exe (Join-Path $d "ByteBar.exe"); Copy-Item publish/ByteBar.exe (Join-Path $d "ByteBar.old.exe")
+          $n = Start-Process (Join-Path $d "ByteBar.exe") -ArgumentList "--restart","about","--updated" -PassThru
+          $g = Start-Process (Join-Path $d "ByteBar.old.exe") -ArgumentList "--update-guard",$n.Id -PassThru
+          Start-Sleep -Seconds 45
+          $out += "Berhasil: penjaga selesai $($g.HasExited) kode $($g.ExitCode), versi baru masih jalan $(-not $n.HasExited), file lama tersisa $(Test-Path (Join-Path $d 'ByteBar.old.exe'))"
+          $okPass = $g.HasExited -and $g.ExitCode -eq 0 -and -not $n.HasExited -and -not (Test-Path (Join-Path $d "ByteBar.old.exe"))
+          Get-Process ByteBar -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 3
+          # 2. Versi baru rusak: penjaga memasang versi lama lagi dan membukanya.
+          $d2 = Join-Path $env:RUNNER_TEMP "upd-bad"; New-Item -ItemType Directory -Force $d2 | Out-Null
+          Copy-Item publish/ByteBar.exe (Join-Path $d2 "ByteBar.old.exe")
+          Set-Content (Join-Path $d2 "ByteBar.exe") "rusak"
+          $bad = Start-Process pwsh -ArgumentList "-NoProfile","-Command","Start-Sleep 4; exit 3" -PassThru
+          $g2 = Start-Process (Join-Path $d2 "ByteBar.old.exe") -ArgumentList "--update-guard",$bad.Id -PassThru -Wait
+          Start-Sleep -Seconds 8
+          $size = (Get-Item (Join-Path $d2 "ByteBar.exe")).Length
+          $reopened = (Get-Process ByteBar -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $d2 "ByteBar.exe") } | Measure-Object).Count
+          $out += "Dikembalikan: kode penjaga $($g2.ExitCode), ukuran ByteBar.exe $size, versi lama dibuka lagi $reopened, tanda gagal $(Test-Path (Join-Path $d2 'ByteBar.update-failed'))"
+          $badPass = $g2.ExitCode -eq 1 -and $size -gt 1000000 -and $reopened -ge 1
+          Get-Process ByteBar -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Process publish/ByteBar.exe -ArgumentList "--restore-taskbar" -Wait
+          $log = Join-Path $env:BYTEBAR_CONFIG_DIR "log.txt"
+          if (Test-Path $log) { $out += "--- log.txt ---"; $out += Get-Content $log }
+          $out += $(if ($okPass -and $badPass) { "PEMBARUAN LULUS" } else { "PEMBARUAN GAGAL" })
+          $out | Tee-Object -FilePath uji-pembaruan.txt
+          if (-not ($okPass -and $badPass)) { exit 1 }
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -134,6 +171,7 @@ jobs:
           path: |
             layar-windows.png
             uji-windows.txt
+            uji-pembaruan.txt
 
       - uses: actions/upload-artifact@v4
         with:
@@ -146,4 +184,4 @@ jobs:
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" ByteBar-windows-x64.zip --clobber
+        run: gh release upload "${{ github.event.release.tag_name }}" ByteBar-windows-x64.zip ByteBar-windows-x64.zip.sha256 --clobber

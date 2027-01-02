@@ -17,7 +17,7 @@ namespace ByteBar;
 /// </summary>
 public partial class SettingsWindow : Window
 {
-    public const string Version = "3.1.0";
+    public const string Version = "3.2.0";
 
     /// <summary>Sumber sistem, untuk daftar ikon tray di halaman Tampilan.</summary>
     public static ByteBar.Services.ISystemSource? Source { get; set; }
@@ -177,6 +177,10 @@ public partial class SettingsWindow : Window
             ["volume"] = ("Geser untuk mengatur volume, klik ikon untuk membisukan.", "Drag to set the volume, click the icon to mute."),
             ["nyala"] = ("Sudah berapa lama komputer menyala.", "How long the computer has been on."),
             ["catatan"] = ("Catatanmu dari Start dan kalender. Centang untuk menyelesaikan, tulis yang baru lewat Start.", "Your notes from Start and the calendar. Tick to finish, write new ones through Start."),
+            ["pengingat"] = ("Empat pengingat berikutnya, dan tombol untuk memasang yang baru lewat Start.", "Your next four reminders, and a button to set a new one through Start."),
+            ["fokus"] = ("Mulai fokus 15, 25, atau 50 menit, tambah 5 menit, atau berhenti.", "Start 15, 25 or 50 minutes of focus, add 5 minutes, or stop."),
+            ["hitung"] = ("Hitung mundur 1, 5, 10, atau 25 menit. Saat habis, Byte Bar memberi tahu seperti pengingat.", "A 1, 5, 10 or 25 minute countdown. When it ends, Byte Bar tells you like a reminder."),
+            ["stopwatch"] = ("Stopwatch dengan putaran.", "A stopwatch with laps."),
             ["pintasan"] = ("Aplikasi yang kamu sematkan, satu klik untuk membuka.", "The apps you pinned, one click to open."),
         };
         p.Children.Add(Section(L.T("Tampilkan di desktop", "Show on the desktop")));
@@ -205,6 +209,9 @@ public partial class SettingsWindow : Window
             ChoiceRow(L.T("Posisi", "Position"), L.T("Tepi layar tempat bar duduk. Panel dan pratinjau ikut terbuka ke arah tengah layar.", "The screen edge the bar sits on. Panels and previews open toward the middle of the screen."),
                 new[] { ("Bawah", L.T("Bawah", "Bottom")), ("Atas", L.T("Atas", "Top")), ("Kiri", L.T("Kiri", "Left")), ("Kanan", L.T("Kanan", "Right")) },
                 () => Settings.Current.Edge, v => Settings.Current.Edge = v),
+            ChoiceRow(L.T("Sudut", "Corners"), L.T("Bentuk sudut bar mengambang dan widget desktop.", "The corner shape of the floating bar and desktop widgets."),
+                new[] { ("Bulat", L.T("Bulat", "Round")), ("Sedang", L.T("Sedang", "Soft")), ("Kotak", L.T("Kotak", "Square")) },
+                () => Settings.Current.Corners, v => Settings.Current.Corners = v),
             ChoiceRow(L.T("Letak ikon", "Icon position"), L.T("Berlaku untuk gaya Penuh.", "For the Full style."),
                 new[] { ("Tengah", L.T("Tengah", "Center")), ("Kiri", L.T("Kiri", "Left")) },
                 () => Settings.Current.Align, v => Settings.Current.Align = v),
@@ -773,22 +780,64 @@ public partial class SettingsWindow : Window
         g.Children.Add(btn);
         bool busy = false;
 
+        // Catatan rilis dan bilah unduhan muncul di bawah baris ini saat ada versi baru.
+        var notes = Ui.Text("", 12, null, Tone.Ash);
+        notes.TextWrapping = TextWrapping.Wrap;
+        notes.Margin = new Thickness(0, 6, 0, 0);
+        var bar = new ProgressBar { Minimum = 0, Maximum = 1, Height = 4, Margin = new Thickness(0, 8, 0, 0), IsVisible = false };
+        t.Children.Add(bar);
+        t.Children.Add(notes);
+        var page = new Button { VerticalAlignment = VerticalAlignment.Center, Content = L.T("Halaman rilis", "Release page"), Margin = new Thickness(0, 0, 8, 0), IsVisible = false };
+        page.Classes.Add("ghost");
+        page.Click += (_, _) => Launch(Services.Updates.Page);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        g.Children.Remove(btn);
+        buttons.Children.Add(page);
+        buttons.Children.Add(btn);
+        Grid.SetColumn(buttons, 1);
+        g.Children.Add(buttons);
+
         void Fill()
         {
             var nv = Services.Updates.NewVersion;
             btn.Classes.Clear();
-            if (nv != null)
+            bool canInstall = nv != null && Services.Updates.Asset != null && OperatingSystem.IsWindows();
+            var err = Services.Updates.InstallError;
+            if (Services.Updates.Installing)
+            {
+                title.Text = L.T("Memasang Byte Bar " + nv, "Installing Byte Bar " + nv);
+                desc.Text = Services.Updates.Progress >= 0.97 ? L.T("Sidik file cocok. Byte Bar dibuka ulang sebentar lagi.", "Fingerprint matches. Byte Bar restarts in a moment.")
+                    : L.T($"Mengunduh {Services.Updates.Progress * 100:0}%", $"Downloading {Services.Updates.Progress * 100:0}%");
+                bar.IsVisible = true;
+                bar.Value = Math.Max(0, Services.Updates.Progress);
+                btn.Classes.Add("ghost");
+                btn.Content = L.T("Memasang", "Installing");
+                btn.IsEnabled = false;
+                page.IsVisible = false;
+            }
+            else if (nv != null)
             {
                 title.Text = L.T("Byte Bar " + nv + " sudah ada", "Byte Bar " + nv + " is out");
-                desc.Text = L.T("Unduh dari halaman rilis, tutup Byte Bar, lalu ganti ByteBar.exe yang lama. Pengaturanmu tetap.", "Download it from the releases page, quit Byte Bar, then replace the old ByteBar.exe. Your settings stay.");
+                desc.Text = err ?? (canInstall
+                    ? L.T("Pasang langsung dari sini. Byte Bar mengunduh, memeriksa sidik file dari GitHub, lalu dibuka ulang. Pengaturanmu tetap, dan versi ini kembali sendiri kalau yang baru gagal menyala.", "Install it from here. Byte Bar downloads it, checks GitHub's fingerprint, then restarts. Your settings stay, and this version comes back by itself if the new one fails to start.")
+                    : L.T("Unduh dari halaman rilis, tutup Byte Bar, lalu ganti ByteBar.exe yang lama. Pengaturanmu tetap.", "Download it from the releases page, quit Byte Bar, then replace the old ByteBar.exe. Your settings stay."));
+                notes.Text = Services.Updates.Notes;
+                notes.IsVisible = notes.Text.Length > 0;
+                bar.IsVisible = false;
                 btn.Classes.Add("primary");
-                btn.Content = L.T("Buka halaman unduhan", "Open download page");
+                btn.Content = canInstall ? L.T("Pasang sekarang", "Install now") : L.T("Buka halaman unduhan", "Open download page");
+                btn.IsEnabled = true;
+                page.IsVisible = canInstall;
             }
             else
             {
                 btn.Classes.Add("ghost");
+                bar.IsVisible = false;
+                notes.IsVisible = false;
+                page.IsVisible = false;
                 title.Text = busy ? L.T("Sedang mengecek", "Checking") : L.T("Versi " + Version, "Version " + Version);
                 desc.Text = busy ? L.T("Melihat halaman rilis di GitHub.", "Looking at the releases page on GitHub.")
+                    : err != null ? err
                     : Services.Updates.Failed ? L.T("Belum bisa mengecek. Periksa internet lalu coba lagi.", "Couldn't check. Check your internet and try again.")
                     : Services.Updates.CheckedAt is DateTime at ? L.T("Ini versi terbaru. Dicek pukul " + at.ToString("HH:mm") + ".", "You're up to date. Checked at " + at.ToString("t") + ".")
                     : L.T("Belum dicek hari ini.", "Not checked yet today.");
@@ -798,7 +847,12 @@ public partial class SettingsWindow : Window
         }
         btn.Click += async (_, _) =>
         {
-            if (Services.Updates.NewVersion != null) { Launch(Services.Updates.Page); return; }
+            if (Services.Updates.NewVersion != null)
+            {
+                if (Services.Updates.Asset != null && OperatingSystem.IsWindows()) await Services.Updates.Install();
+                else Launch(Services.Updates.Page);
+                return;
+            }
             busy = true; Fill();
             await Services.Updates.Check();
             busy = false; Fill();
@@ -891,6 +945,17 @@ public partial class SettingsWindow : Window
             sp.Children.Add(rb);
         }
         var box = new Border { Background = new SolidColorBrush(Color.Parse("#111115")), CornerRadius = new CornerRadius(9), Padding = new Thickness(3), Child = sp };
+        // Pilihan yang panjang (misalnya tombol pintas) diletakkan di bawah judul, supaya judul tidak terjepit jadi satu huruf per baris.
+        if (items.Sum(i => i.label.Length) + items.Length * 3 > 34)
+        {
+            var col = new StackPanel { Spacing = 10 };
+            col.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.SemiBold });
+            col.Children[0].Margin = new Thickness(0, 0, 0, -7);
+            col.Children.Add(new TextBlock { Text = desc, Classes = { "muted" }, TextWrapping = TextWrapping.Wrap });
+            box.HorizontalAlignment = HorizontalAlignment.Left;
+            col.Children.Add(box);
+            return col;
+        }
         return Row(title, desc, box);
     }
 

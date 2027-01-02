@@ -30,6 +30,14 @@ public interface ISystemSource : IDisposable
     void Activate(IntPtr h);
     void Minimize(IntPtr h);
     void CloseWindow(IntPtr h);
+    /// <summary>Atur letak jendela di layarnya: "kiri", "kanan", "penuh", atau "tengah".</summary>
+    void Arrange(IntPtr h, string how) { }
+    /// <summary>Mode daya Windows: "hemat", "seimbang", "performa", atau "" kalau tidak terbaca.</summary>
+    string PowerMode => "";
+    /// <summary>Ganti mode daya. False kalau Windows tidak mengizinkan.</summary>
+    bool SetPowerMode(string mode) => false;
+    /// <summary>Resolusi dan kecepatan segar layar utama, atau null.</summary>
+    (int W, int H, int Hz)? Display => null;
     void Launch(string path);
     void OpenUri(string uri);
 

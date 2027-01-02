@@ -292,6 +292,77 @@ public sealed class WindowsSource : ISystemSource
     }
 
     public void Minimize(IntPtr h) => Native.ShowWindowAsync(h, Native.SW_MINIMIZE);
+
+    // Skema mode daya Windows 10 dan 11 (slider daya).
+    private static readonly Guid PowerSaver = new("961cc777-2547-4f9d-8174-7d86181b8a7a");
+    private static readonly Guid PowerBest = new("ded574b5-45a0-4f42-8737-46345c09c238");
+
+    public string PowerMode
+    {
+        get
+        {
+            try
+            {
+                if (Native.PowerGetEffectiveOverlayScheme(out var g) != 0) return "";
+                return g == PowerSaver ? "hemat" : g == PowerBest ? "performa" : "seimbang";
+            }
+            catch { return ""; }
+        }
+    }
+
+    public bool SetPowerMode(string mode)
+    {
+        try
+        {
+            var g = mode switch { "hemat" => PowerSaver, "performa" => PowerBest, _ => Guid.Empty };
+            return Native.PowerSetActiveOverlayScheme(g) == 0 && PowerMode == mode;
+        }
+        catch { return false; }
+    }
+
+    public (int W, int H, int Hz)? Display
+    {
+        get
+        {
+            try
+            {
+                var dm = new Native.DEVMODE { dmSize = (short)Marshal.SizeOf<Native.DEVMODE>() };
+                if (!Native.EnumDisplaySettings(null, Native.ENUM_CURRENT_SETTINGS, ref dm) || dm.dmPelsWidth <= 0) return null;
+                return (dm.dmPelsWidth, dm.dmPelsHeight, dm.dmDisplayFrequency);
+            }
+            catch { return null; }
+        }
+    }
+
+    public void Arrange(IntPtr h, string how)
+    {
+        try
+        {
+            var mon = Native.MonitorFromWindow(h, 2 /* MONITOR_DEFAULTTONEAREST */);
+            var mi = new Native.MONITORINFO { cbSize = Marshal.SizeOf<Native.MONITORINFO>() };
+            if (!Native.GetMonitorInfo(mon, ref mi)) return;
+            var wa = mi.rcWork;
+            if (how == "penuh") { Native.ShowWindowAsync(h, Native.SW_MAXIMIZE); Activate(h); return; }
+            if (Native.IsZoomed(h) || Native.IsIconic(h)) Native.ShowWindow(h, Native.SW_RESTORE);
+            int w = wa.Right - wa.Left, hgt = wa.Bottom - wa.Top;
+            Native.RECT target = how switch
+            {
+                "kiri" => new Native.RECT { Left = wa.Left, Top = wa.Top, Right = wa.Left + w / 2, Bottom = wa.Bottom },
+                "kanan" => new Native.RECT { Left = wa.Left + w / 2, Top = wa.Top, Right = wa.Right, Bottom = wa.Bottom },
+                _ => new Native.RECT { Left = wa.Left + w / 6, Top = wa.Top + hgt / 8, Right = wa.Right - w / 6, Bottom = wa.Bottom - hgt / 8 },
+            };
+            // Jendela Windows 10 dan 11 punya bingkai tak terlihat. Perhitungkan supaya jendela benar-benar menempel.
+            int l = 0, t = 0, r = 0, b = 0;
+            if (Native.GetWindowRect(h, out var wr) && Native.DwmGetWindowAttribute(h, Native.DWMWA_EXTENDED_FRAME_BOUNDS, out Native.RECT fr, Marshal.SizeOf<Native.RECT>()) == 0)
+            {
+                l = fr.Left - wr.Left; t = fr.Top - wr.Top; r = wr.Right - fr.Right; b = wr.Bottom - fr.Bottom;
+            }
+            Native.SetWindowPos(h, IntPtr.Zero, target.Left - l, target.Top - t, target.Right - target.Left + l + r, target.Bottom - target.Top + t + b,
+                Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
+            Activate(h);
+        }
+        catch (Exception e) { CrashLog.Write("Mengatur jendela", e); }
+    }
     public void CloseWindow(IntPtr h) => Native.PostMessage(h, Native.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
 
     public void Launch(string path)

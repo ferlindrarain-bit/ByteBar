@@ -33,6 +33,8 @@ public sealed class Settings
     public string Style { get; set; } = "Mengambang";
     /// <summary>Tepi layar tempat bar duduk: "Bawah", "Atas", "Kiri", atau "Kanan".</summary>
     public string Edge { get; set; } = "Bawah";
+    /// <summary>Sudut bar mengambang, widget, dan panel: "Bulat", "Sedang", atau "Kotak".</summary>
+    public string Corners { get; set; } = "Bulat";
     /// <summary>Kepekatan latar bar, 40 sampai 100 persen.</summary>
     public int BarOpacity { get; set; } = 100;
     /// <summary>Warna dasar bar dan widget (hex). Kosong = hitam.</summary>
@@ -148,6 +150,8 @@ public sealed class Settings
     public bool Floating => Style != "Penuh";
     [System.Text.Json.Serialization.JsonIgnore]
     public bool Top => Edge == "Atas";
+    /// <summary>Jari-jari sudut untuk bentuk setinggi h; full = jari-jari saat bulat penuh.</summary>
+    public double Corner(double full) => Corners switch { "Sedang" => Math.Min(full, 12), "Kotak" => Math.Min(full, 4), _ => full };
     /// <summary>Bar tegak di kiri atau kanan layar.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool Vertical => Edge is "Kiri" or "Kanan";
@@ -252,6 +256,7 @@ public sealed class Settings
         Current.Motion ??= d.Motion; Current.Language ??= d.Language; Current.WeatherUnit ??= d.WeatherUnit;
         if (Current.ReminderHour is < 0 or > 23) Current.ReminderHour = 9;
         if (Current.Edge is not ("Bawah" or "Atas" or "Kiri" or "Kanan")) Current.Edge = "Bawah";
+        if (Current.Corners is not ("Bulat" or "Sedang" or "Kotak")) Current.Corners = "Bulat";
         Current.Widgets ??= new();
         Current.Profiles ??= new();
         Current.ByteAccent ??= "";

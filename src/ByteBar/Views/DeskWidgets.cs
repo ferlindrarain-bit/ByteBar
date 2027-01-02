@@ -39,6 +39,10 @@ public static class DeskWidgets
         new("nyala", "Waktu nyala", "Uptime", "power", 228, 104),
         new("pintasan", "Pintasan", "Shortcuts", "apps", 264, 0),
         new("catatan", "Catatan", "Notes", "doc", 264, 0),
+        new("pengingat", "Pengingat", "Reminders", "bell", 264, 0),
+        new("fokus", "Fokus", "Focus", "timer", 264, 128),
+        new("hitung", "Hitung mundur", "Countdown", "timer", 264, 184),
+        new("stopwatch", "Stopwatch", "Stopwatch", "timer", 264, 150),
     };
 
     public static Kind? Find(string key) => Kinds.FirstOrDefault(k => k.Key == key);
@@ -60,6 +64,9 @@ public static class DeskWidgets
         src.StatusChanged += _ => Dispatcher.UIThread.Post(() => { Redraw("baterai"); Redraw("volume"); });
         Weather.Changed += () => Dispatcher.UIThread.Post(() => Redraw("cuaca"));
         Bluetooth.Changed += () => Redraw("koneksi");
+        FocusTimer.Changed += () => Dispatcher.UIThread.Post(() => Redraw("fokus"));
+        Countdown.Changed += () => Dispatcher.UIThread.Post(() => Redraw("hitung"));
+        Reminders.Changed += () => Dispatcher.UIThread.Post(() => { foreach (var w in Open) if (w.Spec.Kind == "pengingat") { w.Card.InvalidateMeasure(); w.Card.InvalidateVisual(); } });
         Notes.Changed += () => Dispatcher.UIThread.Post(() => { foreach (var w in Open) if (w.Spec.Kind == "catatan") { w.Card.InvalidateMeasure(); w.Card.InvalidateVisual(); } });
         src.StatusChanged += _ => Dispatcher.UIThread.Post(() => Redraw("koneksi"));
         Settings.Changed += () => Dispatcher.UIThread.Post(Sync);
@@ -352,6 +359,7 @@ public sealed class WidgetCard : Control
         "penyimpanan" => 52 + 40 * Math.Max(1, Drives().Count),
         "sistem" => GpuMeter.Available ? 191 : 156,
         "catatan" => 52 + 32 * Math.Min(6, Notes.All.Count) + 40,
+        "pengingat" => 52 + 38 * Math.Max(1, Math.Min(4, UpcomingReminders().Count)) + 40,
         "pintasan" => 52 + 64 * Math.Max(1, (int)Math.Ceiling(Math.Min(8, Settings.Current.Pinned.Count) / 4.0)),
         _ => 120,
     };
@@ -367,6 +375,8 @@ public sealed class WidgetCard : Control
             case "sistem": InvalidateMeasure(); InvalidateVisual(); break;
             case "koneksi": if (DateTime.Now.Second % 5 == 0) InvalidateVisual(); break;
             case "penyimpanan": if (DateTime.Now.Second % 20 == 0) { InvalidateMeasure(); InvalidateVisual(); } break;
+            case "pengingat": if (DateTime.Now.Second == 0) { InvalidateMeasure(); InvalidateVisual(); } break;
+            case "stopwatch": FastTick(StopClock.Running); InvalidateVisual(); break;
             case "catatan": case "pintasan": case "cuaca": case "baterai": case "volume": break;
             case "nyala": if (DateTime.Now.Second == 0) InvalidateVisual(); break;
             default: InvalidateVisual(); break;
@@ -380,7 +390,7 @@ public sealed class WidgetCard : Control
         _hits.Clear();
         double w = K.W, h = BaseH;
         using var _ = ctx.PushTransform(Matrix.CreateScale(S, S));
-        var card = new RoundedRect(new Rect(0, 0, w, h), 20);
+        var card = new RoundedRect(new Rect(0, 0, w, h), Settings.Current.Corner(20));
         byte a = (byte)Math.Round(0xF2 * Math.Clamp(Settings.Current.BarOpacity / 100.0, 0.55, 1));
         var tint = Tone.Surface;
         ctx.DrawRectangle(new SolidColorBrush(Color.FromArgb(a, tint.R, tint.G, tint.B)), null, card,
@@ -403,6 +413,10 @@ public sealed class WidgetCard : Control
                 case "nyala": DrawUptime(ctx, w, h); break;
                 case "pintasan": DrawShortcuts(ctx, w, h); break;
                 case "catatan": DrawNotes(ctx, w, h); break;
+                case "pengingat": DrawReminders(ctx, w, h); break;
+                case "fokus": DrawFocus(ctx, w, h); break;
+                case "hitung": DrawCountdown(ctx, w, h); break;
+                case "stopwatch": DrawStopwatch(ctx, w, h); break;
             }
         }
     }
@@ -817,6 +831,128 @@ public sealed class WidgetCard : Control
         _hits.Add((add, "note"));
     }
 
+    // ---------------- Waktu: pengingat, fokus, hitung mundur, stopwatch ----------------
+
+    private static List<Reminder> UpcomingReminders() =>
+        Reminders.All.Where(r => r.When > DateTime.UtcNow.AddMinutes(-1)).Take(4).ToList();
+
+    /// <summary>Tombol kapsul kecil di dalam kartu. Primary = isi aksen.</summary>
+    private void Pill(DrawingContext ctx, Rect r, string text, string act, bool primary = false, bool on = true)
+    {
+        var fill = primary ? Tone.Accent : Tone.Hair(_hover == act ? 0.14 : 0.08);
+        if (!on) fill = Tone.Hair(0.04);
+        ctx.DrawRectangle(new SolidColorBrush(fill), null, new RoundedRect(r, r.Height / 2));
+        var f = Ft(text, 12, Bold, primary ? Tone.OnAccent : on ? Tone.Bone : Tone.Hair(0.3));
+        ctx.DrawText(f, new Point(r.X + (r.Width - f.Width) / 2, r.Y + (r.Height - f.Height) / 2));
+        if (on) _hits.Add((r, act));
+    }
+
+    private static void Ring(DrawingContext ctx, Point c, double rad, double p, Color col, double thick = 5)
+    {
+        ctx.DrawEllipse(null, new Pen(new SolidColorBrush(Tone.Hair(0.1)), thick), c, rad, rad);
+        p = Math.Clamp(p, 0, 1);
+        if (p < 0.002) return;
+        var g = new StreamGeometry();
+        using (var gc = g.Open())
+        {
+            double a0 = -Math.PI / 2, a1 = a0 + Math.PI * 2 * Math.Min(p, 0.9999);
+            gc.BeginFigure(new Point(c.X + rad * Math.Cos(a0), c.Y + rad * Math.Sin(a0)), false);
+            gc.ArcTo(new Point(c.X + rad * Math.Cos(a1), c.Y + rad * Math.Sin(a1)), new Size(rad, rad), 0, p > 0.5, SweepDirection.Clockwise);
+            gc.EndFigure(false);
+        }
+        ctx.DrawGeometry(null, new Pen(new SolidColorBrush(col), thick) { LineCap = PenLineCap.Round }, g);
+    }
+
+    private void DrawReminders(DrawingContext ctx, double w, double h)
+    {
+        Label(ctx, "bell", L.T("Pengingat", "Reminders"), 18, 14);
+        var list = UpcomingReminders();
+        double y = 44;
+        var now = DateTime.Now;
+        if (list.Count == 0) { Txt(ctx, L.T("Belum ada pengingat", "No reminders yet"), 12, Reg, Tone.Ash, 18, y + 6); }
+        foreach (var r in list)
+        {
+            var local = r.When.ToLocalTime();
+            Txt(ctx, r.Text.Length > 0 ? r.Text : L.T("Pengingat", "Reminder"), 12.5, Bold, Tone.Bone, 18, y, w - 36);
+            string when = Reminders.WhenText(local, now) + (r.Repeat.Length > 0 ? L.T(", berulang", ", repeats") : "");
+            Txt(ctx, when, 11, Reg, local - now < TimeSpan.FromHours(1) ? Tone.Accent : Tone.Ash, 18, y + 17, w - 36);
+            y += 38;
+        }
+        var add = new Rect(12, h - 42, w - 24, 30);
+        ctx.DrawRectangle(new SolidColorBrush(Tone.Hair(_hover == "remind" ? 0.1 : 0.05)), null, new RoundedRect(add, 10));
+        Glyphs.Draw(ctx, "plus", new Rect(add.X + 10, add.Y + 8, 14, 14), Tone.Accent, 2);
+        Txt(ctx, L.T("Pasang pengingat", "Set a reminder"), 12, Bold, Tone.Bone, add.X + 32, add.Y + 7);
+        _hits.Add((add, "remind"));
+    }
+
+    private void DrawFocus(DrawingContext ctx, double w, double h)
+    {
+        var c = new Point(56, h / 2);
+        bool run = FocusTimer.Running;
+        Ring(ctx, c, 34, run ? FocusTimer.Progress : 0, Tone.Accent, 6);
+        var t = Ft(run ? FocusTimer.LeftText : "25:00", 15, Bold, run ? Tone.Bone : Tone.Ash);
+        ctx.DrawText(t, new Point(c.X - t.Width / 2, c.Y - t.Height / 2));
+        double x = 108;
+        Txt(ctx, run ? L.T("Sedang fokus", "Focusing") : L.T("Fokus", "Focus"), 13, Bold, Tone.Bone, x, 22, w - x - 14);
+        Txt(ctx, run ? L.T($"Sesi {FocusTimer.Minutes} menit", $"{FocusTimer.Minutes} minute session") : L.T("Bar menghitung mundur", "The bar counts down"), 11, Reg, Tone.Ash, x, 41, w - x - 14);
+        if (run)
+        {
+            Pill(ctx, new Rect(x, h - 48, 74, 28), L.T("+5 menit", "+5 min"), "focus:+5");
+            Pill(ctx, new Rect(x + 80, h - 48, 66, 28), L.T("Berhenti", "Stop"), "focus:stop");
+        }
+        else
+            for (int i = 0; i < FocusTimer.Choices.Length; i++)
+                Pill(ctx, new Rect(x + i * 50, h - 48, 44, 28), FocusTimer.Choices[i].ToString(), "focus:" + FocusTimer.Choices[i], i == 1);
+    }
+
+    private static readonly int[] CountdownChoices = { 1, 5, 10, 25 };
+
+    private void DrawCountdown(DrawingContext ctx, double w, double h)
+    {
+        Label(ctx, "timer", L.T("Hitung mundur", "Countdown"), 18, 14);
+        var c = new Point(w - 46, 56);
+        Ring(ctx, c, 26, Countdown.Running || Countdown.Paused ? Countdown.Progress : 0, Tone.Accent, 5);
+        var big = Ft(Countdown.Format(Countdown.Left), 34, Light, Countdown.Running ? Tone.Bone : Tone.Ash);
+        ctx.DrawText(big, new Point(16, 36));
+        string state = Countdown.Running ? L.T("berjalan", "running") : Countdown.Paused ? L.T("dijeda", "paused") : L.T("pilih lama lalu mulai", "pick a length, then start");
+        Txt(ctx, state, 11, Reg, Tone.Ash, 18, 80, w - 110);
+        double y = h - 76;
+        for (int i = 0; i < CountdownChoices.Length; i++)
+        {
+            int m = CountdownChoices[i];
+            bool sel = Math.Abs(Countdown.Length.TotalMinutes - m) < 0.01;
+            Pill(ctx, new Rect(14 + i * 60, y, 54, 26), m + L.T(" mnt", " min"), "cd:" + m, false, !Countdown.Running);
+            if (sel && !Countdown.Running) ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Tone.Accent), 1.5), new RoundedRect(new Rect(14 + i * 60, y, 54, 26), 13));
+        }
+        Pill(ctx, new Rect(14, h - 42, (w - 34) / 2, 30), Countdown.Running ? L.T("Jeda", "Pause") : Countdown.Paused ? L.T("Lanjut", "Resume") : L.T("Mulai", "Start"), "cd:toggle", true);
+        Pill(ctx, new Rect(20 + (w - 34) / 2, h - 42, (w - 34) / 2, 30), L.T("Ulang", "Reset"), "cd:reset", false, Countdown.Running || Countdown.Paused);
+    }
+
+    private void DrawStopwatch(DrawingContext ctx, double w, double h)
+    {
+        Label(ctx, "timer", "Stopwatch", 18, 14);
+        var big = Ft(StopClock.Format(StopClock.Elapsed), 34, Light, StopClock.Running ? Tone.Bone : Tone.Ash);
+        ctx.DrawText(big, new Point(16, 34));
+        for (int i = 0; i < Math.Min(2, StopClock.Laps.Count); i++)
+            Txt(ctx, L.T($"Putaran {StopClock.Laps.Count - i}  ", $"Lap {StopClock.Laps.Count - i}  ") + StopClock.Format(StopClock.Laps[i]), 11, Reg, Tone.Ash, w - 16, 40 + i * 17, 150, right: true);
+        double bw = (w - 40) / 3;
+        Pill(ctx, new Rect(14, h - 42, bw, 30), StopClock.Running ? L.T("Jeda", "Pause") : StopClock.Elapsed > TimeSpan.Zero ? L.T("Lanjut", "Resume") : L.T("Mulai", "Start"), "sw:toggle", true);
+        Pill(ctx, new Rect(20 + bw, h - 42, bw, 30), L.T("Putaran", "Lap"), "sw:lap", false, StopClock.Running);
+        Pill(ctx, new Rect(26 + bw * 2, h - 42, bw, 30), L.T("Ulang", "Reset"), "sw:reset", false, StopClock.Elapsed > TimeSpan.Zero);
+    }
+
+    private DispatcherTimer? _fast;
+    /// <summary>Stopwatch yang berjalan digambar ulang 10 kali sedetik; saat berhenti kembali ke detak biasa.</summary>
+    private void FastTick(bool on)
+    {
+        if (on)
+        {
+            _fast ??= new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Render, (_, _) => { if (!StopClock.Running) { _fast!.Stop(); return; } InvalidateVisual(); });
+            if (!_fast.IsEnabled) _fast.Start();
+        }
+        else _fast?.Stop();
+    }
+
     // ---------------- Masukan ----------------
 
     private string? HitAt(Point p)
@@ -842,7 +978,7 @@ public sealed class WidgetCard : Control
             return;
         }
         var h = HitAt(p);
-        string? hv = h != null && (h.StartsWith("media:") || h == "mute" || h.StartsWith("pin:") || h.StartsWith("done:") || h is "bt" or "netset" or "note") ? h : null;
+        string? hv = h != null && (h.StartsWith("media:") || h == "mute" || h.StartsWith("pin:") || h.StartsWith("done:") || h.StartsWith("focus:") || h.StartsWith("cd:") || h.StartsWith("sw:") || h is "bt" or "netset" or "note" or "remind") ? h : null;
         Cursor = new Cursor(h is not null and not ("calendar" or "taskmgr" or "quick" or "battery" or "explorer") ? StandardCursorType.Hand : StandardCursorType.Arrow);
         if (hv != _hover) { _hover = hv; InvalidateVisual(); }
     }
@@ -918,6 +1054,13 @@ public sealed class WidgetCard : Control
             case "explorer": _src.Launch(OperatingSystem.IsWindows() ? "explorer.exe" : "demo:files"); break;
             case "battery": _src.OpenUri("ms-settings:batterysaver"); break;
             case "netset": _src.OpenUri("ms-availablenetworks:"); break;
+            case "focus:stop": FocusTimer.Stop(); break;
+            case "focus:+5": FocusTimer.Extend(5); break;
+            case "cd:toggle": Countdown.Toggle(); break;
+            case "cd:reset": Countdown.Reset(); break;
+            case "sw:toggle": StopClock.Toggle(); FastTick(StopClock.Running); break;
+            case "sw:lap": StopClock.Lap(); break;
+            case "sw:reset": StopClock.Reset(); break;
             case "bt":
                 if (Bluetooth.Available) _ = ToggleBluetooth();
                 else _src.OpenUri("ms-settings:bluetooth");
@@ -925,6 +1068,8 @@ public sealed class WidgetCard : Control
             default:
                 if (act.StartsWith("pin:") && int.TryParse(act[4..], out var i) && i < Settings.Current.Pinned.Count)
                     _src.Launch(Settings.Current.Pinned[i].Path);
+                else if (act.StartsWith("focus:") && int.TryParse(act[6..], out var fm)) FocusTimer.Start(fm);
+                else if (act.StartsWith("cd:") && int.TryParse(act[3..], out var cm)) Countdown.Set(TimeSpan.FromMinutes(cm));
                 else if (act.StartsWith("done:") && int.TryParse(act[5..], out var ni) && ni < Notes.All.Count)
                 {
                     // Dicentang: catatan selesai dan hilang dari daftar, sama seperti di kalender.

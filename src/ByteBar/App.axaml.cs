@@ -46,6 +46,8 @@ public partial class App : Application
 #endif
             Services.Weather.Start();
             Services.Updates.Start();
+            Services.Updates.Quit = Quit;
+            Services.Updates.AfterStart(Array.IndexOf(desk.Args ?? Array.Empty<string>(), "--updated") >= 0);
             Avalonia.Threading.DispatcherTimer.RunOnce(Services.Reminders.Start, TimeSpan.FromSeconds(3));
             Services.Clips.Start();
             Services.MemoryTrim.Start(() => Shell?.AnyPanelOpen == true || _settings != null);

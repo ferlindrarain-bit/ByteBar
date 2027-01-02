@@ -23,6 +23,8 @@ public sealed class QuickView : StackPanel
     private readonly TextBlock _netLine = Ui.Text("", 12.5, null, Tone.Ash);
     private readonly TextBlock _battLine = Ui.Text("", 12.5, null, Tone.Ash);
     private readonly TextBlock _speedLine = Ui.Text("", 12.5, null, Tone.Ash);
+    private readonly TextBlock _displayLine = Ui.Text("", 12.5, null, Tone.Ash);
+    private Button _powerTile = null!;
     private readonly StackPanel _byteBox = new() { Spacing = 6 };
     private string _byteKey = "";
     private readonly TextBlock _upLine = Ui.Text("", 12.5, null, Tone.Ash);
@@ -67,7 +69,14 @@ public sealed class QuickView : StackPanel
         Services.Bluetooth.Changed += () => { if (IsAttachedToVisualTree()) Refresh(); };
         _darkTile = Tile("moon", L.T("Mode gelap", "Dark mode"), L.T("Ganti tema Windows", "Switch Windows theme"), () => { _src.SetDarkMode(!_src.DarkMode); Refresh(); });
         tiles.Children.Add(_darkTile);
-        tiles.Children.Add(Tile("leaf", L.T("Hemat daya", "Battery saver"), L.T("Buka pengaturan baterai", "Open battery settings"), () => Go("ms-settings:batterysaver")));
+        // Mode daya: klik berpindah hemat, seimbang, performa. Kalau Windows menolak, buka pengaturan daya.
+        _powerTile = Tile("leaf", L.T("Mode daya", "Power mode"), L.T("Klik untuk berpindah: hemat, seimbang, performa terbaik", "Click to switch: efficiency, balanced, best performance"), () =>
+        {
+            var now = _src.PowerMode;
+            if (now.Length == 0 || !_src.SetPowerMode(now switch { "hemat" => "seimbang", "seimbang" => "performa", _ => "hemat" })) { Go("ms-settings:powersleep"); return; }
+            Refresh();
+        });
+        tiles.Children.Add(_powerTile);
         tiles.Children.Add(Tile("snip", L.T("Tangkap layar", "Screenshot"), L.T("Pilih bagian layar untuk disalin", "Pick part of the screen to copy"), () => Go("ms-screenclip:")));
         tiles.Children.Add(Tile("desktop", "Desktop", L.T("Sembunyikan semua jendela", "Hide all windows"), () => { Close?.Invoke(); _src.ShowDesktop(); }));
         tiles.Children.Add(Tile("sun", L.T("Lampu malam", "Night light"), L.T("Warna layar lebih hangat di malam hari", "Warmer screen colours at night"), () => Go("ms-settings:nightlight")));
@@ -124,6 +133,7 @@ public sealed class QuickView : StackPanel
         info.Children.Add(_speedLine);
         info.Children.Add(_battLine);
         info.Children.Add(_upLine);
+        info.Children.Add(_displayLine);
         // Klik baris jaringan untuk menyalin alamat IP komputer ini.
         _netLine.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
         _netLine.PointerReleased += (_, e) =>
@@ -312,6 +322,14 @@ public sealed class QuickView : StackPanel
         if (br is { } bv) { _bright.Value = bv; _brightText.Text = $"{bv}%"; }
         _darkTile.Classes.Set("on", _src.DarkMode);
         _btTile.Classes.Set("on", Services.Bluetooth.Current == Services.Bluetooth.State.On);
+        var pm = _src.PowerMode;
+        if (_powerTile.Content is StackPanel psp && psp.Children[1] is TextBlock ptb)
+            ptb.Text = pm switch { "hemat" => L.T("Hemat daya", "Efficiency"), "performa" => L.T("Daya penuh", "Best performance"), "seimbang" => L.T("Daya seimbang", "Balanced"), _ => L.T("Mode daya", "Power mode") };
+        _powerTile.Classes.Set("on", pm == "performa" || pm == "hemat");
+        var d = _src.Display;
+        double scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        _displayLine.Text = d is { } dv ? L.T($"Layar {dv.W} × {dv.H}, {dv.Hz} Hz, skala {scale * 100:0}%", $"Display {dv.W} × {dv.H}, {dv.Hz} Hz, {scale * 100:0}% scale") : "";
+        _displayLine.IsVisible = d != null;
         ToolTip.SetTip(_btTile, Services.Bluetooth.Available ? Services.Bluetooth.Text + L.T(". Klik untuk mengganti, klik kanan untuk pengaturan.", ". Click to switch, right-click for settings.") : Services.Bluetooth.Text + L.T(". Klik untuk membuka pengaturan Bluetooth.", ". Click to open Bluetooth settings."));
         _wifiTile.Classes.Set("on", st.Net == NetKind.Wifi);
         _netLine.Text = st.Net switch

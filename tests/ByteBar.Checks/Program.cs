@@ -533,7 +533,7 @@ Check("rate MB small", ByteBar.Views.NetMeter.Rate(1_250_000) == "1,3 MB/d");
 ByteBar.Views.NetMeter.Sample(); System.Threading.Thread.Sleep(250); ByteBar.Views.NetMeter.Sample();
 Check("net sample", ByteBar.Views.NetMeter.Down >= 0 && ByteBar.Views.NetMeter.History.Count >= 1);
 // Widget
-Check("widget kinds", ByteBar.Views.DeskWidgets.Kinds.Length == 13 && ByteBar.Views.DeskWidgets.Kinds.Select(k => k.Key).Distinct().Count() == 13);
+Check("widget kinds", ByteBar.Views.DeskWidgets.Kinds.Length == 17 && ByteBar.Views.DeskWidgets.Kinds.Select(k => k.Key).Distinct().Count() == 17);
 Check("sys latest cached", SysMeter.Latest().RamTotalGb == SysMeter.Latest().RamTotalGb);
 }
 
@@ -597,6 +597,99 @@ Check("edge top", !Settings.Current.Vertical && Settings.Current.FlipSide);
 File.WriteAllText(f, "{\"Edge\":\"Tengah\"}");
 Settings.Load();
 Check("edge junk", Settings.Current.Edge == "Bawah" && !Settings.Current.Vertical);
+}
+
+// ---------- 3.2: sudut, waktu, pembaruan ----------
+{
+File.WriteAllText(f, "{\"Corners\":\"Sedang\"}");
+Settings.Load();
+Check("corners mid", Settings.Current.Corner(20) == 12 && Settings.Current.Corner(8) == 8);
+Settings.Current.Corners = "Kotak";
+Check("corners square", Settings.Current.Corner(20) == 4);
+File.WriteAllText(f, "{\"Corners\":\"Bintang\"}");
+Settings.Load();
+Check("corners junk", Settings.Current.Corners == "Bulat" && Settings.Current.Corner(20) == 20);
+
+// Stopwatch dan hitung mundur dengan jam palsu
+var clock = new DateTime(2027, 1, 2, 10, 0, 0, DateTimeKind.Utc);
+StopClock.Now = () => clock;
+StopClock.Reset();
+StopClock.Toggle(); clock = clock.AddSeconds(65.3); StopClock.Lap(); clock = clock.AddSeconds(5); StopClock.Toggle();
+Check("sw elapsed", Math.Abs(StopClock.Elapsed.TotalSeconds - 70.3) < 0.01 && StopClock.Laps.Count == 1);
+clock = clock.AddSeconds(100);
+Check("sw paused", Math.Abs(StopClock.Elapsed.TotalSeconds - 70.3) < 0.01);
+Check("sw format", StopClock.Format(TimeSpan.FromSeconds(70.3), false) == "01:10" && StopClock.Format(TimeSpan.FromSeconds(3725), false) == "1:02:05");
+StopClock.Lap();
+Check("sw lap needs run", StopClock.Laps.Count == 1);
+StopClock.Reset();
+Check("sw reset", StopClock.Elapsed == TimeSpan.Zero && StopClock.Laps.Count == 0);
+
+Countdown.Now = () => clock;
+TimeSpan? done = null;
+Countdown.Finished += l => done = l;
+Countdown.Set(TimeSpan.FromMinutes(1));
+Countdown.Toggle();
+clock = clock.AddSeconds(20);
+Check("cd left", Math.Abs(Countdown.Left.TotalSeconds - 40) < 0.01 && Countdown.Running);
+Countdown.Toggle();
+clock = clock.AddSeconds(30);
+Check("cd paused", Countdown.Paused && Math.Abs(Countdown.Left.TotalSeconds - 40) < 0.01);
+Countdown.Toggle();
+clock = clock.AddSeconds(39); Countdown.Check();
+Check("cd not yet", done == null);
+clock = clock.AddSeconds(2); Countdown.Check();
+Check("cd finished", done == TimeSpan.FromMinutes(1) && !Countdown.Running && !Countdown.Paused);
+Countdown.Set(TimeSpan.FromHours(30));
+Check("cd limit", Countdown.Length == TimeSpan.FromMinutes(1));
+Check("cd format", Countdown.Format(TimeSpan.FromSeconds(59.2)) == "01:00" && Countdown.Format(TimeSpan.FromSeconds(3661)) == "1:01:01");
+
+// Catatan rilis
+var notes = Updates.CleanNotes("## Yang baru\r\n- **Bar** di kiri\n* `widget` baru\n\n" + new string('x', 200));
+Check("notes clean", notes.StartsWith("Yang baru\n• Bar di kiri\n• widget baru\n") && notes.EndsWith("…") && !notes.Contains("**"));
+
+// Aset rilis: hanya dari repo ini, harus bersidik
+using (var http = new System.Net.Http.HttpClient())
+{
+    string sha = new string('a', 64);
+    var good = System.Text.Json.JsonDocument.Parse("{\"assets\":[{\"name\":\"ByteBar-windows-x64.zip\",\"size\":5000000,\"digest\":\"sha256:" + sha + "\",\"browser_download_url\":\"https://github.com/ferlindrarain-bit/ByteBar/releases/download/v3.2.0/ByteBar-windows-x64.zip\"}]}");
+    var a = Updates.FindAsset(http, good.RootElement).GetAwaiter().GetResult();
+    Check("asset ok", a != null && a.Value.Item2 == sha && a.Value.Item3 == 5000000);
+    var evil = System.Text.Json.JsonDocument.Parse("{\"assets\":[{\"name\":\"ByteBar-windows-x64.zip\",\"size\":5000000,\"digest\":\"sha256:" + sha + "\",\"browser_download_url\":\"https://example.com/ByteBar-windows-x64.zip\"}]}");
+    Check("asset other host", Updates.FindAsset(http, evil.RootElement).GetAwaiter().GetResult() == null);
+    var nodigest = System.Text.Json.JsonDocument.Parse("{\"assets\":[{\"name\":\"ByteBar-windows-x64.zip\",\"size\":5000000,\"browser_download_url\":\"https://github.com/ferlindrarain-bit/ByteBar/releases/download/v3.2.0/ByteBar-windows-x64.zip\"}]}");
+    Check("asset no digest", Updates.FindAsset(http, nodigest.RootElement).GetAwaiter().GetResult() == null);
+}
+
+// Siapkan, tukar, kembalikan
+var up = Path.Combine(dir, "pembaruan");
+Directory.CreateDirectory(up);
+var payload = new byte[1_200_000]; payload[0] = (byte)'M'; payload[1] = (byte)'Z'; payload[500] = 7;
+var zipPath = Path.Combine(up, "rilis.zip");
+using (var z = System.IO.Compression.ZipFile.Open(zipPath, System.IO.Compression.ZipArchiveMode.Create))
+{
+    using (var s1 = z.CreateEntry("ByteBar.exe").Open()) s1.Write(payload);
+    using (var s2 = new StreamWriter(z.CreateEntry("PETUNJUK.md").Open())) s2.Write("x");
+}
+string zsha; using (var zf = File.OpenRead(zipPath)) zsha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(zf)).ToLowerInvariant();
+bool threw = false;
+try { Updates.Prepare(zipPath, new string('0', 64), Path.Combine(up, "w1")); } catch (InvalidDataException) { threw = true; }
+Check("prepare bad sha", threw);
+var newExe = Updates.Prepare(zipPath, zsha, Path.Combine(up, "w2"));
+Check("prepare ok", File.ReadAllBytes(newExe).Length == payload.Length);
+var install = Path.Combine(up, "pasang");
+Directory.CreateDirectory(install);
+var cur = Path.Combine(install, "ByteBar.exe");
+File.WriteAllText(cur, "lama");
+Updates.Swap(cur, newExe);
+Check("swap", File.ReadAllBytes(cur).Length == payload.Length && File.ReadAllText(Updates.OldPath(cur)) == "lama");
+Check("rollback", Updates.Rollback(cur) && File.ReadAllText(cur) == "lama");
+var notMz = Path.Combine(up, "bukan.zip");
+using (var z = System.IO.Compression.ZipFile.Open(notMz, System.IO.Compression.ZipArchiveMode.Create))
+    using (var s1 = z.CreateEntry("ByteBar.exe").Open()) s1.Write(new byte[1_200_000]);
+string nsha; using (var zf = File.OpenRead(notMz)) nsha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(zf)).ToLowerInvariant();
+threw = false;
+try { Updates.Prepare(notMz, nsha, Path.Combine(up, "w3")); } catch (InvalidDataException) { threw = true; }
+Check("prepare not exe", threw);
 }
 try { Directory.Delete(dir, true); } catch { }
 Console.WriteLine(fail == 0 ? "SEMUA LULUS" : $"{fail} gagal");
